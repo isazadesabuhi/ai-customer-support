@@ -1,0 +1,235 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { AuthenticationError, getCurrentUser } from '@/lib/auth-api';
+import {
+  DraftApiError,
+  getMessageDrafts,
+  reviewDraft,
+  SupportDraft,
+  updateDraft,
+} from '@/lib/drafts-api';
+
+type Props = {
+  conversationId: string;
+  messageId: string;
+  messageOrdinal?: number;
+  permissions: string[];
+  onSessionExpired: () => void;
+};
+const EDIT = 'support.change_draftresponse';
+const REVIEW = 'support.review_draftresponse';
+const formatDate = (value: string) =>
+  new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
+    new Date(value),
+  );
+
+export function DraftReviewPanel({
+  conversationId,
+  messageId,
+  messageOrdinal,
+  permissions,
+  onSessionExpired,
+}: Props) {
+  const [draft, setDraft] = useState<SupportDraft | null>(null);
+  const [text, setText] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [reload, setReload] = useState(0);
+  const canEdit = permissions.includes(EDIT);
+  const canReview = permissions.includes(REVIEW);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const results = await getMessageDrafts(conversationId, messageId);
+      const next = results[0] ?? null;
+      setDraft(next);
+      setText(next?.text ?? '');
+    } catch (cause) {
+      if (cause instanceof DraftApiError && cause.code === 'forbidden') {
+        try {
+          await getCurrentUser();
+          setError('Your account does not have access to this draft.');
+        } catch (sessionError) {
+          if (
+            sessionError instanceof AuthenticationError &&
+            sessionError.code === 'unauthenticated'
+          )
+            onSessionExpired();
+          else setError('Could not verify access. Check the connection and retry.');
+        }
+      } else
+        setError(
+          cause instanceof DraftApiError ? cause.message : 'Could not load this draft. Retry.',
+        );
+    } finally {
+      setLoading(false);
+    }
+  }, [conversationId, messageId, onSessionExpired]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => void load(), 0);
+    return () => clearTimeout(timer);
+  }, [load, reload]);
+
+  async function mutate(action: () => Promise<SupportDraft>, success: string) {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const updated = await action();
+      setDraft(updated);
+      setText(updated.text);
+      setNotice(success);
+    } catch (cause) {
+      const conflict = cause instanceof DraftApiError && cause.code === 'conflict';
+      const failureMessage = conflict
+        ? 'The draft changed or was already reviewed. The latest version is being loaded.'
+        : cause instanceof DraftApiError
+          ? cause.message
+          : 'The update could not be confirmed. Reloading the server version.';
+      // A write may have committed even if its response was lost. Reconcile from the server before allowing another decision.
+      setDraft(null);
+      setText('');
+      await load();
+      setNotice(failureMessage);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (loading)
+    return (
+      <p role="status" className="mt-3 text-sm text-slate-600">
+        Loading draft…
+      </p>
+    );
+  if (error && !draft)
+    return (
+      <div className="mt-3" role="alert">
+        <p>{error}</p>
+        <button
+          type="button"
+          onClick={() => setReload((value) => value + 1)}
+          className="mt-2 rounded border px-3 py-2"
+        >
+          Retry draft load
+        </button>
+      </div>
+    );
+  if (!draft)
+    return <p className="mt-3 text-sm text-slate-600">No draft available for this message.</p>;
+  const pending = draft.status === 'pending';
+  const canSave =
+    pending && canEdit && text.trim().length > 0 && text.length <= 10000 && text !== draft.text;
+
+  return (
+    <section
+      className="mt-4 rounded-lg border border-indigo-200 bg-indigo-50 p-4"
+      aria-label={
+        messageOrdinal ? `Draft review for customer message ${messageOrdinal}` : 'AI draft review'
+      }
+      aria-busy={loading || busy}
+    >
+      <h4 className="font-semibold text-slate-900">Suggested response</h4>
+      {notice && (
+        <p role="status" className="mt-2 text-sm">
+          {notice}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-rose-900">
+          {error}
+        </p>
+      )}
+      {pending && canEdit ? (
+        <label className="mt-3 block text-sm font-medium" htmlFor={`draft-${draft.id}`}>
+          Draft text
+          <textarea
+            id={`draft-${draft.id}`}
+            aria-describedby={`draft-help-${draft.id}`}
+            aria-invalid={text.length > 0 && !text.trim()}
+            required
+            className="mt-1 min-h-32 w-full rounded-md border border-slate-400 bg-white p-3 font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            maxLength={10000}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            disabled={busy}
+          />
+        </label>
+      ) : (
+        <p className="mt-3 whitespace-pre-wrap break-words text-sm">{draft.text}</p>
+      )}
+      {pending && canEdit && (
+        <p id={`draft-help-${draft.id}`} className="mt-1 text-xs text-slate-700">
+          Draft cannot be blank. Maximum 10,000 characters; {text.length} entered.
+        </p>
+      )}
+      <p className="mt-2 text-sm text-slate-700">
+        Status: {draft.status}.{' '}
+        {draft.requires_human_review ? 'Human review required.' : 'Review complete.'}
+      </p>
+      {draft.reviewed_at && (
+        <p className="text-sm text-slate-700">
+          Reviewed {formatDate(draft.reviewed_at)}
+          {draft.reviewed_by_id !== null ? ` by support user ${draft.reviewed_by_id}` : ''}.
+        </p>
+      )}
+      <p className="text-xs text-slate-600">
+        Last updated <time dateTime={draft.updated_at}>{formatDate(draft.updated_at)}</time>
+      </p>
+      {pending && canEdit && (
+        <button
+          type="button"
+          disabled={!canSave || busy}
+          onClick={() =>
+            void mutate(
+              () => updateDraft(conversationId, messageId, draft.id, text, draft.updated_at),
+              'Draft saved.',
+            )
+          }
+          className="mt-3 min-h-11 rounded-md bg-indigo-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+        >
+          {busy ? 'Saving…' : 'Save draft'}
+        </button>
+      )}
+      {pending && canReview && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              void mutate(
+                () =>
+                  reviewDraft(conversationId, messageId, draft.id, 'approved', draft.updated_at),
+                'Draft approved. No message was sent.',
+              )
+            }
+            className="min-h-11 rounded-md bg-teal-800 px-3 py-2 text-sm font-medium text-white disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+          >
+            Approve draft
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              void mutate(
+                () =>
+                  reviewDraft(conversationId, messageId, draft.id, 'rejected', draft.updated_at),
+                'Draft rejected. No message was sent.',
+              )
+            }
+            className="min-h-11 rounded-md border border-rose-800 px-3 py-2 text-sm font-medium text-rose-900 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-800"
+          >
+            Reject draft
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

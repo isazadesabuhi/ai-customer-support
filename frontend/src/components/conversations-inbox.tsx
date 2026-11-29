@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { AuthenticationError, getCurrentUser } from '@/lib/auth-api';
 import {
   CONVERSATION_STATUSES,
@@ -186,7 +187,12 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
                 <article className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
                   <div className="min-w-0">
                     <h3 className="break-words font-semibold text-slate-950">
-                      {conversation.subject}
+                      <Link
+                        className="rounded-sm underline decoration-slate-300 underline-offset-4 hover:text-teal-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                        href={`/conversations/${encodeURIComponent(conversation.id)}/`}
+                      >
+                        {conversation.subject}
+                      </Link>
                     </h3>
                     <p className="mt-1 break-words text-sm text-slate-700">
                       {conversation.customer.name} · {conversation.customer.email}

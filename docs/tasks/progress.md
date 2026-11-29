@@ -2,18 +2,38 @@
 
 ## Overview
 
-- Overall progress is 18 of 40 tasks completed.
+- Overall progress is 19 of 40 tasks completed.
 - Current phase is Phase 4 — Frontend.
-- Latest completed task is TASK-020 — Build the Conversations Inbox.
+- Latest completed task is TASK-021 — Build the Conversation Detail Page.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-003 through TASK-020 |
+| Completed | TASK-003 through TASK-021 |
 | In progress | None |
 | Partially completed | TASK-001 and TASK-002 |
 | Blocked | TASK-002 Docker health and persistence verification, TASK-001 Node.js 24 verification and fresh registry audit |
+
+## TASK-021 verification
+
+Added the direct `/conversations/{conversationId}` Server Component route and read-only authenticated conversation detail. Inbox subjects link to the route. After the session check, the client validates the summary response before requesting its nested paginated messages. It preserves API order, renders message content as text, and separates expired-session handling from authenticated permission denial. Invalid route UUIDs are rejected in the route shell without API requests. Not-found, unavailable, malformed data, stale pages, retry, empty history, and pagination states are covered. No backend code, API contracts, permissions, writes, or schema changed.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Frontend lint | `npm.cmd run lint` | Passed with zero warnings. |
+| Frontend typecheck | `npm.cmd run typecheck` | Passed. |
+| Frontend tests | `npm.cmd run test:run` | 66 passed across 7 test files. |
+| Frontend formatting | `npm.cmd run format:check` | Passed. |
+| Frontend production build | `npm.cmd run build` | Passed; root and dynamic conversation route generated. |
+| Django checks | `python manage.py check` | Passed. |
+| PostgreSQL connectivity | `python manage.py check_database` | Passed. |
+| Conversation/message/permission API regressions | `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_api_conversations.py support/tests/test_api_messages.py support/tests/test_api_permissions.py -q` | 64 passed. |
+| Migration synchronization | `python manage.py makemigrations --check --dry-run` | Passed; no changes detected. |
+| Independent-style review | Separate same-session review of the final task, implementation, tests, and diff | Fixed a permission-ordering issue and stale-page display timing; no remaining confirmed in-scope defects found. |
+| Diff whitespace | `git diff --check` | Passed. |
+
+Verified on 2026-11-29. Docker CLI management was unavailable because access to the Docker Engine named pipe was denied, but PostgreSQL itself was reachable and the isolated PostgreSQL suite completed successfully. Browser-level interaction and real viewport checks were not run; component tests cover the request and UI contracts. See [TASK-021](TASK-021.md), the [frontend architecture](../architecture/frontend.md#conversation-detail), and [conversation detail tests](../development/testing.md#conversation-detail-tests).
 
 ## TASK-020 verification
 

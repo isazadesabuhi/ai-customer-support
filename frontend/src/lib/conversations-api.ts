@@ -26,12 +26,27 @@ export type ConversationPage = {
   results: ConversationSummary[];
 };
 
+export type ConversationMessage = {
+  id: string;
+  sender: 'customer' | 'agent' | 'system';
+  content: string;
+  created_at: string;
+};
+
+export type MessagePage = {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: ConversationMessage[];
+};
+
 export type ConversationApiErrorCode =
   | 'forbidden'
   | 'stale_page'
   | 'unavailable'
   | 'invalid_response'
-  | 'request_failed';
+  | 'request_failed'
+  | 'not_found';
 
 export class ConversationApiError extends Error {
   constructor(
@@ -106,6 +121,154 @@ function validateConversation(value: unknown): ConversationSummary {
     created_at: value.created_at,
     updated_at: value.updated_at,
   };
+}
+
+export function isConversationId(value: string): boolean {
+  return isUuid(value);
+}
+
+export function validateConversationDetail(
+  value: unknown,
+  expectedId: string,
+): ConversationSummary {
+  const conversation = validateConversation(value);
+  if (conversation.id.toLowerCase() !== expectedId.toLowerCase()) throw invalidResponse();
+  return conversation;
+}
+
+function validateMessage(value: unknown): ConversationMessage {
+  if (
+    !isRecord(value) ||
+    !isUuid(value.id) ||
+    (value.sender !== 'customer' && value.sender !== 'agent' && value.sender !== 'system') ||
+    typeof value.content !== 'string' ||
+    !value.content.trim() ||
+    !isTimestamp(value.created_at)
+  ) {
+    throw invalidResponse();
+  }
+  return {
+    id: value.id,
+    sender: value.sender,
+    content: value.content,
+    created_at: value.created_at,
+  };
+}
+
+export function validateMessagePage(value: unknown): MessagePage {
+  if (
+    !isRecord(value) ||
+    !Number.isSafeInteger(value.count) ||
+    (value.count as number) < 0 ||
+    !isPaginationLink(value.next) ||
+    !isPaginationLink(value.previous) ||
+    !Array.isArray(value.results) ||
+    value.results.length > CONVERSATION_PAGE_SIZE ||
+    value.results.length > (value.count as number)
+  ) {
+    throw invalidResponse();
+  }
+  return {
+    count: value.count as number,
+    next: value.next,
+    previous: value.previous,
+    results: value.results.map(validateMessage),
+  };
+}
+
+async function getReadResponse(path: string, signal?: AbortSignal): Promise<Response> {
+  try {
+    return await fetch(`${API_BASE_URL}${path}`, {
+      credentials: 'include',
+      cache: 'no-store',
+      signal,
+    });
+  } catch {
+    if (signal?.aborted) throw new DOMException('Request was cancelled.', 'AbortError');
+    throw new ConversationApiError(
+      'The conversation service is unavailable. Check the connection and retry.',
+      'unavailable',
+    );
+  }
+}
+
+async function readError(response: Response): Promise<never> {
+  if (response.status === 403) {
+    throw new ConversationApiError(
+      'Access to this conversation could not be confirmed.',
+      'forbidden',
+    );
+  }
+  if (response.status === 404) {
+    throw new ConversationApiError('This conversation could not be found.', 'not_found');
+  }
+  if (response.status >= 500) {
+    throw new ConversationApiError(
+      'The conversation service is unavailable. Retry in a moment.',
+      'unavailable',
+    );
+  }
+  if (response.status === 400) {
+    try {
+      const details: unknown = await response.json();
+      if (
+        isRecord(details) &&
+        Array.isArray(details.page) &&
+        details.page.includes('Page is out of range.')
+      ) {
+        throw new ConversationApiError(
+          'This message page is no longer available. Return to the first page and try again.',
+          'stale_page',
+        );
+      }
+    } catch (error) {
+      if (error instanceof ConversationApiError) throw error;
+    }
+  }
+  throw new ConversationApiError(
+    'The conversation request could not be completed. Retry the request.',
+    'request_failed',
+  );
+}
+
+async function readJson(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch {
+    throw invalidResponse();
+  }
+}
+
+export async function getConversation(
+  id: string,
+  signal?: AbortSignal,
+): Promise<ConversationSummary> {
+  if (!isConversationId(id)) {
+    throw new ConversationApiError('Choose a valid conversation.', 'request_failed');
+  }
+  const response = await getReadResponse(`/conversations/${encodeURIComponent(id)}/`, signal);
+  if (!response.ok) return readError(response);
+  return validateConversationDetail(await readJson(response), id);
+}
+
+export async function getConversationMessages(
+  id: string,
+  page: number,
+  signal?: AbortSignal,
+): Promise<MessagePage> {
+  if (!isConversationId(id) || !Number.isSafeInteger(page) || page < 1) {
+    throw new ConversationApiError('Choose a valid conversation page.', 'request_failed');
+  }
+  const query = new URLSearchParams({
+    page: String(page),
+    page_size: String(CONVERSATION_PAGE_SIZE),
+  });
+  const response = await getReadResponse(
+    `/conversations/${encodeURIComponent(id)}/messages/?${query.toString()}`,
+    signal,
+  );
+  if (!response.ok) return readError(response);
+  return validateMessagePage(await readJson(response));
 }
 
 export function validateConversationPage(value: unknown): ConversationPage {

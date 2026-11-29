@@ -3,8 +3,11 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { AuthenticationError, CurrentUser, getCurrentUser, signIn, signOut } from '@/lib/auth-api';
 import { ConversationsInbox } from '@/components/conversations-inbox';
+import { ConversationDetail } from '@/components/conversation-detail';
 
-export function AuthPanel() {
+type AuthPanelProps = { conversationId?: string };
+
+export function AuthPanel({ conversationId }: AuthPanelProps) {
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
   const [sessionUnavailable, setSessionUnavailable] = useState(false);
@@ -199,7 +202,15 @@ export function AuthPanel() {
           </p>
         )}
       </section>
-      {user && <ConversationsInbox onSessionExpired={handleSessionExpired} />}
+      {user && conversationId ? (
+        <ConversationDetail
+          key={conversationId}
+          conversationId={conversationId}
+          onSessionExpired={handleSessionExpired}
+        />
+      ) : user ? (
+        <ConversationsInbox onSessionExpired={handleSessionExpired} />
+      ) : null}
     </div>
   );
 }

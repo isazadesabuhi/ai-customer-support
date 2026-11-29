@@ -1,6 +1,6 @@
 # Frontend architecture
 
-Next.js owns the support-agent interface. The App Router maps `src/app/page.tsx` to `/`, and the root route remains a Server Component. Its client-side authentication panel owns session state and mounts the conversations inbox after Django confirms the support user. The root layout sets document metadata and imports the Tailwind stylesheet. TypeScript checks component props and module contracts before runtime.
+Next.js owns the support-agent interface. The App Router maps `src/app/page.tsx` to `/` and `src/app/conversations/[conversationId]/page.tsx` to a direct conversation-detail route. Both route entries remain Server Components. The shared client-side authentication panel owns session state and mounts the inbox or selected detail view after Django confirms the support user. The root layout sets document metadata and imports the Tailwind stylesheet. TypeScript checks component props and module contracts before runtime.
 
 | Path | Purpose |
 | --- | --- |
@@ -9,6 +9,7 @@ Next.js owns the support-agent interface. The App Router maps `src/app/page.tsx`
 | `src/lib/auth-api.ts` | Browser client for session authentication and CSRF bootstrap |
 | `src/lib/conversations-api.ts` | Validated, read-only client for paginated conversation summaries |
 | `src/components/conversations-inbox.tsx` | Status filter, paginated inbox, and recoverable request states |
+| `src/components/conversation-detail.tsx` | Authenticated summary, chronological message history, and pagination |
 | `src/test/` | Component tests and test setup |
 | `public/` | Static assets when the UI needs them |
 
@@ -24,4 +25,8 @@ Set `NEXT_PUBLIC_API_BASE_URL` to the Django API base URL. Its local default is 
 
 After authentication, `ConversationsInbox` requests the existing paginated conversation-list endpoint using session cookies and `cache: 'no-store'`. The status filter supports all conversations and the four backend status values. The UI uses API-provided `next` and `previous` only as availability indicators and creates its own page-number requests. Payloads are validated before rendering and stale requests are ignored after the user changes filters or pages.
 
-A list `403` is followed by `/api/auth/me/`: an anonymous result returns the user to sign-in, while a still-authenticated result displays an access-denied state. Network, server, and invalid-response failures have a retry path. A successful empty result on a later page and the API's page-out-of-range response both offer recovery to page one. The inbox displays only the conversation/customer summary returned by the API. Conversation details and messages remain part of TASK-021.
+A list `403` is followed by `/api/auth/me/`: an anonymous result returns the user to sign-in, while a still-authenticated result displays an access-denied state. Network, server, and invalid-response failures have a retry path. A successful empty result on a later page and the API's page-out-of-range response both offer recovery to page one.
+
+## Conversation detail
+
+The inbox links each subject to `/conversations/{conversationId}`. The direct detail route reuses `AuthPanel` as the session owner, then requests the summary before the nested paginated messages. A `403` is reconciled through `/api/auth/me/`; no conversation or message data is rendered when access is denied. API payloads are validated, message content is rendered as text, and stale requests are ignored. `next` and `previous` are availability indicators only; client requests use page numbers. The detail page adds no writes, analysis display, or draft controls.

@@ -28,6 +28,10 @@ From `frontend/`, run `npm.cmd run test:run` to test the typed conversation API 
 
 These backend tests verify the existing filter, pagination, response shape, and permission contract consumed by the frontend. The inbox does not add or change an endpoint.
 
+## Conversation detail tests
+
+From `frontend/`, `npm.cmd run test:run` also covers the direct detail view: validated summary and message payloads, credentialed read-only requests, text rendering, empty history, pagination, not-found and malformed IDs, permission-denied versus expired-session handling, retry, stale-page recovery, and ignored stale responses. The inbox link and the `AuthPanel` session gate are covered with Vitest and React Testing Library. The detail page adds no backend endpoints or writes. Use the PostgreSQL command above to verify the existing detail, message, and permission API contracts.
+
 The integration command requires a healthy local Compose database and the variables from the [setup guide](setup.md#windows-powershell). The dedicated settings require IPv4 loopback and reserve `test_ai_customer_support`. Django uses the server's `postgres` maintenance database to create the test database, applies framework migrations to the test database, and drops the test database after a normal run. The local non-superuser role has `CREATEDB` for this lifecycle. Development tables remain outside the test database, which keeps tests repeatable and protects working data.
 
 Support model tests live in `support/tests/`. Run that directory with the same `--ds=config.postgres_test_settings` option to focus on the support app. Validation tests call `full_clean()`. Constraint tests write invalid data directly through the ORM and expect `IntegrityError`. They use an inner `transaction.atomic()` savepoint so a rejected write can roll back without breaking the test's connection. Test fixtures are isolated per test.

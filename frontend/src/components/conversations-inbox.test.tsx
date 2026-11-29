@@ -43,6 +43,10 @@ test('shows loading and then renders accessible conversation summaries and pagin
 
   expect(screen.getByRole('status')).toHaveTextContent('Loading conversations');
   expect(await screen.findByRole('heading', { name: 'Order delivery issue' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Order delivery issue' })).toHaveAttribute(
+    'href',
+    `/conversations/${conversation.id}`,
+  );
   expect(screen.getByText('Example Customer · customer@example.com')).toBeInTheDocument();
   expect(screen.getByText('Showing 1–1 of 25')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Previous page' })).toBeDisabled();

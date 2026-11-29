@@ -1,6 +1,6 @@
 # Architecture overview
 
-The monorepo holds two independently runnable applications. Next.js provides session sign-in and a role-protected conversations inbox. Django REST Framework serves the session authentication API and support APIs. Compose defines the PostgreSQL service. See the [API reference](../api/endpoints.md), [authentication architecture](authentication.md), [frontend architecture](frontend.md), [support data model](data-model.md), and [progress tracker](../tasks/progress.md).
+The monorepo holds two independently runnable applications. Next.js provides session sign-in, a role-protected conversations inbox, and read-only conversation details with message history. Django REST Framework serves the session authentication API and support APIs. Compose defines the PostgreSQL service. See the [API reference](../api/endpoints.md), [authentication architecture](authentication.md), [frontend architecture](frontend.md), [support data model](data-model.md), and [progress tracker](../tasks/progress.md).
 
 Solid edges show implemented connections. Dashed edges show planned request flow.
 
@@ -8,6 +8,7 @@ Solid edges show implemented connections. Dashed edges show planned request flow
 flowchart TD
     Frontend["Next.js frontend"]
     Inbox["Authenticated conversations inbox"]
+    Detail["Authenticated conversation detail"]
     Backend["Django REST Framework"]
     Accounts["Accounts API and Django sessions"]
     API["Conversation and message API"]
@@ -32,6 +33,8 @@ flowchart TD
     Frontend -.-> Backend
     Frontend --> Inbox
     Inbox -->|"Session cookie, status filter, pagination"| API
+    Inbox --> Detail
+    Detail -->|"Session cookie, summary and message pages"| API
     Backend --> Accounts
     Backend --> API
     API -->|"Session and permissions"| Accounts

@@ -39,6 +39,8 @@ The backend launcher uses the root `.env` through Docker Compose. Start Docker D
 
 Stop either server with `Ctrl+C` in its terminal.
 
+After signing in at `http://localhost:3000/`, select a conversation subject to open its detail page. A detail page can also be opened directly at `http://localhost:3000/conversations/<conversation-uuid>`; the existing Django session is checked on direct visits and refresh. The page uses the existing read-only conversation and message APIs and does not create or modify records.
+
 The frontend uses the public `NEXT_PUBLIC_API_BASE_URL` setting for Django browser requests. Its local default is `http://localhost:8000/api`. To override it, copy `frontend/.env.example` to `frontend/.env.local` and set the URL only. Never put passwords, tokens, or secrets in a `NEXT_PUBLIC_` variable. Django must allow the exact frontend origin in `DJANGO_FRONTEND_ORIGINS`.
 
 ## Windows PowerShell

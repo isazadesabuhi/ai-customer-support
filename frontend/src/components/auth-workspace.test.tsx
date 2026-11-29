@@ -58,3 +58,25 @@ test('returns an authenticated workspace to sign-in when the list and session ch
   expect(screen.getByRole('alert')).toHaveTextContent('Your session expired. Sign in again.');
   expect(screen.queryByText(/private permission detail|anonymous/)).not.toBeInTheDocument();
 });
+
+test('keeps direct conversation routes behind the existing session check', async () => {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(json(user))
+    .mockResolvedValueOnce(json(conversation))
+    .mockResolvedValueOnce(json({ count: 0, next: null, previous: null, results: [] }));
+  vi.stubGlobal('fetch', fetchMock);
+  render(<AuthPanel conversationId={conversation.id} />);
+
+  expect(await screen.findByRole('heading', { name: 'Order delivery issue' })).toBeInTheDocument();
+  expect(fetchMock).toHaveBeenNthCalledWith(
+    1,
+    'http://localhost:8000/api/auth/me/',
+    expect.objectContaining({ credentials: 'include', cache: 'no-store' }),
+  );
+  expect(fetchMock).toHaveBeenNthCalledWith(
+    2,
+    `http://localhost:8000/api/conversations/${conversation.id}/`,
+    expect.objectContaining({ credentials: 'include', cache: 'no-store' }),
+  );
+});

@@ -18,9 +18,13 @@ Summarize current behavior and the problem this task addresses. Reference the ex
 
 State what outcome this task delivers and why it matters to users or the system.
 
-## Scope
+## Mandatory Scope
 
-- Components, operations, or behaviors included in this task.
+- Components, operations, and behaviors required to meet this task's objective.
+
+## Optional Improvements
+
+- Non-blocking improvements that may be considered if they directly support the task. Keep these out of completion gates unless promoted to mandatory scope with a clear rationale.
 
 ## Out of Scope
 
@@ -38,7 +42,7 @@ Add or remove rows to fit the task. Keep requirement IDs stable for review and t
 
 ## Technical Requirements
 
-Record the constraints that affect implementation. Cover applicable interfaces, models, API compatibility, dependencies, transactions, error handling, performance, authentication, authorization, and security. Reference established contracts and conventions where they already define the requirement.
+Record the constraints that affect implementation. Cover relevant interfaces, models, API compatibility, dependencies, transactions, error handling, performance, authentication, authorization, and security boundaries. Reference established contracts and conventions where they already define the requirement.
 
 ## Data Contracts
 
@@ -46,7 +50,7 @@ Define changed request and response fields, types, required values, defaults, va
 
 ## Edge Cases and Failure Behavior
 
-Specify observable behavior for relevant invalid inputs, permission failures, conflicting operations, dependency outages, and provider errors. Include response codes, state changes, and retry or recovery behavior where they are part of the contract.
+Specify observable behavior for relevant invalid inputs, permission failures, conflicting or concurrent operations, dependency or network outages, malformed responses, and provider errors. Include response codes, state changes, and retry or recovery behavior where they are part of the contract. Identify cases that do not apply to this task.
 
 ## Acceptance Criteria
 
@@ -58,11 +62,11 @@ Replace these examples with task-specific outcomes and reference the relevant re
 
 ## Test Plan
 
-Identify the scenarios, expected outcomes, and appropriate test level. Include unit, integration, security, regression, boundary, and concurrency cases as relevant. Use isolated PostgreSQL and fake LLM clients where applicable. See the [testing guide](../development/testing.md).
+Identify scenarios, expected outcomes, and appropriate test levels for mandatory acceptance criteria. Include unit, integration, security, regression, boundary, and concurrency cases as relevant. Cover success and failure paths, unauthorized access, malformed inputs, and recovery behavior where applicable. Use isolated PostgreSQL and fake LLM clients where appropriate. See the [testing guide](../development/testing.md).
 
 ## Verification
 
-List the required checks and their working directories. Include any required environment or manual verification conditions. Adapt the example row using commands from the [testing guide](../development/testing.md).
+List required completion gates, their working directories, and any required environment or manual verification conditions. Identify optional checks separately. If a required check cannot run, the task status must reflect the missing gate. Adapt the example row using commands from the [testing guide](../development/testing.md).
 
 | Check | Working directory | Command or procedure | Expected result |
 | --- | --- | --- | --- |
@@ -74,7 +78,7 @@ List the API reference, architecture notes, developer guides, or decisions that 
 
 ## Dependencies and Follow-up Tasks
 
-Explain any non-obvious dependency or sequencing constraints. Identify follow-up work by roadmap ID when available.
+Explain non-obvious dependency or sequencing constraints. Identify follow-up work by roadmap ID when available. Do not make optional future work a completion requirement for this task.
 
 ## Implementation Notes
 

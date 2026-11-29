@@ -7,20 +7,26 @@
 | [Specification template](TASK-TEMPLATE.md) | Engineering requirements, contracts, acceptance criteria, and a test plan for one task. |
 | [Repository instructions](../../AGENTS.md) | Stable engineering rules for work in this repository. |
 
-## Write a specification
+## Stage 1 — Specification
 
-Create or revise specifications for TASK-019 through TASK-040 when requested. Confirm the task ID, phase, and original objective in the roadmap. Review the related implementation, interfaces, dependencies, and tests before defining the scope. Use the [architecture overview](../architecture/overview.md) and [development conventions](../development/conventions.md) for established boundaries.
+Create or revise a task specification only when requested. Confirm its ID, phase, original objective, status, and dependencies in the roadmap. Inspect the current code, interfaces, dependencies, tests, and relevant architecture before defining requirements. Use the [architecture overview](../architecture/overview.md) and [development conventions](../development/conventions.md) for established boundaries. Do not implement the task during specification.
 
-Use the template to write `docs/tasks/TASK-NNN.md` and link it from the roadmap entry. Describe observable behavior, failure handling, applicable security constraints, and the evidence needed for acceptance. Link contracts and project conventions that already apply. Record related work as follow-up tasks. Publishing a specification by itself does not change task status.
+Use the [specification template](TASK-TEMPLATE.md) to write `docs/tasks/TASK-NNN.md` and link it from the roadmap. State mandatory requirements separately from optional improvements. Define observable behavior, applicable security boundaries, failure and recovery cases, acceptance criteria, and verification evidence. Consider network and dependency failures, malformed inputs or responses, concurrency, unauthorized access, and state recovery where relevant. Link existing contracts instead of duplicating them. Record excluded work as follow-up tasks. Publishing a specification does not change implementation status.
 
-## Implement and review one task
+## Stage 2 — Implementation
 
-1. Read the selected specification. Inspect Git status, check dependencies, and review the relevant code and existing tests.
-2. Compare the specification with current behavior. Identify missing requirements, document discrepancies, and preserve unrelated work.
-3. Implement the scoped changes and add or update tests for the relevant acceptance criteria and regression risks.
-4. Run the required [verification checks](../development/testing.md) and update the affected documentation. Review the diff against the specification, including security boundaries and compatibility where applicable.
-5. Record the verification evidence and set the status in the roadmap and tracker. Keep any status shown in the selected specification aligned with the roadmap.
-6. Summarize the changes, verification, and outstanding work. Stop after reporting the selected task. Commit and push only when explicitly requested.
+1. Read the selected specification. Inspect Git status, dependencies, relevant implementation, architecture, and existing tests. Resolve discrepancies against actual behavior before changing code.
+2. Implement only the selected mandatory scope, preserving existing contracts unless the specification justifies a tested change. Add tests for its success paths, required failures, and relevant security, boundary, concurrency, or recovery behavior.
+3. Verify each acceptance criterion with code, tests, or explicit evidence. Run required checks and relevant regressions from the [testing guide](../development/testing.md). Update affected documentation.
+4. Record actual commands and results, including test counts, failed or skipped checks, environment limits, and unverified conditions. Do not infer unrun results. Tests passing does not by itself establish production readiness.
+5. Set status consistently in the roadmap, task specification, and tracker. Use Completed only when required criteria and verification gates pass. Use Partially Completed or Blocked when required verification is prevented by an environment or dependency. Optional production hardening does not make a correctly scoped development task incomplete.
+6. Report changes, evidence, and remaining issues, then stop. Do not start follow-up tasks, commit, or push unless requested.
+
+## Stage 3 — Independent review
+
+Prefer a fresh Codex session or an independently isolated reviewer context. If that is unavailable, clearly identify the review as same-session rather than independent. The reviewer must inspect the task specification, current Git diff, implementation, related code, and tests directly. The implementation report is context only, not evidence.
+
+Review the change against the acceptance criteria and inspect relevant security and authorization boundaries, integration behavior, error handling, state transitions, concurrency, data integrity, and missing negative tests. Reproduce suspected defects where practical before changing code. Distinguish confirmed defects, missing acceptance criteria, operational limitations, and optional improvements. Fix confirmed in-scope defects and run the affected regressions. Do not implement unrelated future work or expand scope for speculative redesigns. Record unresolved findings and verification limits accurately. Optional production improvements do not automatically block completion of a correctly scoped development task.
 
 ## Record status and verification
 
@@ -32,4 +38,4 @@ Use the template to write `docs/tasks/TASK-NNN.md` and link it from the roadmap 
 | Partially Completed | Some work is delivered and implementation or required verification remains. |
 | Blocked | A specific dependency prevents meaningful progress on the task. |
 
-Record the commands or manual procedures used, actual results and test counts where available, and reasons for failed, skipped, or unrun required checks. Include the relevant environment, known limitations, and follow-up work. If an environment prevents required verification, record the missing gate and use Partially Completed or Blocked as appropriate. Keep detailed evidence in the tracker and summarize status in the roadmap.
+Record implementation and independent-review evidence separately where both have occurred. Include commands or manual procedures, actual results and test counts, failed, skipped, or unrun required checks, environment limits, known issues, and follow-up work. Never claim a review, test, or verification that did not occur. Keep detailed evidence in the tracker and summarize status in the roadmap.

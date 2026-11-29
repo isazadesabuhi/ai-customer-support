@@ -30,6 +30,23 @@ The Next.js root page now supports Django session sign-in, current-user display,
 
 Verified on 2026-11-29 with mocked browser requests. No live credentials or backend account were used. The installed runtime was Node.js 25.2.1. Project baseline verification on Node.js 24 remains an existing TASK-001 follow-up. See the [frontend authentication tests](../development/testing.md#frontend-authentication-tests).
 
+### TASK-019 authentication recovery review
+
+The browser client now distinguishes Django's expected anonymous `403` from network/server failures during initial session lookup. Service failures show a sanitized message and a retry action. Logout clears cached CSRF state, obtains a fresh token on retries, and reconciles uncertain responses with `/auth/me/`. The UI only shows signed-out state after a successful logout or Django confirms there is no active support session. An unavailable reconciliation preserves the current view and offers a retry without claiming logout succeeded. The home route remains a Server Component; state and browser requests remain in `AuthPanel`. Local browser URLs in setup instructions consistently use `localhost`.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Frontend lint | `npm.cmd run lint` | Passed with zero warnings. |
+| Frontend typecheck | `npm.cmd run typecheck` | Passed. |
+| Frontend tests | `npm.cmd run test:run` | 28 passed across 3 test files. |
+| Frontend formatting | `npm.cmd run format:check` | Passed. |
+| Frontend production build | `npm.cmd run build` | Passed. |
+| PostgreSQL auth tests | `python -m pytest -m postgres --ds=config.postgres_test_settings accounts/tests/test_session_security.py accounts/tests/test_me.py -q` | 18 passed. |
+| Browser-to-Django flow | Browser automation attempt | Not run: the CUA browser bridge was unavailable and no browser test runner is configured. The browser cookie/CSRF flow remains unverified. |
+| Diff whitespace | `git diff --check` | Passed. |
+
+The new frontend cases cover unavailable backend, malformed responses, anonymous sessions, CSRF rejection and fresh-token retry, logout failure while the server session remains active, server-confirmed logout after a lost response, and an unresolved logout state with retry. No backend authentication contract or database behavior changed. See the [TASK-019 specification](TASK-019.md) and [testing guide](../development/testing.md#frontend-authentication-tests).
+
 ## TASK-012 through TASK-018 audit
 
 All seven tasks retain their Completed status. The audit verified the existing session and grant boundaries, context scoping, safety withholding, queue concurrency, execution records, and human review. It corrected two reliability and integrity issues. An expired lease now prevents late stage records and publication even before a worker sweep, and draft API mutations always advance the existing timestamp revision under the row lock. Stage observer failures now use sanitized workflow errors. The API structures, permission grants, and database schema stayed the same.

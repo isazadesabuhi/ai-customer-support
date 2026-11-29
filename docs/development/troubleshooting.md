@@ -87,7 +87,7 @@ Reproduce output failures with fictional fixtures. Check the [draft schema and l
 | Django, Ruff, or Pytest is missing | Install `requirements/dev.txt` using the virtual environment's Python and run `python -m pip check`. |
 | Next.js or its tooling is missing | Run `npm ci` (or `npm.cmd ci`) in `frontend/`. See [Windows npm install recovery](#windows-npm-install-recovery) for registry and cache errors. |
 | Turbopack reports multiple lockfiles | `frontend/next.config.ts` sets `turbopack.root` to the directory containing the config. If the warning reappears, confirm Next.js is loading that config for `frontend/`. Leave lockfiles in parent directories in place. [Turbopack root configuration](https://nextjs.org/docs/app/api-reference/config/next-config-js/turbopack#root-directory) |
-| Port 3000 or 8000 is busy | Start Next.js with `npm run dev -- --hostname 127.0.0.1 --port 3001` or Django with `python manage.py runserver 127.0.0.1:8001`. |
+| Port 3000 or 8000 is busy | Start Next.js with `npm run dev -- --hostname localhost --port 3001` or Django with `python manage.py runserver localhost:8001`. |
 | Django ignores environment values | Set process variables in the terminal that starts Django, then restart it. Use `true` or `false` for `DJANGO_DEBUG` and separate allowed hostnames with commas. |
 | Django requests a non-empty `DJANGO_SECRET_KEY` | For local commands, set `$env:DJANGO_ENV = 'development'` in PowerShell or `export DJANGO_ENV=development` in a POSIX shell. In other environments, supply a private, non-empty `DJANGO_SECRET_KEY` through the process environment. |
 | Django root returns 404 | Django serves its API under `/api/`. See the [API reference](../api/endpoints.md). |
@@ -149,7 +149,7 @@ npm.cmd run typecheck
 npm.cmd run format:check
 npm.cmd run test:run
 npm.cmd run build
-npm.cmd run dev -- --hostname 127.0.0.1
+npm.cmd run dev -- --hostname localhost
 ```
 
-Open `http://127.0.0.1:3000/` and verify that the heading reads **AI Customer Support Assistant**. `npm ci` uses the locked dependency versions and requires the manifest and lockfile to agree. Keep the existing lockfile when resolving connectivity or cache errors. [npm ci](https://docs.npmjs.com/cli/v11/commands/npm-ci/)
+Open `http://localhost:3000/` and verify the support sign-in page appears. `npm ci` uses the locked dependency versions and requires the manifest and lockfile to agree. Keep the existing lockfile when resolving connectivity or cache errors. [npm ci](https://docs.npmjs.com/cli/v11/commands/npm-ci/)

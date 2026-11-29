@@ -76,7 +76,7 @@ $env:DJANGO_ENV = 'development'
 .\.venv\Scripts\python.exe manage.py migrate
 .\.venv\Scripts\python.exe manage.py showmigrations
 .\.venv\Scripts\python.exe manage.py provision_support_roles
-.\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
+.\.venv\Scripts\python.exe manage.py runserver localhost:8000
 ```
 
 Using the virtual environment's executable directly works with PowerShell execution policies that restrict activation scripts. If a database command fails, check the [troubleshooting guide](troubleshooting.md#postgresql-and-docker-compose) before proceeding.
@@ -88,7 +88,7 @@ Set-Location frontend
 node --version
 npm.cmd --version
 npm.cmd ci
-npm.cmd run dev -- --hostname 127.0.0.1
+npm.cmd run dev -- --hostname localhost
 ```
 
 If `npm.cmd ci` reports a registry or cache error, use the [Windows npm recovery steps](troubleshooting.md#windows-npm-install-recovery).
@@ -114,7 +114,7 @@ python manage.py check_database
 python manage.py migrate
 python manage.py showmigrations
 python manage.py provision_support_roles
-python manage.py runserver 127.0.0.1:8000
+python manage.py runserver localhost:8000
 ```
 
 In a separate terminal from the repository root, start Next.js.
@@ -122,7 +122,7 @@ In a separate terminal from the repository root, start Next.js.
 ```sh
 cd frontend
 npm ci
-npm run dev -- --hostname 127.0.0.1
+npm run dev -- --hostname localhost
 ```
 
 Open `http://localhost:3000/` for the foundation page. Access the Django API at `http://localhost:8000/api/`. Both servers bind to loopback. Use `localhost` consistently in client URLs so browser origins and cookie hosts line up. Django's root path returns 404.

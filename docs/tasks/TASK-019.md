@@ -36,8 +36,11 @@ Let a support agent sign in through Django, view their authenticated identity, a
 | FR-01 | A visitor can submit a username and password. The client bootstraps CSRF and posts credentials to Django. |
 | FR-02 | On successful login, the client obtains the current user from Django and displays their username and role. |
 | FR-03 | An authenticated user can log out with CSRF protection, after which the signed-out view is shown. |
-| FR-04 | Invalid credentials, expired sessions, unavailable backend, and invalid responses produce recoverable, non-sensitive status messages. |
+| FR-04 | Invalid credentials, expected anonymous sessions, unavailable backend, and invalid responses produce distinct, recoverable, non-sensitive states. |
 | FR-05 | The client sends session cookies with requests and keeps passwords, session IDs, and CSRF tokens out of persistent browser storage. |
+| FR-06 | A failed initial session check provides a retry action and does not present the visitor as signed out. |
+| FR-07 | After a failed logout, the UI reports signed out only when Django confirms the session ended; otherwise it preserves the authenticated view or reports uncertainty and allows retry. |
+| FR-08 | The route page remains a Server Component and browser authentication state remains inside `AuthPanel`. |
 
 ## Technical Requirements
 
@@ -49,7 +52,7 @@ Follow the exact request and response contracts in the [API reference](../api/en
 
 ## Edge Cases and Failure Behavior
 
-Handle failed CSRF bootstrap, rejected credentials, expired or unassigned sessions, malformed JSON, non-success HTTP responses, network failure, and an expired session during logout. Do not display raw backend details or credentials. A login succeeding while current-user lookup fails must leave the interface in a recoverable state and allow the user to retry or sign out.
+Handle failed CSRF bootstrap, rejected credentials, expired or unassigned sessions, malformed JSON, non-success HTTP responses, network failure, and an expired session during logout. Treat the expected anonymous response from current-user lookup separately from service failures. Do not display raw backend details or credentials. A login succeeding while current-user lookup fails must leave the interface in a recoverable state and allow the user to retry or sign out. A failed logout must not imply success when the server-side session may still be active.
 
 ## Acceptance Criteria
 
@@ -59,14 +62,17 @@ Handle failed CSRF bootstrap, rejected credentials, expired or unassigned sessio
 - [x] Passwords and session or CSRF values are not written to localStorage or sessionStorage.
 - [x] Frontend lint, typecheck, tests, and production build pass.
 - [x] Setup, API, and architecture documentation describe the implemented flow.
+- [x] Initial session-check service failures are distinct from anonymous sessions and can be retried.
+- [x] Failed logout preserves server-session semantics and provides recovery without claiming unconfirmed success.
+- [x] The route page remains a Server Component; authentication state is isolated in `AuthPanel`.
 
 ## Test Plan
 
-Use mocked `fetch` to verify CSRF bootstrap before login/logout, `credentials: 'include'`, request bodies and headers, current-user loading, rejected credentials, expired sessions, network failures, and successful logout. Verify form labels, status announcements, and disabled/loading behavior with React Testing Library. No real credentials or backend account are needed for the automated tests.
+Use mocked `fetch` to verify CSRF bootstrap before login/logout, `credentials: 'include'`, request bodies and headers, current-user loading, rejected credentials, expired sessions, network failures, malformed responses, retry behavior, CSRF failures, and logout outcomes where the server confirms success, confirms the session remains active, or cannot be reached. Verify form labels, status announcements, and disabled/loading behavior with React Testing Library. Backend session and CSRF behavior is covered by PostgreSQL tests. A browser-to-Django test should be run when browser automation is available; mocked frontend tests and backend HTTP integration tests do not substitute for that cross-origin browser check.
 
 ## Verification
 
-From `frontend/`, run `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd run test:run`, and `npm.cmd run build`.
+From `frontend/`, run `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd run test:run`, `npm.cmd run format:check`, and `npm.cmd run build`. From `backend/`, run the session security and current-user PostgreSQL tests with `python -m pytest -m postgres --ds=config.postgres_test_settings accounts/tests/test_session_security.py accounts/tests/test_me.py`. When browser automation is available, verify login, cookie retention, CSRF-protected requests, refresh, and logout against Django using `localhost` origins.
 
 ## Documentation
 

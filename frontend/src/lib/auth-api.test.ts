@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { getCurrentUser, signIn, signOut } from '@/lib/auth-api';
+import { AuthenticationError, getCurrentUser, signIn, signOut } from '@/lib/auth-api';
 
 const currentUser = {
   id: 7,
@@ -97,4 +97,78 @@ test('rejects malformed current-user responses', async () => {
   vi.mocked(fetch).mockResolvedValueOnce(json({ ...currentUser, role: 'ordinary_user' }));
 
   await expect(getCurrentUser()).rejects.toThrow('invalid account');
+});
+
+test('rejects a malformed login response without treating it as a successful session', async () => {
+  vi.mocked(fetch)
+    .mockResolvedValueOnce(json({ csrfToken: 'masked-token' }))
+    .mockResolvedValueOnce(json(null));
+
+  await expect(signIn('agent', 'secret')).rejects.toMatchObject({
+    code: 'invalid_response',
+  });
+});
+
+test('rejects a malformed CSRF bootstrap response with a safe error', async () => {
+  vi.mocked(fetch).mockResolvedValueOnce(json(null));
+
+  await expect(signIn('agent', 'secret')).rejects.toMatchObject({
+    code: 'csrf',
+    message: 'Could not start a secure sign-in session.',
+  });
+});
+
+test('identifies an expected anonymous session separately from service errors', async () => {
+  vi.mocked(fetch).mockResolvedValueOnce(json({ detail: 'forbidden' }, 403));
+
+  await expect(getCurrentUser()).rejects.toMatchObject({
+    code: 'unauthenticated',
+    message: 'There is no active support session.',
+  });
+});
+
+test.each([
+  [500, 'unavailable'],
+  [503, 'unavailable'],
+  [403, 'unauthenticated'],
+])('classifies current-user HTTP %s responses', async (status, code) => {
+  vi.mocked(fetch).mockResolvedValueOnce(json({ detail: 'private details' }, status));
+
+  await expect(getCurrentUser()).rejects.toMatchObject({ code });
+});
+
+test('classifies an invalid JSON body as an invalid response', async () => {
+  vi.mocked(fetch).mockResolvedValueOnce(new Response('{', { status: 200 }));
+
+  await expect(getCurrentUser()).rejects.toMatchObject({
+    code: 'invalid_response',
+    message: 'The sign-in service returned an invalid response.',
+  });
+});
+
+test('classifies a CSRF rejection without treating it as a completed logout', async () => {
+  vi.mocked(fetch)
+    .mockResolvedValueOnce(json({ csrfToken: 'stale-token' }))
+    .mockResolvedValueOnce(json({ detail: 'private csrf detail' }, 403));
+
+  await expect(signOut()).rejects.toMatchObject({ code: 'csrf' });
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+test('retries logout with a fresh CSRF token after a CSRF failure', async () => {
+  vi.mocked(fetch)
+    .mockResolvedValueOnce(json({ csrfToken: 'first-token' }))
+    .mockResolvedValueOnce(json({ detail: 'csrf rejected' }, 403))
+    .mockResolvedValueOnce(json({ csrfToken: 'fresh-token' }))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+  await expect(signOut()).rejects.toBeInstanceOf(AuthenticationError);
+  await expect(signOut()).resolves.toBeUndefined();
+  expect(fetch).toHaveBeenNthCalledWith(
+    4,
+    'http://localhost:8000/api/auth/logout/',
+    expect.objectContaining({
+      headers: { 'X-CSRFToken': 'fresh-token' },
+    }),
+  );
 });

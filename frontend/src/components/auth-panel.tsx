@@ -6,17 +6,45 @@ import { AuthenticationError, CurrentUser, getCurrentUser, signIn, signOut } fro
 export function AuthPanel() {
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
+  const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+
+  async function checkSession() {
+    setCheckingSession(true);
+    setSessionUnavailable(false);
+    setMessage('');
+    try {
+      setUser(await getCurrentUser());
+    } catch (error) {
+      if (error instanceof AuthenticationError && error.code === 'unauthenticated') {
+        setUser(null);
+      } else {
+        setSessionUnavailable(true);
+        setMessage('Could not check your session. Check the connection and retry.');
+      }
+    } finally {
+      setCheckingSession(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
     getCurrentUser()
       .then((currentUser) => {
         if (active) setUser(currentUser);
+        if (active) setSessionUnavailable(false);
       })
-      .catch(() => {
-        if (active) setUser(null);
+      .catch((error: unknown) => {
+        if (!active) return;
+        if (error instanceof AuthenticationError && error.code === 'unauthenticated') {
+          setUser(null);
+          setSessionUnavailable(false);
+        } else {
+          setUser(null);
+          setSessionUnavailable(true);
+          setMessage('Could not check your session. Check the connection and retry.');
+        }
       })
       .finally(() => {
         if (active) setCheckingSession(false);
@@ -37,6 +65,7 @@ export function AuthPanel() {
     try {
       const currentUser = await signIn(username, password);
       setUser(currentUser);
+      setSessionUnavailable(false);
       formElement.reset();
     } catch (error) {
       setMessage(
@@ -53,12 +82,27 @@ export function AuthPanel() {
     try {
       await signOut();
       setUser(null);
+      setSessionUnavailable(false);
     } catch (error) {
-      setMessage(
-        error instanceof AuthenticationError ? error.message : 'Sign-out failed. Try again.',
-      );
-      if (error instanceof AuthenticationError && error.message.includes('expired')) {
+      if (error instanceof AuthenticationError && error.code === 'unauthenticated') {
         setUser(null);
+        setMessage('Your session has ended. Sign in again.');
+      } else {
+        try {
+          const currentUser = await getCurrentUser();
+          setUser(currentUser);
+          setMessage('Sign-out was not confirmed. Your session is still active. Retry sign out.');
+        } catch (sessionError) {
+          if (
+            sessionError instanceof AuthenticationError &&
+            sessionError.code === 'unauthenticated'
+          ) {
+            setUser(null);
+            setMessage('Your session has ended. Sign in again.');
+          } else {
+            setMessage('Could not confirm sign-out. Check the connection and retry sign out.');
+          }
+        }
       }
     } finally {
       setBusy(false);
@@ -77,6 +121,18 @@ export function AuthPanel() {
         <p role="status" className="mt-5 text-sm text-slate-600">
           Checking your session…
         </p>
+      ) : sessionUnavailable ? (
+        <div className="mt-5 space-y-4">
+          <p className="text-sm text-slate-600">Your session could not be checked.</p>
+          <button
+            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+            disabled={busy}
+            onClick={checkSession}
+            type="button"
+          >
+            {checkingSession ? 'Checking…' : 'Retry connection'}
+          </button>
+        </div>
       ) : user ? (
         <div className="mt-5 space-y-4">
           <p>
@@ -89,7 +145,11 @@ export function AuthPanel() {
             onClick={handleSignOut}
             type="button"
           >
-            {busy ? 'Signing out…' : 'Sign out'}
+            {busy
+              ? 'Signing out…'
+              : message.toLowerCase().includes('retry sign out')
+                ? 'Retry sign out'
+                : 'Sign out'}
           </button>
         </div>
       ) : (

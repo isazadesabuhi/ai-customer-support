@@ -1,6 +1,6 @@
 # Architecture overview
 
-The monorepo holds two independently runnable applications. Next.js serves the foundation page. Django REST Framework serves a session authentication API and a role-protected conversation and message API. Compose defines the PostgreSQL service. See the [API reference](../api/endpoints.md), [authentication architecture](authentication.md), [support data model](data-model.md), and [progress tracker](../tasks/progress.md).
+The monorepo holds two independently runnable applications. Next.js provides a session sign-in page and Django REST Framework serves the session authentication API and role-protected support APIs. Compose defines the PostgreSQL service. See the [API reference](../api/endpoints.md), [authentication architecture](authentication.md), [support data model](data-model.md), and [progress tracker](../tasks/progress.md).
 
 Solid edges show implemented connections. Dashed edges show planned request flow.
 

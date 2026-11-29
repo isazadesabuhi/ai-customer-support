@@ -6,6 +6,6 @@ test('renders the application heading', () => {
   render(<HomePage />);
 
   expect(
-    screen.getByRole('heading', { level: 1, name: 'AI Customer Support Assistant' }),
+    screen.getByRole('heading', { level: 1, name: 'Customer support, with a human in control.' }),
   ).toBeInTheDocument();
 });

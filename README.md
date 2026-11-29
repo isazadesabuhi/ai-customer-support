@@ -4,7 +4,7 @@ This project is a production-oriented portfolio application for learning practic
 
 ## Current status
 
-The frontend defines a foundation landing page. The backend serves a role-protected conversation and message API with Django sessions over PostgreSQL. Docker Compose defines the local database service. See the [API reference](docs/api/endpoints.md), [authentication architecture](docs/architecture/authentication.md), [support data model](docs/architecture/data-model.md), and [progress tracker](docs/tasks/progress.md).
+The frontend provides a Django session sign-in and role view. The backend serves role-protected conversation and message APIs over PostgreSQL. Docker Compose defines the local database service. See the [API reference](docs/api/endpoints.md), [authentication architecture](docs/architecture/authentication.md), [support data model](docs/architecture/data-model.md), and [progress tracker](docs/tasks/progress.md).
 
 | Area | In the repository | Planned |
 | --- | --- | --- |

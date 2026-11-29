@@ -39,6 +39,8 @@ The backend launcher uses the root `.env` through Docker Compose. Start Docker D
 
 Stop either server with `Ctrl+C` in its terminal.
 
+The frontend uses the public `NEXT_PUBLIC_API_BASE_URL` setting for Django browser requests. Its local default is `http://localhost:8000/api`. To override it, copy `frontend/.env.example` to `frontend/.env.local` and set the URL only. Never put passwords, tokens, or secrets in a `NEXT_PUBLIC_` variable. Django must allow the exact frontend origin in `DJANGO_FRONTEND_ORIGINS`.
+
 ## Windows PowerShell
 
 Start Docker Desktop and wait until its engine is running. From the repository root, create the local environment file once.

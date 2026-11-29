@@ -2,18 +2,33 @@
 
 ## Overview
 
-- Overall progress is 16 of 40 tasks completed.
-- Current phase is Phase 3 — AI Workflow.
-- Latest completed task is TASK-018 — Add Draft Approval and Editing APIs.
+- Overall progress is 17 of 40 tasks completed.
+- Current phase is Phase 4 — Frontend.
+- Latest completed task is TASK-019 — Implement Frontend Authentication.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-003 through TASK-018 |
+| Completed | TASK-003 through TASK-019 |
 | In progress | None |
 | Partially completed | TASK-001 and TASK-002 |
 | Blocked | TASK-002 Docker health and persistence verification, TASK-001 Node.js 24 verification and fresh registry audit |
+
+## TASK-019 verification
+
+The Next.js root page now supports Django session sign-in, current-user display, and sign-out. The browser client performs CSRF bootstrap for unsafe requests, includes session cookies, validates the user role response, and presents sanitized errors. The masked CSRF value remains in memory and passwords are cleared after successful login. No backend contract or database behavior changed.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Frontend lint | `npm.cmd run lint` | Passed. |
+| Frontend typecheck | `npm.cmd run typecheck` | Passed. |
+| Frontend tests | `npm.cmd run test:run` | 13 passed across 3 test files. |
+| Production build | `npm.cmd run build` | Passed. |
+| Frontend formatting | `npm.cmd run format:check` | Passed. |
+| Diff whitespace | `git diff --check` | Passed. |
+
+Verified on 2026-11-29 with mocked browser requests. No live credentials or backend account were used. The installed runtime was Node.js 25.2.1. Project baseline verification on Node.js 24 remains an existing TASK-001 follow-up. See the [frontend authentication tests](../development/testing.md#frontend-authentication-tests).
 
 ## TASK-012 through TASK-018 audit
 

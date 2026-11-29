@@ -28,6 +28,8 @@ An eligible account receives `200`, a `sessionid` cookie, a rotated CSRF cookie,
 
 `GET /api/auth/me/` takes no body or CSRF header. Send the session cookie. An active Support Agent, Support Manager, or superuser receives `200` with the current role and effective support permission codes. No new authentication cookie is issued. Anonymous, expired, and unassigned sessions receive `403`.
 
+The browser includes the session cookie with cross-origin requests using `credentials: 'include'`. The frontend obtains CSRF tokens from the bootstrap route and sends the masked value in `X-CSRFToken` for login and logout.
+
 ```json
 {
   "id": 12,

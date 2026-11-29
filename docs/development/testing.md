@@ -4,13 +4,17 @@ Small automated checks catch configuration and rendering regressions before a de
 
 | Scope | Command | Coverage |
 | --- | --- | --- |
-| Frontend | `npm run test:run` | Vitest renders the landing page with React Testing Library and jsdom and verifies its level-one heading. |
+| Frontend | `npm run test:run` | Vitest covers session API requests, CSRF headers, authentication states, safe errors, and logout with mocked fetch. |
 | Backend database-free | `python -m pytest -m "not postgres"` | Tests environment parsing, signing keys, CSRF bootstrap, CORS, the connectivity command with a mocked cursor, and Django smoke checks. |
 | PostgreSQL integration | `python -m pytest -m postgres --ds=config.postgres_test_settings` | Runs model and constraint tests, conversation and message APIs, and authentication, roles, and session security checks. |
 
 Run each command from its app directory. Use `npm.cmd` and `.\.venv\Scripts\python.exe` in Windows PowerShell. Use `npm run test` for interactive frontend watch mode.
 
 The frontend and database-free suites run without services or database credentials. Plain `python -m pytest` uses a dummy database backend and skips the marked PostgreSQL tests. Run `ruff check .` and `ruff format --check .` alongside the backend tests.
+
+## Frontend authentication tests
+
+From `frontend/`, run `npm.cmd run test:run`. Mocked fetch tests cover the Django CSRF bootstrap, credentialed login and current-user requests, logout, invalid API responses, and the sign-in component states. These tests do not require a Django server, real credentials, or a session cookie. They verify the browser request contract, while the backend session and CSRF behavior remains covered by the [authentication tests](../../backend/accounts/tests/test_session_security.py).
 
 The integration command requires a healthy local Compose database and the variables from the [setup guide](setup.md#windows-powershell). The dedicated settings require IPv4 loopback and reserve `test_ai_customer_support`. Django uses the server's `postgres` maintenance database to create the test database, applies framework migrations to the test database, and drops the test database after a normal run. The local non-superuser role has `CREATEDB` for this lifecycle. Development tables remain outside the test database, which keeps tests repeatable and protects working data.
 

@@ -1,10 +1,14 @@
+import json
+
 from support.models import BODY_MAX_LENGTH
 
+from ..conversation_context import HISTORY_POLICY, ConversationHistory, history_fields
 from ..schemas import LLMMessage
 from .errors import InvalidClassificationInput
 from .schemas import MAX_EXPLANATION_LENGTH
 
 PROMPT_VERSION = "classification-v1"
+CONTEXT_PROMPT_VERSION = "classification-v2"
 
 _INSTRUCTIONS = LLMMessage(
     "developer",
@@ -32,7 +36,17 @@ Write one concise English sentence of at most {MAX_EXPLANATION_LENGTH} character
 )
 
 
-def build_classification_messages(message: str) -> tuple[LLMMessage, LLMMessage]:
+_CONTEXT_INSTRUCTIONS = LLMMessage(
+    "developer",
+    _INSTRUCTIONS.content
+    + HISTORY_POLICY
+    + "Use earlier turns only to resolve references in the current customer message. Classify the current intent.",
+)
+
+
+def build_classification_messages(
+    message: str, *, history: ConversationHistory = ()
+) -> tuple[LLMMessage, LLMMessage]:
     if not isinstance(message, str) or not message.strip():
         raise InvalidClassificationInput("Provide a nonblank customer message string.")
     if len(message) > BODY_MAX_LENGTH:
@@ -44,6 +58,12 @@ def build_classification_messages(message: str) -> tuple[LLMMessage, LLMMessage]
     except UnicodeEncodeError:
         pass
     else:
+        fields = history_fields(history)
+        if fields:
+            content = json.dumps(
+                {"customer_message": message, **fields}, ensure_ascii=False
+            )
+            return _CONTEXT_INSTRUCTIONS, LLMMessage("user", content)
         return _INSTRUCTIONS, LLMMessage("user", message)
     raise InvalidClassificationInput(
         "Customer messages must contain valid Unicode text."

@@ -113,4 +113,20 @@ With the local PostgreSQL settings described above, run the focused suite from `
 
 The suite uses authenticated sessions, real CSRF checks, and the isolated database. The workflow is mocked, so running the suite exercises the endpoint without provider credentials or charges. Tests cover permissions, input and target validation, stable replay without inference, changes or deletions during inference, atomic rollback, and two simultaneous requests returning one saved pair.
 
+## Conversation context tests
+
+Run the AI prompt and workflow tests from `backend/`:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest ai/tests/test_conversation_context.py ai/tests/test_workflow.py
+```
+
+For the PostgreSQL history query and authenticated endpoint:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_conversation_context.py support/tests/test_api_message_analysis.py
+```
+
+The tests check stable timestamp and UUID ordering, one bounded query, isolation from other conversations, the character budget, same-history routing, v1 compatibility, and no history reads on replay or unauthorized requests. The stage fixtures check how untrusted earlier turns reach the prompt. They do not measure live inference quality. See the [history contract](../architecture/ai-pipeline.md#conversation-history).
+
 Add Playwright for end-to-end flows once the frontend and API communicate.

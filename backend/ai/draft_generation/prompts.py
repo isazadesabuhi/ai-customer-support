@@ -1,5 +1,6 @@
 import json
 
+from ..conversation_context import HISTORY_POLICY, ConversationHistory, history_fields
 from ..schemas import LLMMessage
 from .schemas import (
     MAX_DRAFT_LENGTH,
@@ -9,6 +10,7 @@ from .schemas import (
 )
 
 PROMPT_VERSION = "draft-generation-v1"
+CONTEXT_PROMPT_VERSION = "draft-generation-v2"
 
 _INSTRUCTIONS = LLMMessage(
     "developer",
@@ -27,16 +29,27 @@ Write draft_text as one line of plain text, at most {MAX_DRAFT_LENGTH} character
 )
 
 
+_CONTEXT_INSTRUCTIONS = LLMMessage(
+    "developer",
+    _INSTRUCTIONS.content
+    + HISTORY_POLICY
+    + "Address the current customer message in light of earlier turns. Avoid asking for useful non-sensitive details already supplied. Ground business claims only in verified_business_context.",
+)
+
+
 def build_draft_messages(
-    request: DraftGenerationRequest,
+    request: DraftGenerationRequest, *, history: ConversationHistory = ()
 ) -> tuple[LLMMessage, LLMMessage]:
+    fields = history_fields(history)
     data = json.dumps(
         {
             "customer_message": request.customer_message,
             "verified_business_context": request.context,
             "language": request.language,
             "tone": request.tone,
+            **fields,
         },
         ensure_ascii=False,
     )
-    return _INSTRUCTIONS, LLMMessage("user", data)
+    instructions = _CONTEXT_INSTRUCTIONS if fields else _INSTRUCTIONS
+    return instructions, LLMMessage("user", data)

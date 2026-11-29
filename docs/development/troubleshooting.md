@@ -39,7 +39,7 @@ See the [classification architecture](../architecture/message-classification.md)
 | Empty or incomplete response | Check that the configured output limit can accommodate model reasoning and all four visible JSON fields. |
 | Invalid JSON or unsupported sentiment or urgency | The response violated the analysis contract. Review the prompt version and model with a fictional example. A validation failure remains an error. |
 | Provider rate limit or timeout | Check provider limits or network conditions. The client already retries eligible failures within its configured limits. |
-| Ambiguous tone or timing | Review the message and any available conversation context manually. The analyzer sees one message body. |
+| Ambiguous tone or timing | Review the message and conversation manually. A fresh endpoint run includes earlier turns within its history limits. The standalone command uses the supplied message. |
 
 See the [analysis contract](../architecture/sentiment-urgency.md) and [local command](setup.md#exercise-sentiment-and-urgency-analysis).
 
@@ -55,6 +55,14 @@ See the [analysis contract](../architecture/sentiment-urgency.md) and [local com
 | Invalid explanation | Use a nonblank printable string of up to 300 characters. Embedded line breaks, tabs, and controls are invalid. |
 
 Use fictional fixtures to reproduce an error. Keep customer text, credentials, and full model output out of logs and shared reports. See the [validation architecture](../architecture/structured-output-validation.md).
+
+## Conversation context
+
+- A replay returns the stored analysis directly. It does not load history or rerun inference.
+- A fresh request only includes earlier customer and agent messages from the same conversation. The six-turn and 4,000-character limits can omit older details. If the most recent eligible turn alone exceeds the character limit, the workflow uses the v1 prompts.
+- An earlier claim about a refund, shipment, cancellation, or account change remains conversation text. Verify the action separately before communicating it.
+
+See the [history contract](../architecture/ai-pipeline.md#conversation-history).
 
 ## Draft generation
 

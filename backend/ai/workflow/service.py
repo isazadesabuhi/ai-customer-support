@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from dataclasses import replace
+from typing import Protocol
 
 from ..classification.errors import (
     InvalidClassificationInput,
@@ -12,6 +13,11 @@ from ..classification.service import (
 )
 from ..client import LLMClient, get_llm_client
 from ..configuration import DEFAULT_OUTPUT_TOKENS, LLMConfig
+from ..conversation_context import (
+    ConversationHistory,
+    InvalidConversationHistory,
+    validate_history,
+)
 from ..draft_generation import (
     CustomerResponseDraftGenerator,
     DraftGenerationRequest,
@@ -57,14 +63,20 @@ _FINDING_SUMMARIES = {
 }
 
 
+class _Stage[Input, Output](Protocol):
+    def __call__(
+        self, argument: Input, /, *, history: ConversationHistory = ()
+    ) -> Output: ...
+
+
 class AIWorkflow:
     def __init__(
         self,
         *,
-        classify: Callable[[str], ClassificationResult],
-        analyze: Callable[[str], SentimentUrgencyResult],
-        generate_draft: Callable[[DraftGenerationRequest], DraftGenerationResult],
-        check_draft: Callable[[DraftSafetyRequest], DraftSafetyResult],
+        classify: _Stage[str, ClassificationResult],
+        analyze: _Stage[str, SentimentUrgencyResult],
+        generate_draft: _Stage[DraftGenerationRequest, DraftGenerationResult],
+        check_draft: _Stage[DraftSafetyRequest, DraftSafetyResult],
     ):
         self._classify = classify
         self._analyze = analyze
@@ -91,22 +103,37 @@ class AIWorkflow:
             ).check,
         )
 
-    def run(self, request: DraftGenerationRequest) -> AIWorkflowResult:
+    def run(
+        self, request: DraftGenerationRequest, *, history: ConversationHistory = ()
+    ) -> AIWorkflowResult:
         if not isinstance(request, DraftGenerationRequest):
             raise AIWorkflowError(WorkflowStage.REQUEST, WorkflowFailure.INVALID_INPUT)
+        try:
+            validate_history(history)
+        except InvalidConversationHistory:
+            raise AIWorkflowError(
+                WorkflowStage.REQUEST, WorkflowFailure.INVALID_INPUT
+            ) from None
+        options = {"history": history} if history else {}
 
         classification = _run_stage(
-            WorkflowStage.CLASSIFICATION, self._classify, request.customer_message
+            WorkflowStage.CLASSIFICATION,
+            self._classify,
+            request.customer_message,
+            **options,
         )
         sentiment_urgency = _run_stage(
-            WorkflowStage.SENTIMENT_URGENCY, self._analyze, request.customer_message
+            WorkflowStage.SENTIMENT_URGENCY,
+            self._analyze,
+            request.customer_message,
+            **options,
         )
         candidate = _run_stage(
-            WorkflowStage.DRAFT_GENERATION, self._generate_draft, request
+            WorkflowStage.DRAFT_GENERATION, self._generate_draft, request, **options
         )
         try:
             safety = _run_stage(
-                WorkflowStage.DRAFT_SAFETY, self._review, request, candidate
+                WorkflowStage.DRAFT_SAFETY, self._review, request, candidate, **options
             )
         except AIWorkflowError:
             # Do not retain the unchecked candidate in the public traceback.
@@ -130,15 +157,22 @@ class AIWorkflow:
         )
 
     def _review(
-        self, request: DraftGenerationRequest, candidate: DraftGenerationResult
+        self,
+        request: DraftGenerationRequest,
+        candidate: DraftGenerationResult,
+        *,
+        history: ConversationHistory = (),
     ) -> DraftSafetyResult:
-        safety = self._check_draft(
-            DraftSafetyRequest(
-                request.customer_message,
-                candidate.draft_text,
-                language=request.language,
-                context=request.context,
-            )
+        safety_request = DraftSafetyRequest(
+            request.customer_message,
+            candidate.draft_text,
+            language=request.language,
+            context=request.context,
+        )
+        safety = (
+            self._check_draft(safety_request, history=history)
+            if history
+            else self._check_draft(safety_request)
         )
         if safety.outcome is DraftSafetyOutcome.PASS:
             return safety

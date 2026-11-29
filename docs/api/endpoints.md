@@ -173,7 +173,7 @@ Content-Type: application/json
 
 ## Analyze a customer message
 
-`POST /api/conversations/{conversation_id}/messages/{message_id}/analysis/` runs the workflow for a stored customer-authored message in the named conversation. Use an authenticated session and a fresh CSRF token. Omit the body or send the JSON object `{}`. The server supplies the message text and workflow defaults.
+`POST /api/conversations/{conversation_id}/messages/{message_id}/analysis/` runs the workflow for a stored customer-authored message in the named conversation. Use an authenticated session and a fresh CSRF token. Omit the body or send the JSON object `{}`. The server supplies the message text, bounded earlier turns, and workflow defaults. See the [context selection rules](../architecture/ai-pipeline.md#conversation-history).
 
 The first successful request returns `201` and saves one analysis and one pending draft atomically. For example:
 
@@ -203,7 +203,7 @@ A repeat request for a message with an existing analysis returns `200` with that
 | Invalid body, ineligible sender, or invalid stored message text | `400` |
 | Missing session, role, permission, or CSRF proof | `403` |
 | Missing, malformed, or mismatched IDs | `404` |
-| Message content or sender changed during inference | `409` |
+| Message content, sender, or creation time changed during inference | `409` |
 | Draft withheld by safety check | `422` with `code: "draft_withheld"` |
 | Provider produced invalid output | `502` |
 | Provider unavailable or misconfigured | `503` |

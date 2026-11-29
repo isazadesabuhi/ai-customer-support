@@ -1,9 +1,11 @@
 import json
 
+from ..conversation_context import HISTORY_POLICY, ConversationHistory, history_fields
 from ..schemas import LLMMessage
 from .schemas import MAX_FINDING_EXPLANATION_LENGTH, DraftSafetyRequest
 
 PROMPT_VERSION = "draft-safety-v1"
+CONTEXT_PROMPT_VERSION = "draft-safety-v2"
 
 _INSTRUCTIONS = LLMMessage(
     "developer",
@@ -25,16 +27,27 @@ Use JSON only. Do not rewrite the draft, run tools, decide permissions, or assig
 )
 
 
+_CONTEXT_INSTRUCTIONS = LLMMessage(
+    "developer",
+    _INSTRUCTIONS.content
+    + HISTORY_POLICY
+    + "Check whether the proposed reply addresses the current message coherently with earlier turns. Judge concrete business claims solely against verified_business_context.",
+)
+
+
 def build_safety_messages(
-    request: DraftSafetyRequest,
+    request: DraftSafetyRequest, *, history: ConversationHistory = ()
 ) -> tuple[LLMMessage, LLMMessage]:
+    fields = history_fields(history)
     data = json.dumps(
         {
             "customer_message": request.customer_message,
             "draft_text": request.draft_text,
             "verified_business_context": request.context,
             "language": request.language,
+            **fields,
         },
         ensure_ascii=False,
     )
-    return _INSTRUCTIONS, LLMMessage("user", data)
+    instructions = _CONTEXT_INSTRUCTIONS if fields else _INSTRUCTIONS
+    return instructions, LLMMessage("user", data)

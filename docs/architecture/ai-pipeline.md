@@ -5,6 +5,7 @@
 ```mermaid
 flowchart LR
     Input["Validated customer message"] --> Classification["Classify"]
+    History["Bounded earlier turns for all stages"] --> Classification
     Classification --> Tone["Analyze sentiment and urgency"]
     Tone --> Generate["Generate candidate"]
     Generate --> Safety["Check draft safety"]
@@ -18,7 +19,7 @@ flowchart LR
 
 ## Request and composition
 
-`AIWorkflow.run()` accepts a `DraftGenerationRequest`. The request reuses the existing checks for a nonblank customer message of at most 10,000 characters, supported reply language and tone, and optional verified context of at most 4,000 characters. Classification and sentiment/urgency receive only the customer message. Generation receives the typed request, and the checker receives the candidate text, the same verified facts, and the expected language. Facts stay in the user-role data used by the respective services.
+`AIWorkflow.run()` accepts a `DraftGenerationRequest` and optional `history`. The request reuses the existing checks for a nonblank customer message of at most 10,000 characters, supported reply language and tone, and optional verified context of at most 4,000 characters. All stages receive the target and the same history when available. Generation and checking also receive the verified facts, and the checker gets the candidate and expected language. Facts stay in the user-role data used by the respective services.
 
 `get_ai_workflow()` applies the existing provider configuration when explicitly called and shares one LLM client across the four stages. Each output-token cap is limited by both its own stage limit and the configured client limit. Callers can also use `AIWorkflow.from_client()` with an explicitly supplied client and its token limit, or inject the four stage callables directly for tests. Importing the workflow needs no provider credentials.
 
@@ -48,6 +49,23 @@ The successful path makes four logical model calls. Latency accumulates across s
 
 The authenticated [analysis endpoint](../api/endpoints.md#analyze-a-customer-message) calls the workflow with a stored customer message after checking conversation access, message ownership by that conversation, and individual grants. The application looks for an existing analysis before constructing the provider client. On a fresh request, it runs inference outside the write transaction.
 
-When the safety check passes, the application locks and reloads the target message in a short atomic transaction. A deletion returns 404. A change to the text or sender returns 409. If the locked target still matches, the application checks for a concurrent analysis and either returns it or validates and saves a new analysis and pending draft together. The analysis uses the classification stage's normalized model identifier when it is valid, with the validated provider configuration as the fallback. Confidence stays null and the stored reason stays blank. The pending draft requires human review.
+When the safety check passes, the application locks and reloads the target message in a short atomic transaction. A deletion returns 404. A change to the text, sender, or creation time returns 409. If the locked target still matches, the application checks for a concurrent analysis and either returns it or validates and saves a new analysis and pending draft together. The analysis uses the classification stage's normalized model identifier when it is valid, with the validated provider configuration as the fallback. Confidence stays null and the stored reason stays blank. The pending draft requires human review.
 
 The one-to-one analysis constraint and the target row lock protect writes under concurrent requests. Simultaneous requests can still incur duplicate inference before the lock is acquired. Sequential replay returns the existing analysis without inference and leaves the draft field empty because the schema does not track a checked draft's provenance. See [endpoint tests](../development/testing.md#message-analysis-api-tests).
+
+## Conversation history
+
+On a fresh request, the endpoint selects up to six eligible messages from the authorized conversation in one bounded query. Eligible turns come from customers or human agents and precede the target's `(created_at, id)` key. The loader reads only sender and content, using the existing conversation, timestamp, and ID index for lookup and ordering. It takes a recent suffix of whole turns up to 4,000 characters and returns it in chronological order. If a turn would exceed the budget, the loader stops extending the suffix. An oversized newest turn results in empty history. Replays skip the history query.
+
+`ConversationTurn` contains the sender and original text. A caller can pass an immutable tuple of turns to `AIWorkflow.run(request, history=...)` or to the individual stages. The workflow and stages enforce both bounds. With no turns, the original v1 prompts and payloads are used. Nonempty history uses these versions:
+
+| Stage | Context-aware prompt | Use of earlier turns |
+| --- | --- | --- |
+| Classification | `classification-v2` | Resolve references and classify the target's intent. |
+| Sentiment and urgency | `sentiment-urgency-v2` | Interpret the target and consider only relevant earlier deadlines or consequences. |
+| Draft generation | `draft-generation-v2` | Respond coherently and avoid requesting useful non-sensitive details already supplied. |
+| Draft safety | `draft-safety-v2` | Check relevance and coherence while evaluating business claims against verified facts. |
+
+Each v2 prompt uses separate user-role JSON fields for the target and `conversation_history`. Customer and agent labels describe the origin of quoted text. For example, an earlier agent message can explain which return the customer means, while the claim “I processed the refund” still requires independent verification. Only the explicit `verified_business_context` field supplies verified facts.
+
+Conversation history forwards original message bodies. Profile records, IDs, timestamps, system messages, stored analyses, and drafts are kept outside that data. The allowed character budget excludes JSON escaping and sender labels, so input token usage can increase. The number of logical provider calls stays the same. Older details outside the bounded suffix may be unavailable to the stages. See the [context tests](../development/testing.md#conversation-context-tests).

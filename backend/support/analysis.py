@@ -10,6 +10,7 @@ from ai.errors import LLMConfigurationError
 from ai.schemas import valid_model
 from ai.workflow import AIWorkflowError, WorkflowFailure, WorkflowStage, get_ai_workflow
 
+from .conversation_context import load_conversation_history
 from .models import AIAnalysis, DraftResponse, DraftStatus, Message, MessageSender
 
 
@@ -51,7 +52,11 @@ def analyze_message(message: Message) -> MessageAnalysisResult:
             WorkflowStage.CONFIGURATION, WorkflowFailure.CONFIGURATION
         ) from None
 
-    result = get_ai_workflow(config).run(request)
+    history = load_conversation_history(message)
+    workflow = get_ai_workflow(config)
+    result = (
+        workflow.run(request, history=history) if history else workflow.run(request)
+    )
     if result.outcome is not DraftSafetyOutcome.PASS:
         raise AnalysisDraftWithheld
     if result.draft is None:
@@ -69,6 +74,7 @@ def analyze_message(message: Message) -> MessageAnalysisResult:
         if (
             current.sender != MessageSender.CUSTOMER
             or current.content != message.content
+            or current.created_at != message.created_at
         ):
             raise AnalysisTargetChanged
 

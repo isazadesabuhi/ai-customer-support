@@ -1,7 +1,8 @@
 from ..client import LLMClient
+from ..conversation_context import ConversationHistory
 from ..schemas import MIN_OUTPUT_TOKENS
 from .errors import InvalidDraftGenerationInput
-from .prompts import PROMPT_VERSION, build_draft_messages
+from .prompts import CONTEXT_PROMPT_VERSION, PROMPT_VERSION, build_draft_messages
 from .schemas import DraftGenerationRequest, DraftGenerationResult, parse_draft_output
 
 DRAFT_OUTPUT_TOKENS = 500
@@ -21,11 +22,14 @@ class CustomerResponseDraftGenerator:
         self._llm_client = llm_client
         self._max_output_tokens = max_output_tokens
 
-    def generate(self, request: DraftGenerationRequest) -> DraftGenerationResult:
+    def generate(
+        self, request: DraftGenerationRequest, *, history: ConversationHistory = ()
+    ) -> DraftGenerationResult:
         if not isinstance(request, DraftGenerationRequest):
             raise InvalidDraftGenerationInput("Provide a DraftGenerationRequest.")
         response = self._llm_client.generate(
-            build_draft_messages(request), max_output_tokens=self._max_output_tokens
+            build_draft_messages(request, history=history),
+            max_output_tokens=self._max_output_tokens,
         )
         draft_text, needs_information, information_needed = parse_draft_output(
             response.text
@@ -34,7 +38,7 @@ class CustomerResponseDraftGenerator:
             draft_text=draft_text,
             needs_information=needs_information,
             information_needed=information_needed,
-            prompt_version=PROMPT_VERSION,
+            prompt_version=CONTEXT_PROMPT_VERSION if history else PROMPT_VERSION,
             provider=response.provider,
             model=response.model,
             usage=response.usage,

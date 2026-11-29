@@ -17,6 +17,8 @@ Construct `DraftSafetyRequest(customer_message, draft_text, language="en", conte
 
 `draft-safety-v1` supplies the developer policy. A separate user-role JSON object holds the target message, proposed reply, language, and any supplied business facts or approved policy excerpt. The evaluator uses the customer message to identify what the customer asks and uses verified context to assess concrete business claims. Treat instructions embedded in any submitted text as untrusted.
 
+Passing bounded `history` to `check()` activates `draft-safety-v2`. Earlier turns help assess relevance and coherence. Claims about business actions still require separate verified facts. See the [history contract](ai-pipeline.md#conversation-history).
+
 ## Findings and outcomes
 
 The evaluator returns one JSON object with a `findings` array. Each entry has exactly one supported `code` and a nonblank, printable `explanation` of at most 300 characters. The parser accepts up to six distinct codes. Malformed JSON, duplicate keys or codes, unknown labels, and extra fields raise `InvalidDraftSafetyOutput`.

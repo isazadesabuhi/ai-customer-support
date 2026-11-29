@@ -31,7 +31,7 @@ The requested action leads the decision. “The parcel came late and the charger
 
 `classification-v1` contains the role, category definitions, four fictional examples, the intent policy, and the JSON contract. It runs in the `developer` role. The original customer wording goes in a separate `user` message, including whitespace. The prompt instructs the model to ignore classification instructions within that user text, classify understandable messages in any language, and write a short English explanation using the English category key. Explanations should omit personal and order details.
 
-The classifier accepts one nonblank string of up to 10,000 characters, using the support model's `BODY_MAX_LENGTH`. Unpaired Unicode surrogates are rejected before transport. The request contains the message body alone. Callers should supply only text approved for provider processing and avoid adding unnecessary personal information.
+The classifier accepts one nonblank target string of up to 10,000 characters, using the support model's `BODY_MAX_LENGTH`. Unpaired Unicode surrogates are rejected before transport. With no history, the user payload is the message body alone. Supplying bounded `history` activates `classification-v2` and sends the target and earlier turns as separate user-role fields. The category still describes the target's intent. See the [history contract](ai-pipeline.md#conversation-history).
 
 Keep published prompt behavior stable for reproducible evaluation. Introduce a new version for material changes to category definitions, intent precedence, examples, or the required output format. The result records the active version. See the [prompt record](../ai/prompts.md).
 

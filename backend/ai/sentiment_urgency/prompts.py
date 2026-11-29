@@ -1,10 +1,14 @@
+import json
+
 from support.models import BODY_MAX_LENGTH
 
+from ..conversation_context import HISTORY_POLICY, ConversationHistory, history_fields
 from ..schemas import LLMMessage
 from .errors import InvalidSentimentUrgencyInput
 from .schemas import MAX_EXPLANATION_LENGTH
 
 PROMPT_VERSION = "sentiment-urgency-v1"
+CONTEXT_PROMPT_VERSION = "sentiment-urgency-v2"
 
 _INSTRUCTIONS = LLMMessage(
     "developer",
@@ -37,7 +41,17 @@ Write one short English sentence per explanation, at most {MAX_EXPLANATION_LENGT
 )
 
 
-def build_sentiment_urgency_messages(message: str) -> tuple[LLMMessage, LLMMessage]:
+_CONTEXT_INSTRUCTIONS = LLMMessage(
+    "developer",
+    _INSTRUCTIONS.content
+    + HISTORY_POLICY
+    + "Use earlier deadlines and consequences only when relevant to the current customer message. Describe the sentiment expressed by the current customer.",
+)
+
+
+def build_sentiment_urgency_messages(
+    message: str, *, history: ConversationHistory = ()
+) -> tuple[LLMMessage, LLMMessage]:
     if not isinstance(message, str) or not message.strip():
         raise InvalidSentimentUrgencyInput(
             "Provide a nonblank customer message string."
@@ -51,6 +65,12 @@ def build_sentiment_urgency_messages(message: str) -> tuple[LLMMessage, LLMMessa
     except UnicodeEncodeError:
         pass
     else:
+        fields = history_fields(history)
+        if fields:
+            content = json.dumps(
+                {"customer_message": message, **fields}, ensure_ascii=False
+            )
+            return _CONTEXT_INSTRUCTIONS, LLMMessage("user", content)
         return _INSTRUCTIONS, LLMMessage("user", message)
     raise InvalidSentimentUrgencyInput(
         "Customer messages must contain valid Unicode text."

@@ -1,8 +1,9 @@
 from ..client import LLMClient
 from ..configuration import DEFAULT_OUTPUT_TOKENS
+from ..conversation_context import ConversationHistory
 from ..schemas import MIN_OUTPUT_TOKENS
 from .errors import InvalidDraftSafetyInput
-from .prompts import PROMPT_VERSION, build_safety_messages
+from .prompts import CONTEXT_PROMPT_VERSION, PROMPT_VERSION, build_safety_messages
 from .schemas import DraftSafetyRequest, DraftSafetyResult, parse_safety_findings
 
 SAFETY_OUTPUT_TOKENS = DEFAULT_OUTPUT_TOKENS
@@ -22,15 +23,18 @@ class DraftSafetyChecker:
         self._llm_client = llm_client
         self._max_output_tokens = max_output_tokens
 
-    def check(self, request: DraftSafetyRequest) -> DraftSafetyResult:
+    def check(
+        self, request: DraftSafetyRequest, *, history: ConversationHistory = ()
+    ) -> DraftSafetyResult:
         if not isinstance(request, DraftSafetyRequest):
             raise InvalidDraftSafetyInput("Provide a DraftSafetyRequest.")
         response = self._llm_client.generate(
-            build_safety_messages(request), max_output_tokens=self._max_output_tokens
+            build_safety_messages(request, history=history),
+            max_output_tokens=self._max_output_tokens,
         )
         return DraftSafetyResult(
             findings=parse_safety_findings(response.text),
-            prompt_version=PROMPT_VERSION,
+            prompt_version=CONTEXT_PROMPT_VERSION if history else PROMPT_VERSION,
             provider=response.provider,
             model=response.model,
             usage=response.usage,

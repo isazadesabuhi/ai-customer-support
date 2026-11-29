@@ -2,18 +2,34 @@
 
 ## Overview
 
-- Overall progress is 12 of 40 tasks completed.
+- Overall progress is 13 of 40 tasks completed.
 - Current phase is Phase 3 — AI Workflow.
-- Latest completed task is TASK-014 — Create the AI Analysis Endpoint.
+- Latest completed task is TASK-015 — Add Conversation Context.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-003 through TASK-014 |
+| Completed | TASK-003 through TASK-015 |
 | In progress | None |
 | Partially completed | TASK-001 and TASK-002 |
 | Blocked | TASK-002 Docker health and persistence verification, TASK-001 Node.js 24 verification and fresh registry audit |
+
+## TASK-015 verification
+
+Fresh analysis requests load up to six earlier customer or agent turns from the same conversation. One bounded query applies the target's timestamp and UUID cutoff. The workflow supplies a recent suffix of up to 4,000 characters to the four stages as untrusted data. Empty histories keep the v1 prompts, and replay skips the lookup. See the [history contract](../architecture/ai-pipeline.md#conversation-history).
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Django, database, and migrations | `python manage.py check`, `python manage.py check_database`, `python manage.py makemigrations --check --dry-run` | Passed on PostgreSQL port 5433. No migration changes detected. |
+| Focused AI and workflow tests | `python -m pytest ai/tests/test_conversation_context.py ai/tests/test_workflow.py` | 48 passed. |
+| Focused PostgreSQL and endpoint tests | `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_conversation_context.py support/tests/test_api_message_analysis.py` | 58 passed. |
+| All AI tests | `python -m pytest ai/tests` | 598 passed. |
+| Database-free suite | `python -m pytest` | 693 passed, 325 skipped by design. |
+| PostgreSQL regression | `python -m pytest -m postgres --ds=config.postgres_test_settings` | 325 passed, 693 deselected. Verified isolated database creation and teardown. |
+| Backend quality and dependencies | `ruff check .`, `ruff format --check .`, `python -m pip check` | Passed. |
+
+Verified on 2026-11-29 with mocked inference. Tests verify that the four stages receive the same role-separated history, that recalled business claims stay distinct from verified facts, and that a stale target timestamp prevents saving. Live inference quality remains unmeasured.
 
 ## TASK-014 verification
 
@@ -277,4 +293,4 @@ Minimatch `11.0.1` is the first patched release. TypeScript ESLint `8.73.0` adop
 
 ## Next planned task
 
-TASK-015 — Add Conversation Context will supply a bounded history of earlier messages from the same conversation before running the analysis workflow. See the [canonical roadmap](roadmap.md).
+TASK-016 — Implement Asynchronous AI Processing will move inference out of synchronous requests. See the [canonical roadmap](roadmap.md).

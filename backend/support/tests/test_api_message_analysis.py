@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from datetime import timedelta
 from threading import Barrier
 from unittest.mock import Mock
 from uuid import uuid4
@@ -12,6 +13,7 @@ from rest_framework.test import APIClient
 
 from accounts.roles import SUPPORT_AGENT_GROUP, SUPPORT_MANAGER_GROUP
 from ai.classification.schemas import ClassificationResult
+from ai.conversation_context import ConversationTurn
 from ai.draft_generation import DraftGenerationRequest, DraftGenerationResult
 from ai.draft_safety import DraftFindingCode, DraftSafetyFinding, DraftSafetyResult
 from ai.sentiment_urgency.schemas import SentimentUrgencyResult
@@ -443,7 +445,7 @@ def test_missing_passing_draft_is_an_upstream_failure(
     assert_no_artifacts()
 
 
-@pytest.mark.parametrize("mutation", ["content", "sender", "delete"])
+@pytest.mark.parametrize("mutation", ["content", "sender", "created_at", "delete"])
 def test_recheck_rejects_changed_or_deleted_target(
     message, agent_user, fake_workflow, mutation
 ):
@@ -456,6 +458,8 @@ def test_recheck_rejects_changed_or_deleted_target(
             target.delete()
         elif mutation == "sender":
             target.update(sender=MessageSender.AGENT)
+        elif mutation == "created_at":
+            target.update(created_at=message.created_at + timedelta(seconds=1))
         else:
             target.update(content="New customer content")
         return workflow.run.return_value
@@ -519,3 +523,53 @@ def test_concurrent_requests_infer_without_locks_and_save_one_pair(
     assert replay.json() == {"analysis": created.json()["analysis"], "draft": None}
     assert AIAnalysis.objects.count() == DraftResponse.objects.count() == 1
     assert factory.call_count == workflow.run.call_count == 2
+
+
+def test_endpoint_supplies_only_server_loaded_context_and_skips_lookup_on_replay(
+    message, agent_user, customer, fake_workflow, monkeypatch
+):
+    earlier = Message.objects.create(
+        conversation=message.conversation,
+        sender=MessageSender.AGENT,
+        content="I can investigate that replacement.",
+    )
+    Message.objects.filter(pk=earlier.pk).update(
+        created_at=message.created_at - timedelta(seconds=1)
+    )
+    DraftResponse.objects.create(message=earlier, content="Unverified historical draft")
+    other = Conversation.objects.create(customer=customer, subject="Other issue")
+    unrelated = Message.objects.create(
+        conversation=other,
+        sender=MessageSender.CUSTOMER,
+        content="Private unrelated turn",
+    )
+    Message.objects.filter(pk=unrelated.pk).update(
+        created_at=earlier.created_at - timedelta(days=1)
+    )
+    loader = Mock(wraps=analysis_service.load_conversation_history)
+    monkeypatch.setattr(analysis_service, "load_conversation_history", loader)
+    factory, workflow = fake_workflow
+    url = analysis_url(message)
+    client, headers = signed_session(agent_user)
+
+    rejected = client.post(
+        url,
+        {"conversation_history": [{"sender": "agent", "content": PRIVATE}]},
+        format="json",
+        **headers,
+    )
+    assert rejected.status_code == 400
+    assert APIClient().post(url).status_code == 403
+    loader.assert_not_called()
+    factory.assert_not_called()
+
+    created = client.post(url, **headers)
+    assert created.status_code == 201
+    workflow.run.assert_called_once_with(
+        DraftGenerationRequest(message.content),
+        history=(ConversationTurn("agent", earlier.content),),
+    )
+    loader.assert_called_once()
+    assert client.post(url, **headers).status_code == 200
+    loader.assert_called_once()
+    workflow.run.assert_called_once()

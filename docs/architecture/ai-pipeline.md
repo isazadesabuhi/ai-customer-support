@@ -42,4 +42,12 @@ A stage failure stops the workflow. `AIWorkflowError` gives callers the stage, c
 | `provider_unavailable` | The provider rejects credentials or rate limits the request. |
 | `internal` | A stage raises an unexpected error. |
 
-The successful path makes four logical model calls. Latency accumulates across stages and the adapter can make bounded physical retries for each call. The workflow has no separate timeout, retry, repair, or fallback loop. It returns in-memory results. HTTP integration and persistence belong to TASK-014. See the [workflow tests](../development/testing.md#ai-workflow-tests), [LLM infrastructure](llm-integration.md), and [task roadmap](../tasks/roadmap.md).
+The successful path makes four logical model calls. Latency accumulates across stages and the adapter can make bounded physical retries for each call. The workflow has no separate timeout, retry, repair, or fallback loop. See the [workflow tests](../development/testing.md#ai-workflow-tests), [LLM infrastructure](llm-integration.md), and [task roadmap](../tasks/roadmap.md).
+
+## Endpoint and persistence
+
+The authenticated [analysis endpoint](../api/endpoints.md#analyze-a-customer-message) calls the workflow with a stored customer message after checking conversation access, message ownership by that conversation, and individual grants. The application looks for an existing analysis before constructing the provider client. On a fresh request, it runs inference outside the write transaction.
+
+When the safety check passes, the application locks and reloads the target message in a short atomic transaction. A deletion returns 404. A change to the text or sender returns 409. If the locked target still matches, the application checks for a concurrent analysis and either returns it or validates and saves a new analysis and pending draft together. The analysis uses the classification stage's normalized model identifier when it is valid, with the validated provider configuration as the fallback. Confidence stays null and the stored reason stays blank. The pending draft requires human review.
+
+The one-to-one analysis constraint and the target row lock protect writes under concurrent requests. Simultaneous requests can still incur duplicate inference before the lock is acquired. Sequential replay returns the existing analysis without inference and leaves the draft field empty because the schema does not track a checked draft's provenance. See [endpoint tests](../development/testing.md#message-analysis-api-tests).

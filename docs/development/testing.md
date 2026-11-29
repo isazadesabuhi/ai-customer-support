@@ -103,4 +103,14 @@ From `backend/`, run `python -m pytest ai/tests/test_draft_safety.py` with the p
 
 Run `python -m pytest ai/tests/test_workflow.py` from `backend/`. Injected stage doubles verify ordering, input routing, and stopping behaviour. A scripted fake client also runs through the real stage constructors and checks that each stage respects the configured output-token limit and retains optional metadata. The suite covers candidate withholding even when a finding quotes the proposed draft, and verifies safe error information when later stages fail. Tests require no provider credentials or database access. See the [AI workflow](../architecture/ai-pipeline.md).
 
+## Message analysis API tests
+
+With the local PostgreSQL settings described above, run the focused suite from `backend/`:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_api_message_analysis.py
+```
+
+The suite uses authenticated sessions, real CSRF checks, and the isolated database. The workflow is mocked, so running the suite exercises the endpoint without provider credentials or charges. Tests cover permissions, input and target validation, stable replay without inference, changes or deletions during inference, atomic rollback, and two simultaneous requests returning one saved pair.
+
 Add Playwright for end-to-end flows once the frontend and API communicate.

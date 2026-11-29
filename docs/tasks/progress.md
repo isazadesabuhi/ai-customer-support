@@ -2,18 +2,33 @@
 
 ## Overview
 
-- Overall progress is 11 of 40 tasks completed.
+- Overall progress is 12 of 40 tasks completed.
 - Current phase is Phase 3 — AI Workflow.
-- Latest completed task is TASK-013 — Implement AI Orchestration.
+- Latest completed task is TASK-014 — Create the AI Analysis Endpoint.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-003 through TASK-013 |
+| Completed | TASK-003 through TASK-014 |
 | In progress | None |
 | Partially completed | TASK-001 and TASK-002 |
 | Blocked | TASK-002 Docker health and persistence verification, TASK-001 Node.js 24 verification and fresh registry audit |
+
+## TASK-014 verification
+
+The authenticated message analysis endpoint checks the parent, target, and individual grants before inference. A passing workflow saves one analysis and one pending draft in a transaction. Sequential replays return the existing analysis without calling the provider. See the [endpoint contract](../api/endpoints.md#analyze-a-customer-message).
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Django, database, and migrations | `python manage.py check`, `python manage.py check_database`, `python manage.py makemigrations --check --dry-run` | Passed on PostgreSQL port 5433. No migration changes detected. |
+| Endpoint tests | `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_api_message_analysis.py` | 49 passed. |
+| All AI tests | `python -m pytest ai/tests` | 576 passed. |
+| Database-free suite | `python -m pytest` | 671 passed, 316 skipped by design. |
+| PostgreSQL regression | `python -m pytest -m postgres --ds=config.postgres_test_settings` | 316 passed, 671 deselected. Verified isolated database creation and teardown. |
+| Backend quality and dependencies | `ruff check .`, `ruff format --check .`, `python -m pip check` | Passed. |
+
+Verified on 2026-11-29 with mocked inference and real sessions, CSRF checks, and PostgreSQL. The support-role provisioning command synchronized both local groups. Concurrent requests can still incur separate inference before one wins the write. No live provider call was made.
 
 ## TASK-013 verification
 
@@ -262,4 +277,4 @@ Minimatch `11.0.1` is the first patched release. TypeScript ESLint `8.73.0` adop
 
 ## Next planned task
 
-TASK-014 — Create the AI Analysis Endpoint will connect the workflow to an authenticated API and persist successful results. See the [canonical roadmap](roadmap.md).
+TASK-015 — Add Conversation Context will supply a bounded history of earlier messages from the same conversation before running the analysis workflow. See the [canonical roadmap](roadmap.md).

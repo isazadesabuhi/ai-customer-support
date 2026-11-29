@@ -5,7 +5,15 @@ from django.db import transaction
 from rest_framework import serializers
 from rest_framework.serializers import as_serializer_error
 
-from .models import Conversation, ConversationStatus, Customer, Message, MessageSender
+from .models import (
+    AIAnalysis,
+    Conversation,
+    ConversationStatus,
+    Customer,
+    DraftResponse,
+    Message,
+    MessageSender,
+)
 
 
 class CustomerSummarySerializer(serializers.ModelSerializer):
@@ -33,6 +41,30 @@ class MessageSerializer(serializers.ModelSerializer):
         model = Message
         fields = ("id", "sender", "content", "created_at")
         read_only_fields = fields
+
+
+class AIAnalysisSerializer(serializers.ModelSerializer):
+    message_id = serializers.UUIDField(read_only=True)
+
+    class Meta:
+        model = AIAnalysis
+        fields = ("id", "message_id", "category", "sentiment", "urgency", "confidence")
+        read_only_fields = fields
+
+
+class PendingDraftSerializer(serializers.ModelSerializer):
+    text = serializers.CharField(source="content", read_only=True)
+    requires_human_review = serializers.BooleanField(default=True, read_only=True)
+
+    class Meta:
+        model = DraftResponse
+        fields = ("id", "text", "status", "requires_human_review")
+        read_only_fields = fields
+
+
+class MessageAnalysisSerializer(serializers.Serializer):
+    analysis = AIAnalysisSerializer(read_only=True)
+    draft = PendingDraftSerializer(read_only=True, allow_null=True)
 
 
 class SupportCreateSerializer(serializers.ModelSerializer):

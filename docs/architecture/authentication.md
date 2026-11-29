@@ -39,9 +39,10 @@ Run `python manage.py provision_support_roles` after `migrate`. Django installs 
 | Create a conversation | `support.add_conversation` | Yes | Yes | Yes |
 | List a conversation's messages | `support.view_conversation` and `support.view_message` | Yes | Yes | Yes |
 | Add an agent message | `support.view_conversation` and `support.add_message` | Yes | Yes | Yes |
+| Analyze a customer message | Read the conversation and message, and add and view both analysis and draft artifacts. See the [API grant list](../api/endpoints.md#support-endpoint-authorization). | Yes | Yes | Yes |
 | Read own support profile | Support role or active superuser | Yes | Yes | Yes |
 
-The two groups have the same grants in this release. If a user belongs to both groups, the profile reports `support_manager`. An active superuser is explicitly eligible and reports `superuser`. The profile lists only the four supported permission codes the current account holds. Unassigned users, including ordinary staff, are denied even if they have direct grants. The group assignments never set `is_staff`, and the built-in staff flag does not determine support access. Individual endpoints still require their mapped permissions. A nested route checks the parent conversation and scopes messages to it. All authorized roles share the single-company dataset.
+The two groups have the same grants in this release. If a user belongs to both groups, the profile reports `support_manager`. An active superuser is explicitly eligible and reports `superuser`. The profile lists the supported permission codes the current account holds. Unassigned users, including ordinary staff, are denied even if they have direct grants. The group assignments never set `is_staff`, and the built-in staff flag does not determine support access. Individual endpoints still require their mapped permissions. A nested route checks the parent conversation and scopes messages to it. All authorized roles share the single-company dataset.
 
 ## CSRF, cookies, and origins
 

@@ -37,7 +37,11 @@ An eligible account receives `200`, a `sessionid` cookie, a rotated CSRF cookie,
     "support.view_conversation",
     "support.add_conversation",
     "support.view_message",
-    "support.add_message"
+    "support.add_message",
+    "support.add_aianalysis",
+    "support.view_aianalysis",
+    "support.add_draftresponse",
+    "support.view_draftresponse"
   ]
 }
 ```
@@ -59,6 +63,7 @@ Each support operation requires an active user in a support group or an active s
 | `GET /api/conversations/{id}/` | `support.view_conversation` |
 | `GET /api/conversations/{id}/messages/` | `support.view_conversation` and `support.view_message` |
 | `POST /api/conversations/{id}/messages/` | `support.view_conversation` and `support.add_message` |
+| `POST /api/conversations/{id}/messages/{message_id}/analysis/` | `support.view_conversation`, `support.view_message`, `support.add_aianalysis`, `support.view_aianalysis`, `support.add_draftresponse`, and `support.view_draftresponse` |
 
 ## Shared conventions
 
@@ -165,3 +170,43 @@ Content-Type: application/json
   "created_at": "2026-01-01T10:05:00Z"
 }
 ```
+
+## Analyze a customer message
+
+`POST /api/conversations/{conversation_id}/messages/{message_id}/analysis/` runs the workflow for a stored customer-authored message in the named conversation. Use an authenticated session and a fresh CSRF token. Omit the body or send the JSON object `{}`. The server supplies the message text and workflow defaults.
+
+The first successful request returns `201` and saves one analysis and one pending draft atomically. For example:
+
+```json
+{
+  "analysis": {
+    "id": "a9778490-e7a6-45dd-8ace-bdff9510eb7a",
+    "message_id": "fc06adbd-2998-4734-a739-1868fd55d0f6",
+    "category": "shipping",
+    "sentiment": "neutral",
+    "urgency": "normal",
+    "confidence": null
+  },
+  "draft": {
+    "id": "83f6545f-13ab-4709-a133-8f5086c1b3cf",
+    "text": "Could you share your order reference so we can check?",
+    "status": "pending",
+    "requires_human_review": true
+  }
+}
+```
+
+A repeat request for a message with an existing analysis returns `200` with that analysis and `"draft": null`, without running inference. The current schema cannot establish which existing draft was checked. Two concurrent first requests can both reach the provider, and only one analysis and draft pair is saved.
+
+| Other result | Status |
+| --- | --- |
+| Invalid body, ineligible sender, or invalid stored message text | `400` |
+| Missing session, role, permission, or CSRF proof | `403` |
+| Missing, malformed, or mismatched IDs | `404` |
+| Message content or sender changed during inference | `409` |
+| Draft withheld by safety check | `422` with `code: "draft_withheld"` |
+| Provider produced invalid output | `502` |
+| Provider unavailable or misconfigured | `503` |
+| Provider timed out | `504` |
+
+Responses are private and uncached. An authorized `OPTIONS` request returns supported methods without invoking the provider. `GET` and `HEAD` are unsupported. The endpoint never sends a draft as a message.

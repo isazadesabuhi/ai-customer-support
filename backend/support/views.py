@@ -1,8 +1,9 @@
+from django.db import transaction
 from django.utils.decorators import method_decorator
 from django.utils.functional import cached_property
 from django.views.decorators.cache import never_cache
 from rest_framework import generics, status
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.parsers import JSONParser
 from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
@@ -10,18 +11,27 @@ from rest_framework.response import Response
 from accounts.roles import (
     ADD_CONVERSATION,
     ADD_MESSAGE,
+    ANALYZE_MESSAGE_PERMISSIONS,
     VIEW_CONVERSATION,
     VIEW_MESSAGE,
 )
+from ai.workflow import AIWorkflowError, WorkflowFailure
 from config.api import api_exception_handler
 
-from .models import Conversation
+from .analysis import (
+    AnalysisDraftWithheld,
+    AnalysisTargetChanged,
+    InvalidAnalysisTarget,
+    analyze_message,
+)
+from .models import Conversation, Message
 from .pagination import SupportPagination
 from .permissions import HasSupportPermissions
 from .serializers import (
     ConversationCreateSerializer,
     ConversationQuerySerializer,
     ConversationSerializer,
+    MessageAnalysisSerializer,
     MessageCreateSerializer,
     MessageSerializer,
 )
@@ -91,3 +101,76 @@ class ConversationMessagesView(SupportListCreateView):
 
     def get_serializer_context(self):
         return {**super().get_serializer_context(), "conversation": self.conversation}
+
+
+_WORKFLOW_HTTP_ERRORS = {
+    WorkflowFailure.INVALID_OUTPUT: (
+        status.HTTP_502_BAD_GATEWAY,
+        "The analysis provider returned an invalid response.",
+    ),
+    WorkflowFailure.CONFIGURATION: (
+        status.HTTP_503_SERVICE_UNAVAILABLE,
+        "Analysis is temporarily unavailable.",
+    ),
+    WorkflowFailure.PROVIDER_UNAVAILABLE: (
+        status.HTTP_503_SERVICE_UNAVAILABLE,
+        "Analysis is temporarily unavailable.",
+    ),
+    WorkflowFailure.TIMEOUT: (
+        status.HTTP_504_GATEWAY_TIMEOUT,
+        "The analysis provider timed out.",
+    ),
+}
+
+
+@method_decorator(transaction.non_atomic_requests, name="dispatch")
+class MessageAnalysisView(SupportAPIView):
+    support_permissions = {
+        "POST": ANALYZE_MESSAGE_PERMISSIONS,
+        # The shared permission class looks up GET grants for HEAD and OPTIONS.
+        "GET": ANALYZE_MESSAGE_PERMISSIONS,
+    }
+    serializer_class = MessageAnalysisSerializer
+
+    def post(self, request, conversation_id, message_id):
+        if request.data != {}:
+            raise ValidationError(
+                {"non_field_errors": ["Provide an empty JSON object or omit the body."]}
+            )
+        conversation = generics.get_object_or_404(Conversation, pk=conversation_id)
+        self.check_object_permissions(request, conversation)
+        message = generics.get_object_or_404(conversation.messages.all(), pk=message_id)
+        self.check_object_permissions(request, message)
+
+        try:
+            result = analyze_message(message)
+        except InvalidAnalysisTarget:
+            raise ValidationError(
+                {"non_field_errors": ["Provide a valid customer-authored message."]}
+            ) from None
+        except Message.DoesNotExist:
+            raise NotFound from None
+        except AnalysisTargetChanged:
+            return Response(
+                {"detail": "The message changed during analysis. Refresh and retry."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        except AnalysisDraftWithheld:
+            return Response(
+                {
+                    "code": "draft_withheld",
+                    "detail": "The draft did not pass the safety check.",
+                },
+                status=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            )
+        except AIWorkflowError as exc:
+            mapped = _WORKFLOW_HTTP_ERRORS.get(exc.failure)
+            if mapped is None:
+                raise
+            code, detail = mapped
+            return Response({"detail": detail}, status=code)
+
+        return Response(
+            self.get_serializer(result).data,
+            status=status.HTTP_201_CREATED if result.draft else status.HTTP_200_OK,
+        )

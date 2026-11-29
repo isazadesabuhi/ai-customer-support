@@ -189,6 +189,23 @@ Invoke-RestMethod "$api/auth/logout/" -WebSession $apiSession `
 
 Login rotates the CSRF cookie, so fetch a fresh token before logout or other writes. The final request returns 204. Requests to `/api/auth/me/` with the logged-out session return 403. Conversation creation requires a customer UUID already in the database. See the [API reference](../api/endpoints.md) for JSON examples and response codes.
 
+### Verify message analysis locally
+
+Run `python manage.py provision_support_roles` again on existing installations to synchronize the new analysis and draft grants. The [focused endpoint tests](testing.md#message-analysis-api-tests) verify authentication, safety decisions, and real persistence with a mocked workflow and an isolated database.
+
+An intentional live check uses the [LLM settings](#configure-the-optional-llm-client) in the running server's environment. Sign in using the session walkthrough above and run this request before logging out. Select a stored customer-authored message from the [fictional sample data](sample-data.md). A fresh successful request can incur provider charges.
+
+```powershell
+$conversationId = Read-Host 'Fictional conversation UUID'
+$messageId = Read-Host 'Customer message UUID'
+$csrf = (Invoke-RestMethod "$api/auth/csrf/" -WebSession $apiSession).csrfToken
+Invoke-RestMethod "$api/conversations/$conversationId/messages/$messageId/analysis/" `
+    -WebSession $apiSession -Method Post -ContentType 'application/json' `
+    -Headers @{ 'X-CSRFToken' = $csrf } -Body '{}'
+```
+
+On a replay, expect the same analysis with a null draft. See the [endpoint response contract](../api/endpoints.md#analyze-a-customer-message).
+
 ## Stop and restart PostgreSQL
 
 Stop Django, then run `docker compose stop db` from the repository root. `docker compose up -d --wait db` starts it again with the same `postgres_data` volume. To verify persistence, run `showmigrations` before and after the stop/start cycle. The same migration entries should remain checked. Deleting the volume permanently removes the local database and its migration history. Keep the volume during routine shutdown.

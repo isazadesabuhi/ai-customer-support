@@ -6,7 +6,24 @@ VIEW_CONVERSATION = "support.view_conversation"
 ADD_CONVERSATION = "support.add_conversation"
 VIEW_MESSAGE = "support.view_message"
 ADD_MESSAGE = "support.add_message"
-SUPPORT_PERMISSIONS = (VIEW_CONVERSATION, ADD_CONVERSATION, VIEW_MESSAGE, ADD_MESSAGE)
+_AI_ARTIFACT_PERMISSIONS = (
+    "support.add_aianalysis",
+    "support.view_aianalysis",
+    "support.add_draftresponse",
+    "support.view_draftresponse",
+)
+ANALYZE_MESSAGE_PERMISSIONS = (
+    VIEW_CONVERSATION,
+    VIEW_MESSAGE,
+    *_AI_ARTIFACT_PERMISSIONS,
+)
+SUPPORT_PERMISSIONS = (
+    VIEW_CONVERSATION,
+    ADD_CONVERSATION,
+    VIEW_MESSAGE,
+    ADD_MESSAGE,
+    *_AI_ARTIFACT_PERMISSIONS,
+)
 
 
 def support_role(user):

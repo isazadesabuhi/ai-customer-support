@@ -10,6 +10,7 @@ flowchart TD
     Backend["Django REST Framework"]
     Accounts["Accounts API and Django sessions"]
     API["Conversation and message API"]
+    AnalysisAPI["Authenticated message analysis API"]
     Support["Support models and migrations"]
     Database["PostgreSQL 17"]
     Workflow["AI analysis workflow"]
@@ -32,7 +33,10 @@ flowchart TD
     Accounts --> Database
     API --> Support
     Support --> Database
-    Backend -.-> Workflow
+    Backend --> AnalysisAPI
+    AnalysisAPI -->|"Session and permissions"| Accounts
+    AnalysisAPI --> Workflow
+    AnalysisAPI -->|"Atomic analysis and draft writes"| Support
     Workflow --> Classifier
     Workflow --> Analyzer
     Workflow --> Draft

@@ -4,6 +4,7 @@ from .views import (
     ConversationDetailView,
     ConversationListView,
     ConversationMessagesView,
+    MessageAnalysisView,
 )
 
 app_name = "support"
@@ -20,5 +21,10 @@ urlpatterns = [
         "conversations/<str:pk>/messages/",
         ConversationMessagesView.as_view(),
         name="conversation-messages",
+    ),
+    path(
+        "conversations/<str:conversation_id>/messages/<str:message_id>/analysis/",
+        MessageAnalysisView.as_view(),
+        name="message-analysis",
     ),
 ]

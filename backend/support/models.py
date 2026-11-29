@@ -376,3 +376,29 @@ class AnalysisJob(models.Model):
                 name="support_analysis_job_lifecycle",
             ),
         ]
+
+
+class AIStageExecution(models.Model):
+    job = models.ForeignKey(
+        AnalysisJob, on_delete=models.CASCADE, related_name="executions"
+    )
+    stage = models.CharField(max_length=24)
+    duration_ms = models.PositiveIntegerField()
+    prompt_version = models.CharField(max_length=100, null=True)
+    provider = models.CharField(max_length=40, null=True)
+    model_name = models.CharField(max_length=200, null=True)
+    provider_request_id = models.CharField(max_length=200, null=True)
+    input_tokens = models.PositiveBigIntegerField(null=True)
+    output_tokens = models.PositiveBigIntegerField(null=True)
+    total_tokens = models.PositiveBigIntegerField(null=True)
+    error_code = models.CharField(max_length=32, null=True)
+    retryable = models.BooleanField(default=False)
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["job_id", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["job", "stage"], name="support_one_execution_per_job_stage"
+            ),
+        ]

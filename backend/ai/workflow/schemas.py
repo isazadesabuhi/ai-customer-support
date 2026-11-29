@@ -5,6 +5,20 @@ from ..draft_generation import DraftGenerationResult
 from ..draft_safety import DraftSafetyOutcome, DraftSafetyResult
 from ..schemas import LLMUsage
 from ..sentiment_urgency.schemas import SentimentUrgencyResult
+from .errors import WorkflowFailure, WorkflowStage
+
+
+@dataclass(frozen=True, slots=True)
+class StageExecution:
+    stage: WorkflowStage
+    duration_ms: int
+    prompt_version: str | None = None
+    provider: str | None = None
+    model: str | None = None
+    usage: LLMUsage | None = None
+    provider_request_id: str | None = None
+    failure: WorkflowFailure | None = None
+    retryable: bool = False
 
 
 @dataclass(frozen=True, slots=True)

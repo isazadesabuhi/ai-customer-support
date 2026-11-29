@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from dataclasses import replace
-from typing import Protocol
+from time import perf_counter_ns
+from typing import Protocol, cast
 
 from ..classification.errors import (
     InvalidClassificationInput,
@@ -51,7 +52,15 @@ from ..sentiment_urgency.errors import (
 from ..sentiment_urgency.schemas import SentimentUrgencyResult
 from ..sentiment_urgency.service import ANALYSIS_OUTPUT_TOKENS, SentimentUrgencyAnalyzer
 from .errors import AIWorkflowError, WorkflowFailure, WorkflowStage
-from .schemas import AIWorkflowResult, DraftStageMetadata
+from .schemas import AIWorkflowResult, DraftStageMetadata, StageExecution
+
+type StageResult = (
+    ClassificationResult
+    | SentimentUrgencyResult
+    | DraftGenerationResult
+    | DraftSafetyResult
+)
+type StageObserver = Callable[[StageExecution], None]
 
 _FINDING_SUMMARIES = {
     DraftFindingCode.UNSUPPORTED_CLAIM: "A business claim lacks verified support.",
@@ -104,7 +113,11 @@ class AIWorkflow:
         )
 
     def run(
-        self, request: DraftGenerationRequest, *, history: ConversationHistory = ()
+        self,
+        request: DraftGenerationRequest,
+        *,
+        history: ConversationHistory = (),
+        on_stage: StageObserver | None = None,
     ) -> AIWorkflowResult:
         if not isinstance(request, DraftGenerationRequest):
             raise AIWorkflowError(WorkflowStage.REQUEST, WorkflowFailure.INVALID_INPUT)
@@ -117,23 +130,34 @@ class AIWorkflow:
         options = {"history": history} if history else {}
 
         classification = _run_stage(
+            on_stage,
             WorkflowStage.CLASSIFICATION,
             self._classify,
             request.customer_message,
             **options,
         )
         sentiment_urgency = _run_stage(
+            on_stage,
             WorkflowStage.SENTIMENT_URGENCY,
             self._analyze,
             request.customer_message,
             **options,
         )
         candidate = _run_stage(
-            WorkflowStage.DRAFT_GENERATION, self._generate_draft, request, **options
+            on_stage,
+            WorkflowStage.DRAFT_GENERATION,
+            self._generate_draft,
+            request,
+            **options,
         )
         try:
             safety = _run_stage(
-                WorkflowStage.DRAFT_SAFETY, self._review, request, candidate, **options
+                on_stage,
+                WorkflowStage.DRAFT_SAFETY,
+                self._review,
+                request,
+                candidate,
+                **options,
             )
         except AIWorkflowError:
             # Do not retain the unchecked candidate in the public traceback.
@@ -189,28 +213,56 @@ class AIWorkflow:
 
 def get_ai_workflow(config: LLMConfig | None = None) -> AIWorkflow:
     if config is None:
-        config = _run_stage(WorkflowStage.CONFIGURATION, LLMConfig.from_environment)
-    client = _run_stage(WorkflowStage.CONFIGURATION, get_llm_client, config)
+        config = _run_stage(
+            None, WorkflowStage.CONFIGURATION, LLMConfig.from_environment
+        )
+    client = _run_stage(None, WorkflowStage.CONFIGURATION, get_llm_client, config)
     return AIWorkflow.from_client(client, max_output_tokens=config.max_output_tokens)
 
 
 def _run_stage[**P, T](
+    on_stage: StageObserver | None,
     stage: WorkflowStage,
     operation: Callable[P, T],
     /,
     *args: P.args,
     **kwargs: P.kwargs,
 ) -> T:
+    start = perf_counter_ns()
     try:
-        return operation(*args, **kwargs)
+        result = operation(*args, **kwargs)
     except Exception as exc:
         error = AIWorkflowError(
             stage,
             _failure_from(exc),
             retryable=isinstance(exc, LLMError) and exc.retryable,
         )
+    else:
+        if on_stage is not None:
+            metadata = cast(StageResult, result)
+            on_stage(
+                StageExecution(
+                    stage=stage,
+                    duration_ms=(perf_counter_ns() - start) // 1_000_000,
+                    prompt_version=metadata.prompt_version,
+                    provider=metadata.provider,
+                    model=metadata.model,
+                    usage=metadata.usage,
+                    provider_request_id=metadata.provider_request_id,
+                )
+            )
+        return result
     # Neither the input args nor the underlying exception belong in a failure.
     del args, kwargs
+    if on_stage is not None:
+        on_stage(
+            StageExecution(
+                stage=stage,
+                duration_ms=(perf_counter_ns() - start) // 1_000_000,
+                failure=error.failure,
+                retryable=error.retryable,
+            )
+        )
     raise error
 
 

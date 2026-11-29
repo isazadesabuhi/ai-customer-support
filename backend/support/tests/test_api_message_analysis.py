@@ -1,8 +1,9 @@
+import json
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import timedelta
 from threading import Barrier
-from unittest.mock import Mock
+from unittest.mock import ANY, Mock
 from uuid import uuid4
 
 import pytest
@@ -18,8 +19,11 @@ from ai.classification.schemas import ClassificationResult
 from ai.conversation_context import ConversationTurn
 from ai.draft_generation import DraftGenerationRequest, DraftGenerationResult
 from ai.draft_safety import DraftFindingCode, DraftSafetyFinding, DraftSafetyResult
+from ai.errors import LLMTimeoutError
+from ai.schemas import LLMResponse, LLMUsage
 from ai.sentiment_urgency.schemas import SentimentUrgencyResult
 from ai.workflow import (
+    AIWorkflow,
     AIWorkflowError,
     AIWorkflowResult,
     WorkflowFailure,
@@ -30,6 +34,7 @@ from support import analysis as analysis_service
 from support.analysis_jobs import JOB_LEASE, process_next_analysis_job
 from support.models import (
     AIAnalysis,
+    AIStageExecution,
     AnalysisCategory,
     AnalysisJob,
     AnalysisJobStatus,
@@ -185,7 +190,9 @@ def test_authorized_sessions_save_pending_pair(
     assert Conversation.objects.get().updated_at == conversation.updated_at
     factory, workflow = fake_workflow
     factory.assert_called_once()
-    workflow.run.assert_called_once_with(DraftGenerationRequest(message.content))
+    workflow.run.assert_called_once_with(
+        DraftGenerationRequest(message.content), history=(), on_stage=ANY
+    )
 
 
 def test_body_can_be_omitted_and_sequential_replay_does_not_build_provider(
@@ -504,7 +511,7 @@ def test_recheck_rejects_changed_or_deleted_target(
     _, workflow = fake_workflow
     url = analysis_url(message)
 
-    def mutate(request):
+    def mutate(request, **kwargs):
         target = Message.objects.filter(pk=message.pk)
         if mutation == "delete":
             target.delete()
@@ -556,7 +563,7 @@ def test_concurrent_requests_infer_without_locks_and_save_one_pair(
     rendezvous = Barrier(2)
     factory, workflow = fake_workflow
 
-    def infer(request):
+    def infer(request, **kwargs):
         assert not connection.in_atomic_block
         assert AnalysisJob.objects.get().status == "running"
         return workflow.run.return_value
@@ -646,6 +653,7 @@ def test_endpoint_supplies_only_server_loaded_context_and_skips_lookup_on_replay
     workflow.run.assert_called_once_with(
         DraftGenerationRequest(message.content),
         history=(ConversationTurn("agent", earlier.content),),
+        on_stage=ANY,
     )
     loader.assert_called_once()
     assert client.post(url, **headers).status_code == 200
@@ -711,7 +719,7 @@ def test_timed_out_worker_cannot_finalize_a_result(message, agent_user, fake_wor
     client, headers = signed_session(agent_user)
     queued = client.post(analysis_url(message), **headers)
 
-    def complete_after_timeout(request):
+    def complete_after_timeout(request, **kwargs):
         AnalysisJob.objects.filter(pk=queued.json()["id"]).update(
             started_at=timezone.now() - JOB_LEASE
         )
@@ -720,3 +728,89 @@ def test_timed_out_worker_cannot_finalize_a_result(message, agent_user, fake_wor
 
     workflow.run.side_effect = complete_after_timeout
     assert_failed_job(process_job_response(client, queued), "worker_timeout")
+
+
+@pytest.mark.parametrize("fail_after_first", [False, True])
+def test_worker_records_completed_and_failed_execution_metadata(
+    message, agent_user, fake_workflow, fail_after_first
+):
+    def provider_response(payload, *, usage=None, request_id=None):
+        return LLMResponse(
+            json.dumps(payload),
+            "fake",
+            "model-for-test",
+            usage=usage,
+            provider_request_id=request_id,
+        )
+
+    classifier = provider_response(
+        {"category": "shipping", "explanation": PRIVATE},
+        usage=LLMUsage(input_tokens=10, output_tokens=0),
+        request_id="req_classification",
+    )
+    sentiment = provider_response(
+        {
+            "sentiment": "neutral",
+            "urgency": "normal",
+            "sentiment_explanation": PRIVATE,
+            "urgency_explanation": PRIVATE,
+        },
+        request_id="this is not a normalized identifier",
+    )
+    draft = provider_response(
+        {"draft_text": DRAFT_TEXT, "needs_information": False, "information_needed": []}
+    )
+    safety = provider_response({"findings": []}, usage=LLMUsage(total_tokens=4))
+    client_double = Mock()
+    client_double.generate.side_effect = [
+        classifier,
+        LLMTimeoutError(PRIVATE, retryable=True) if fail_after_first else sentiment,
+        draft,
+        safety,
+    ]
+    fake_workflow[0].return_value = AIWorkflow.from_client(client_double)
+    client, headers = signed_session(agent_user)
+    queued = client.post(analysis_url(message), **headers)
+    assert not AIStageExecution.objects.exists()
+    result = process_job_response(client, queued)
+
+    executions = list(
+        AIStageExecution.objects.filter(job_id=queued.json()["id"]).order_by("id")
+    )
+    first = executions[0]
+    assert first.stage == "classification"
+    assert first.prompt_version == "classification-v1"
+    assert first.provider == "fake"
+    assert first.model_name == "model-for-test"
+    assert first.provider_request_id == "req_classification"
+    assert (first.input_tokens, first.output_tokens, first.total_tokens) == (
+        10,
+        0,
+        None,
+    )
+    assert first.duration_ms >= 0 and first.recorded_at is not None
+    assert first.error_code is None
+    assert PRIVATE not in str(list(AIStageExecution.objects.values()))
+    assert "executions" not in result.json()
+    assert "req_classification" not in result.content.decode()
+    second = executions[1]
+    assert second.provider_request_id is None
+    assert second.input_tokens is second.output_tokens is second.total_tokens is None
+    if fail_after_first:
+        assert_failed_job(result, "timeout")
+        assert [stage.stage for stage in executions] == [
+            "classification",
+            "sentiment_urgency",
+        ]
+        assert second.error_code == "timeout"
+        assert second.retryable is True
+    else:
+        assert result.json()["status"] == "succeeded"
+        assert [stage.stage for stage in executions] == [
+            "classification",
+            "sentiment_urgency",
+            "draft_generation",
+            "draft_safety",
+        ]
+        assert executions[-1].total_tokens == 4
+        assert all(stage.error_code is None for stage in executions)

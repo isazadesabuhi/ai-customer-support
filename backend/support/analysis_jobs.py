@@ -1,5 +1,6 @@
 import logging
 from datetime import timedelta
+from functools import partial
 
 from django.db import transaction
 from django.utils import timezone
@@ -15,6 +16,7 @@ from .analysis import (
     save_message_analysis,
     validate_analysis_target,
 )
+from .analysis_usage import record_stage_execution
 from .models import AIAnalysis, AnalysisJob, AnalysisJobStatus, Message, MessageSender
 
 logger = logging.getLogger(__name__)
@@ -79,7 +81,9 @@ def process_next_analysis_job() -> bool:
         snapshot = job.message
         if snapshot.conversation_id != job.conversation_id:
             raise InvalidAnalysisTarget
-        inferred = infer_message_analysis(snapshot)
+        inferred = infer_message_analysis(
+            snapshot, on_stage=partial(record_stage_execution, job.pk)
+        )
         with transaction.atomic():
             current = Message.objects.select_for_update().get(
                 pk=snapshot.pk, conversation_id=snapshot.conversation_id

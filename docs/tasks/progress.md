@@ -2,18 +2,32 @@
 
 ## Overview
 
-- Overall progress is 14 of 40 tasks completed.
+- Overall progress is 15 of 40 tasks completed.
 - Current phase is Phase 3 — AI Workflow.
-- Latest completed task is TASK-016 — Implement Asynchronous AI Processing.
+- Latest completed task is TASK-017 — Store AI Execution and Usage Metadata.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-003 through TASK-016 |
+| Completed | TASK-003 through TASK-017 |
 | In progress | None |
 | Partially completed | TASK-001 and TASK-002 |
 | Blocked | TASK-002 Docker health and persistence verification, TASK-001 Node.js 24 verification and fresh registry audit |
+
+## TASK-017 verification
+
+The worker persists stage durations, available provider identifiers and token counts, and normalized failures. Earlier records survive a later failure. Operational metadata remains internal. See the [execution tracking contract](../architecture/ai-pipeline.md#execution-and-usage-records).
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Workflow tests | `python -m pytest ai/tests/test_workflow.py` | 32 passed. |
+| Focused job and metadata tests | `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_api_message_analysis.py` | 56 passed. |
+| Database-free suite | `python -m pytest -q` | 693 passed, 330 skipped by design. |
+| PostgreSQL regression | `python -m pytest -m postgres --ds=config.postgres_test_settings` | 330 passed, 693 deselected. The isolated database was removed. |
+| Django and lint | `python manage.py check`, `python manage.py makemigrations --check --dry-run`, `ruff check .`, `ruff format --check .` | Passed. |
+
+Verified on 2026-11-29 with mocked inference and real PostgreSQL.
 
 ## TASK-016 verification
 
@@ -307,4 +321,4 @@ Minimatch `11.0.1` is the first patched release. TypeScript ESLint `8.73.0` adop
 
 ## Next planned task
 
-TASK-017 — Store AI Execution and Usage Metadata will record per-stage execution and available token usage. See the [canonical roadmap](roadmap.md).
+TASK-018 — Add Draft Approval and Editing APIs will let authorized support staff edit and review existing drafts. See the [canonical roadmap](roadmap.md).

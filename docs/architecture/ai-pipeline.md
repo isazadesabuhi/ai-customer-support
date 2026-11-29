@@ -53,6 +53,12 @@ A separate `run_analysis_worker` process claims queued jobs with PostgreSQL row 
 
 The partial uniqueness constraint and target row lock coordinate submissions, so concurrent requests share one active job. Stale, unsafe, and failed results leave analysis and draft records absent. When a worker polls, it marks abandoned running jobs older than 45 minutes as failed. A timed-out job cannot save a late result. Authorized users can submit again after failure. Queued jobs keep their state across worker restarts. See [endpoint tests](../development/testing.md#message-analysis-api-tests).
 
+## Execution and usage records
+
+The worker records one row for every stage that returns or fails while its job is running. Each row stores the stage, elapsed milliseconds, and any available prompt version, provider, model, provider request ID, and token usage. The three token counts are nullable and preserve zero as a measured value. Failed stages store a code and retryability flag. A failure before inference, such as missing provider settings, is represented by the job status and error code.
+
+Stage records commit independently of the final analysis and draft. A later error can leave an execution trail without publishing a result. A worker crash may leave only the stages it finished. Token metrics reflect typed stage responses, and some failures have no usage metadata. The records do not count physical provider retries or estimate cost. They store operational fields only and are kept out of the job API response. See the [support data model](data-model.md#analysis-jobs-and-stage-executions).
+
 ## Conversation history
 
 For a new job, the worker selects up to six eligible messages from the authorized conversation in one bounded query. Eligible turns come from customers or human agents and precede the target's `(created_at, id)` key. The loader reads only sender and content, using the existing conversation, timestamp, and ID index for lookup and ordering. It takes a recent suffix of whole turns up to 4,000 characters and returns it in chronological order. If a turn would exceed the budget, the loader stops extending the suffix. An oversized newest turn results in empty history. Replays skip the history query.

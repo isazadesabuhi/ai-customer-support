@@ -111,7 +111,7 @@ With the local PostgreSQL settings described above, run the focused suite from `
 .\.venv\Scripts\python.exe -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_api_message_analysis.py
 ```
 
-The suite uses authenticated sessions, real CSRF checks, and the isolated database. It exercises queue submission, status polling, and worker execution using a mocked workflow. Tests cover concurrent submissions and workers, one saved pair, timeout and late results, replay, access controls, and atomic rollback. Tests run without provider credentials or charges.
+The suite uses authenticated sessions, real CSRF checks, and the isolated database. It exercises queue submission, status polling, and worker execution using a mocked workflow. Tests cover concurrent submissions and workers, one saved pair, timeout and late results, replay, access controls, and atomic rollback. The metadata tests invoke the real workflow with a scripted provider and verify that execution records persist across a later stage failure and stay out of HTTP responses. Tests run without provider credentials or charges.
 
 ## Conversation context tests
 

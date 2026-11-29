@@ -9,7 +9,7 @@
 | Priority | High |
 | Prerequisites | TASK-013 through TASK-015 |
 | Implementation status | Completed |
-| Next task | TASK-017 — Store AI Execution and Usage Metadata |
+| Next task | [TASK-017 — Store AI Execution and Usage Metadata](TASK-017.md) |
 
 ## Objective
 

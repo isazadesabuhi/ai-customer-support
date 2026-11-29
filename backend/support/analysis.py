@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from ai.configuration import LLMConfig
@@ -9,6 +10,7 @@ from ai.schemas import valid_model
 from ai.workflow import (
     AIWorkflowError,
     AIWorkflowResult,
+    StageExecution,
     WorkflowFailure,
     WorkflowStage,
     get_ai_workflow,
@@ -52,7 +54,9 @@ def validate_analysis_target(message: Message) -> DraftGenerationRequest:
         raise InvalidAnalysisTarget from None
 
 
-def infer_message_analysis(message: Message) -> InferredAnalysis:
+def infer_message_analysis(
+    message: Message, *, on_stage: Callable[[StageExecution], None]
+) -> InferredAnalysis:
     request = validate_analysis_target(message)
     try:
         config = LLMConfig.from_environment()
@@ -63,9 +67,7 @@ def infer_message_analysis(message: Message) -> InferredAnalysis:
 
     history = load_conversation_history(message)
     workflow = get_ai_workflow(config)
-    result = (
-        workflow.run(request, history=history) if history else workflow.run(request)
-    )
+    result = workflow.run(request, history=history, on_stage=on_stage)
     returned_model = result.classification.model
     model_name = returned_model if valid_model(returned_model) else config.model
     return InferredAnalysis(result, model_name)

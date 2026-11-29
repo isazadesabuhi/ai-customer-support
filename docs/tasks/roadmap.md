@@ -33,7 +33,7 @@ Allowed statuses are Not Started, In Progress, Completed, Partially Completed, a
 | [TASK-013](TASK-013.md) | Implement AI orchestration. | Completed |
 | [TASK-014](TASK-014.md) | Create the AI analysis endpoint. | Completed |
 | [TASK-015](TASK-015.md) | Add conversation context. | Completed |
-| TASK-016 | Implement asynchronous AI processing. | Not Started |
+| [TASK-016](TASK-016.md) | Implement asynchronous AI processing. | Completed |
 | TASK-017 | Store AI execution and usage metadata. | Not Started |
 | TASK-018 | Add draft approval and editing APIs. | Not Started |
 

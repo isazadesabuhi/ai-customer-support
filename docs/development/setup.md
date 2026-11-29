@@ -193,18 +193,29 @@ Login rotates the CSRF cookie, so fetch a fresh token before logout or other wri
 
 Run `python manage.py provision_support_roles` again on existing installations to synchronize the new analysis and draft grants. The [focused endpoint tests](testing.md#message-analysis-api-tests) verify authentication, safety decisions, and real persistence with a mocked workflow and an isolated database.
 
-An intentional live check uses the [LLM settings](#configure-the-optional-llm-client) in the running server's environment. Sign in using the session walkthrough above and run this request before logging out. Select a stored customer-authored message from the [fictional sample data](sample-data.md). A fresh successful request can incur provider charges.
+Apply Django migrations before starting the web process and the worker. Run the worker from `backend/` in a separate terminal with the same database settings. Put the [LLM settings](#configure-the-optional-llm-client) in the worker's environment for an intentional live check. A fresh processed job can incur provider charges.
+
+```powershell
+.\.venv\Scripts\python.exe manage.py run_analysis_worker
+```
+
+Use `--once` to process up to one job and exit. For a manual live check, sign in using the session walkthrough above and select a stored customer-authored message from the [fictional sample data](sample-data.md).
 
 ```powershell
 $conversationId = Read-Host 'Fictional conversation UUID'
 $messageId = Read-Host 'Customer message UUID'
 $csrf = (Invoke-RestMethod "$api/auth/csrf/" -WebSession $apiSession).csrfToken
-Invoke-RestMethod "$api/conversations/$conversationId/messages/$messageId/analysis/" `
+$submission = Invoke-WebRequest "$api/conversations/$conversationId/messages/$messageId/analysis/" `
     -WebSession $apiSession -Method Post -ContentType 'application/json' `
-    -Headers @{ 'X-CSRFToken' = $csrf } -Body '{}'
+    -Headers @{ 'X-CSRFToken' = $csrf } -Body '{}' -UseBasicParsing
+if ($submission.StatusCode -eq 202) {
+    Invoke-RestMethod "http://localhost:8000$($submission.Headers['Location'])" -WebSession $apiSession
+} else {
+    $submission.Content | ConvertFrom-Json
+}
 ```
 
-On a replay, expect the same analysis with a null draft. See the [endpoint response contract](../api/endpoints.md#analyze-a-customer-message).
+Poll the returned location until the job reports `succeeded` or `failed`. A submission after success returns the existing analysis with a null draft. See the [endpoint response contract](../api/endpoints.md#analyze-a-customer-message).
 
 ## Stop and restart PostgreSQL
 

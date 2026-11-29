@@ -2,18 +2,32 @@
 
 ## Overview
 
-- Overall progress is 13 of 40 tasks completed.
+- Overall progress is 14 of 40 tasks completed.
 - Current phase is Phase 3 — AI Workflow.
-- Latest completed task is TASK-015 — Add Conversation Context.
+- Latest completed task is TASK-016 — Implement Asynchronous AI Processing.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-003 through TASK-015 |
+| Completed | TASK-003 through TASK-016 |
 | In progress | None |
 | Partially completed | TASK-001 and TASK-002 |
 | Blocked | TASK-002 Docker health and persistence verification, TASK-001 Node.js 24 verification and fresh registry audit |
+
+## TASK-016 verification
+
+The analysis endpoint now queues a durable PostgreSQL job and returns a polling URL. A separate worker runs inference after claiming a job. Concurrent submissions reuse one active job, and the worker saves the result pair and terminal status atomically. An expired claim cannot publish a late result. See the [endpoint and worker architecture](../architecture/ai-pipeline.md#endpoint-and-persistence).
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Django and database checks | `python manage.py check`, `python manage.py check_database`, `python manage.py makemigrations --check --dry-run` | Passed on PostgreSQL port 5433. |
+| Focused job and endpoint tests | `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_api_message_analysis.py` | 54 passed. |
+| Database-free suite | `python -m pytest -q` | 693 passed, 328 skipped by design. |
+| PostgreSQL regression | `python -m pytest -m postgres --ds=config.postgres_test_settings` | 328 passed, 693 deselected. The isolated test database was removed. |
+| Backend quality and dependencies | `ruff check .`, `ruff format --check .`, `python -m pip check` | Passed. |
+
+Verified on 2026-11-29 with mocked inference. A local or deployed instance needs the new migration and a running worker before it can process queued jobs.
 
 ## TASK-015 verification
 
@@ -293,4 +307,4 @@ Minimatch `11.0.1` is the first patched release. TypeScript ESLint `8.73.0` adop
 
 ## Next planned task
 
-TASK-016 — Implement Asynchronous AI Processing will move inference out of synchronous requests. See the [canonical roadmap](roadmap.md).
+TASK-017 — Store AI Execution and Usage Metadata will record per-stage execution and available token usage. See the [canonical roadmap](roadmap.md).

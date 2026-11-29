@@ -1,4 +1,4 @@
-from django.db import transaction
+from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.functional import cached_property
 from django.views.decorators.cache import never_cache
@@ -12,22 +12,19 @@ from accounts.roles import (
     ADD_CONVERSATION,
     ADD_MESSAGE,
     ANALYZE_MESSAGE_PERMISSIONS,
+    VIEW_ANALYSIS_RESULT_PERMISSIONS,
     VIEW_CONVERSATION,
     VIEW_MESSAGE,
 )
-from ai.workflow import AIWorkflowError, WorkflowFailure
 from config.api import api_exception_handler
 
-from .analysis import (
-    AnalysisDraftWithheld,
-    AnalysisTargetChanged,
-    InvalidAnalysisTarget,
-    analyze_message,
-)
-from .models import Conversation, Message
+from .analysis import InvalidAnalysisTarget, MessageAnalysisResult
+from .analysis_jobs import enqueue_analysis
+from .models import AnalysisJob, Conversation, Message
 from .pagination import SupportPagination
 from .permissions import HasSupportPermissions
 from .serializers import (
+    AnalysisJobSerializer,
     ConversationCreateSerializer,
     ConversationQuerySerializer,
     ConversationSerializer,
@@ -103,74 +100,62 @@ class ConversationMessagesView(SupportListCreateView):
         return {**super().get_serializer_context(), "conversation": self.conversation}
 
 
-_WORKFLOW_HTTP_ERRORS = {
-    WorkflowFailure.INVALID_OUTPUT: (
-        status.HTTP_502_BAD_GATEWAY,
-        "The analysis provider returned an invalid response.",
-    ),
-    WorkflowFailure.CONFIGURATION: (
-        status.HTTP_503_SERVICE_UNAVAILABLE,
-        "Analysis is temporarily unavailable.",
-    ),
-    WorkflowFailure.PROVIDER_UNAVAILABLE: (
-        status.HTTP_503_SERVICE_UNAVAILABLE,
-        "Analysis is temporarily unavailable.",
-    ),
-    WorkflowFailure.TIMEOUT: (
-        status.HTTP_504_GATEWAY_TIMEOUT,
-        "The analysis provider timed out.",
-    ),
-}
+class AnalysisTargetAPIView(SupportAPIView):
+    def get_target(self, conversation_id, message_id):
+        conversation = generics.get_object_or_404(Conversation, pk=conversation_id)
+        self.check_object_permissions(self.request, conversation)
+        message = generics.get_object_or_404(conversation.messages.all(), pk=message_id)
+        self.check_object_permissions(self.request, message)
+        return message
 
 
-@method_decorator(transaction.non_atomic_requests, name="dispatch")
-class MessageAnalysisView(SupportAPIView):
+class MessageAnalysisView(AnalysisTargetAPIView):
     support_permissions = {
         "POST": ANALYZE_MESSAGE_PERMISSIONS,
         # The shared permission class looks up GET grants for HEAD and OPTIONS.
         "GET": ANALYZE_MESSAGE_PERMISSIONS,
     }
-    serializer_class = MessageAnalysisSerializer
+    serializer_class = AnalysisJobSerializer
 
     def post(self, request, conversation_id, message_id):
         if request.data != {}:
             raise ValidationError(
                 {"non_field_errors": ["Provide an empty JSON object or omit the body."]}
             )
-        conversation = generics.get_object_or_404(Conversation, pk=conversation_id)
-        self.check_object_permissions(request, conversation)
-        message = generics.get_object_or_404(conversation.messages.all(), pk=message_id)
-        self.check_object_permissions(request, message)
-
+        message = self.get_target(conversation_id, message_id)
         try:
-            result = analyze_message(message)
+            result = enqueue_analysis(message, requested_by=request.user)
         except InvalidAnalysisTarget:
             raise ValidationError(
                 {"non_field_errors": ["Provide a valid customer-authored message."]}
             ) from None
         except Message.DoesNotExist:
             raise NotFound from None
-        except AnalysisTargetChanged:
-            return Response(
-                {"detail": "The message changed during analysis. Refresh and retry."},
-                status=status.HTTP_409_CONFLICT,
-            )
-        except AnalysisDraftWithheld:
-            return Response(
-                {
-                    "code": "draft_withheld",
-                    "detail": "The draft did not pass the safety check.",
-                },
-                status=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            )
-        except AIWorkflowError as exc:
-            mapped = _WORKFLOW_HTTP_ERRORS.get(exc.failure)
-            if mapped is None:
-                raise
-            code, detail = mapped
-            return Response({"detail": detail}, status=code)
+        if isinstance(result, MessageAnalysisResult):
+            return Response(MessageAnalysisSerializer(result).data)
 
+        location = reverse(
+            "support:analysis-job",
+            args=[message.conversation_id, message.pk, result.pk],
+        )
         return Response(
             self.get_serializer(result).data,
-            status=status.HTTP_201_CREATED if result.draft else status.HTTP_200_OK,
+            status=status.HTTP_202_ACCEPTED,
+            headers={"Location": location},
         )
+
+
+class AnalysisJobView(AnalysisTargetAPIView):
+    support_permissions = {"GET": VIEW_ANALYSIS_RESULT_PERMISSIONS}
+    serializer_class = AnalysisJobSerializer
+
+    def get(self, request, conversation_id, message_id, job_id):
+        message = self.get_target(conversation_id, message_id)
+        job = generics.get_object_or_404(
+            AnalysisJob.objects.select_related("analysis", "draft"),
+            pk=job_id,
+            message=message,
+            conversation_id=message.conversation_id,
+        )
+        self.check_object_permissions(request, job)
+        return Response(self.get_serializer(job).data)

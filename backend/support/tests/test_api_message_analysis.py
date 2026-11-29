@@ -7,8 +7,10 @@ from uuid import uuid4
 
 import pytest
 from django.contrib.auth.models import Permission
+from django.core.management import call_command
 from django.db import IntegrityError, connection, connections
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.roles import SUPPORT_AGENT_GROUP, SUPPORT_MANAGER_GROUP
@@ -25,9 +27,12 @@ from ai.workflow import (
 )
 from ai.workflow.schemas import DraftStageMetadata
 from support import analysis as analysis_service
+from support.analysis_jobs import JOB_LEASE, process_next_analysis_job
 from support.models import (
     AIAnalysis,
     AnalysisCategory,
+    AnalysisJob,
+    AnalysisJobStatus,
     Conversation,
     DraftResponse,
     Message,
@@ -61,6 +66,23 @@ def signed_session(user):
 def assert_no_artifacts():
     assert not AIAnalysis.objects.exists()
     assert not DraftResponse.objects.exists()
+
+
+def process_job_response(client, queued):
+    assert queued.status_code == 202
+    assert process_next_analysis_job()
+    response = client.get(queued["Location"])
+    assert response.status_code == 200
+    return response
+
+
+def assert_failed_job(response, code):
+    job = response.json()
+    assert job["status"] == "failed"
+    assert job["error_code"] == code
+    assert job["analysis"] is job["draft"] is None
+    assert job["started_at"] and job["finished_at"]
+    assert_no_artifacts()
 
 
 @pytest.fixture(autouse=True)
@@ -107,6 +129,7 @@ def fake_workflow(monkeypatch):
 @pytest.mark.parametrize(
     "role", [SUPPORT_AGENT_GROUP, SUPPORT_MANAGER_GROUP, "superuser"]
 )
+@pytest.mark.django_db(transaction=True)
 def test_authorized_sessions_save_pending_pair(
     role, message, conversation, django_user_model, support_groups, fake_workflow
 ):
@@ -116,13 +139,27 @@ def test_authorized_sessions_save_pending_pair(
     if role in support_groups:
         user.groups.add(support_groups[role])
     client, headers = signed_session(user)
-    created = client.post(analysis_url(message), {}, format="json", **headers)
+    queued = client.post(analysis_url(message), {}, format="json", **headers)
+    assert queued.status_code == 202
+    assert queued.json()["status"] == "queued"
+    assert queued.json()["analysis"] is None
+    assert {"private", "no-store"} <= set(queued["Cache-Control"].split(", "))
+    assert_no_artifacts()
+    fake_workflow[0].assert_not_called()
+    assert client.get(queued["Location"]).json() == queued.json()
+    assert AnalysisJob.objects.get().requested_by == user
+    call_command("run_analysis_worker", once=True)
+    created = client.get(queued["Location"])
 
-    assert created.status_code == 201
+    assert created.status_code == 200
     assert {"private", "no-store"} <= set(created["Cache-Control"].split(", "))
     analysis = AIAnalysis.objects.get()
     draft = DraftResponse.objects.get()
-    assert created.json() == {
+    payload = created.json()
+    assert payload["status"] == "succeeded"
+    assert payload["error_code"] is None
+    assert payload["started_at"] and payload["finished_at"]
+    assert {key: payload[key] for key in ("analysis", "draft")} == {
         "analysis": {
             "id": str(analysis.pk),
             "message_id": str(message.pk),
@@ -156,8 +193,15 @@ def test_body_can_be_omitted_and_sequential_replay_does_not_build_provider(
 ):
     client, headers = signed_session(agent_user)
     url = analysis_url(message)
-    first = client.post(url, **headers)
-    assert first.status_code == 201
+    queued = client.post(url, **headers)
+    monkeypatch.delenv("OPENAI_API_KEY")
+    queued_replay = client.post(url, {}, format="json", **headers)
+    assert queued_replay.status_code == 202
+    assert queued_replay["Location"] == queued["Location"]
+    assert AnalysisJob.objects.count() == 1
+    fake_workflow[0].assert_not_called()
+    monkeypatch.setenv("OPENAI_API_KEY", "test-only-secret")
+    first = process_job_response(client, queued)
     monkeypatch.delenv("OPENAI_API_KEY")
     repeated = client.post(url, {}, format="json", **headers)
     assert repeated.status_code == 200
@@ -378,35 +422,35 @@ def test_withheld_drafts_are_not_returned_or_saved(
         safety=replace(result.safety, findings=(DraftSafetyFinding(code, PRIVATE),)),
     )
     client, headers = signed_session(agent_user)
-    response = client.post(analysis_url(message), **headers)
-    assert response.status_code == 422
-    assert response.json() == {
-        "code": "draft_withheld",
-        "detail": "The draft did not pass the safety check.",
-    }
-    assert_no_artifacts()
+    response = process_job_response(
+        client, client.post(analysis_url(message), **headers)
+    )
+    assert_failed_job(response, "draft_withheld")
+    assert PRIVATE not in response.content.decode()
+    assert DRAFT_TEXT not in response.content.decode()
 
 
 @pytest.mark.parametrize(
-    "failure, expected",
+    "failure",
     [
-        (WorkflowFailure.INVALID_OUTPUT, 502),
-        (WorkflowFailure.CONFIGURATION, 503),
-        (WorkflowFailure.PROVIDER_UNAVAILABLE, 503),
-        (WorkflowFailure.TIMEOUT, 504),
-        (WorkflowFailure.INTERNAL, 500),
+        WorkflowFailure.INVALID_OUTPUT,
+        WorkflowFailure.CONFIGURATION,
+        WorkflowFailure.PROVIDER_UNAVAILABLE,
+        WorkflowFailure.TIMEOUT,
+        WorkflowFailure.INTERNAL,
     ],
 )
 def test_workflow_errors_have_sanitized_status_and_body(
-    message, agent_user, fake_workflow, failure, expected
+    message, agent_user, fake_workflow, failure
 ):
     error = AIWorkflowError(WorkflowStage.DRAFT_SAFETY, failure)
     error.args = (PRIVATE,)
     fake_workflow[1].run.side_effect = error
     client, headers = signed_session(agent_user)
-    response = client.post(analysis_url(message), **headers)
-    assert response.status_code == expected
-    assert set(response.json()) == {"detail"}
+    response = process_job_response(
+        client, client.post(analysis_url(message), **headers)
+    )
+    assert_failed_job(response, failure.value)
     assert PRIVATE not in response.content.decode()
     assert_no_artifacts()
 
@@ -416,7 +460,10 @@ def test_missing_configuration_fails_before_building_provider(
 ):
     monkeypatch.delenv("OPENAI_API_KEY")
     client, headers = signed_session(agent_user)
-    assert client.post(analysis_url(message), **headers).status_code == 503
+    response = process_job_response(
+        client, client.post(analysis_url(message), **headers)
+    )
+    assert_failed_job(response, "configuration")
     fake_workflow[0].assert_not_called()
     assert_no_artifacts()
 
@@ -431,7 +478,10 @@ def test_model_name_falls_back_to_trusted_configuration(
         result, classification=replace(result.classification, model=returned_model)
     )
     client, headers = signed_session(agent_user)
-    assert client.post(analysis_url(message), **headers).status_code == 201
+    response = process_job_response(
+        client, client.post(analysis_url(message), **headers)
+    )
+    assert response.json()["status"] == "succeeded"
     assert AIAnalysis.objects.get().model_name == "configured-test-model"
 
 
@@ -441,8 +491,10 @@ def test_missing_passing_draft_is_an_upstream_failure(
     _, workflow = fake_workflow
     workflow.run.return_value = replace(workflow.run.return_value, draft=None)
     client, headers = signed_session(agent_user)
-    assert client.post(analysis_url(message), **headers).status_code == 502
-    assert_no_artifacts()
+    response = process_job_response(
+        client, client.post(analysis_url(message), **headers)
+    )
+    assert_failed_job(response, "invalid_output")
 
 
 @pytest.mark.parametrize("mutation", ["content", "sender", "created_at", "delete"])
@@ -466,9 +518,16 @@ def test_recheck_rejects_changed_or_deleted_target(
 
     workflow.run.side_effect = mutate
     client, headers = signed_session(agent_user)
-    assert client.post(url, **headers).status_code == (
-        404 if mutation == "delete" else 409
-    )
+    queued = client.post(url, **headers)
+    assert queued.status_code == 202
+    assert process_next_analysis_job()
+    finished = client.get(queued["Location"])
+    if mutation == "delete":
+        assert finished.status_code == 404
+        assert not AnalysisJob.objects.exists()
+    else:
+        assert finished.status_code == 200
+        assert_failed_job(finished, "target_changed")
     assert_no_artifacts()
 
 
@@ -483,10 +542,11 @@ def test_draft_write_failure_rolls_back_both_inserts(message, agent_user, monkey
 
     monkeypatch.setattr(DraftResponse, "save", fail_after_save)
     client, headers = signed_session(agent_user)
-    response = client.post(analysis_url(message), **headers)
-    assert response.status_code == 500
-    assert response.json() == {"detail": "An unexpected server error occurred."}
-    assert_no_artifacts()
+    response = process_job_response(
+        client, client.post(analysis_url(message), **headers)
+    )
+    assert_failed_job(response, "internal")
+    assert PRIVATE not in response.content.decode()
 
 
 @pytest.mark.django_db(transaction=True)
@@ -498,7 +558,7 @@ def test_concurrent_requests_infer_without_locks_and_save_one_pair(
 
     def infer(request):
         assert not connection.in_atomic_block
-        rendezvous.wait(timeout=10)
+        assert AnalysisJob.objects.get().status == "running"
         return workflow.run.return_value
 
     workflow.run.side_effect = infer
@@ -507,6 +567,7 @@ def test_concurrent_requests_infer_without_locks_and_save_one_pair(
     def send():
         try:
             client, headers = signed_session(agent_user)
+            rendezvous.wait(timeout=10)
             return client.post(url, **headers)
         finally:
             connections.close_all()
@@ -514,15 +575,30 @@ def test_concurrent_requests_infer_without_locks_and_save_one_pair(
     with ThreadPoolExecutor(max_workers=2) as executor:
         first = executor.submit(send)
         second = executor.submit(send)
-        created, replay = sorted(
-            (first.result(timeout=20), second.result(timeout=20)),
-            key=lambda item: -item.status_code,
-        )
+        created, replay = first.result(timeout=20), second.result(timeout=20)
 
-    assert (created.status_code, replay.status_code) == (201, 200)
-    assert replay.json() == {"analysis": created.json()["analysis"], "draft": None}
+    assert (created.status_code, replay.status_code) == (202, 202)
+    assert replay["Location"] == created["Location"]
+    assert AnalysisJob.objects.count() == 1
+    factory.assert_not_called()
+
+    def worker():
+        try:
+            return process_next_analysis_job()
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first = executor.submit(worker)
+        second = executor.submit(worker)
+        assert sorted([first.result(timeout=20), second.result(timeout=20)]) == [
+            False,
+            True,
+        ]
+
+    assert AnalysisJob.objects.get().status == "succeeded"
     assert AIAnalysis.objects.count() == DraftResponse.objects.count() == 1
-    assert factory.call_count == workflow.run.call_count == 2
+    assert factory.call_count == workflow.run.call_count == 1
 
 
 def test_endpoint_supplies_only_server_loaded_context_and_skips_lookup_on_replay(
@@ -563,8 +639,10 @@ def test_endpoint_supplies_only_server_loaded_context_and_skips_lookup_on_replay
     loader.assert_not_called()
     factory.assert_not_called()
 
-    created = client.post(url, **headers)
-    assert created.status_code == 201
+    queued = client.post(url, **headers)
+    loader.assert_not_called()
+    created = process_job_response(client, queued)
+    assert created.json()["status"] == "succeeded"
     workflow.run.assert_called_once_with(
         DraftGenerationRequest(message.content),
         history=(ConversationTurn("agent", earlier.content),),
@@ -573,3 +651,72 @@ def test_endpoint_supplies_only_server_loaded_context_and_skips_lookup_on_replay
     assert client.post(url, **headers).status_code == 200
     loader.assert_called_once()
     workflow.run.assert_called_once()
+
+
+def test_status_poll_requires_matching_target_and_read_permissions(
+    message, agent_user, support_groups, fake_workflow
+):
+    client, headers = signed_session(agent_user)
+    queued = client.post(analysis_url(message), **headers)
+    status_url = queued["Location"]
+    assert APIClient().get(status_url).status_code == 403
+    other = Message.objects.create(
+        conversation=message.conversation,
+        sender=MessageSender.CUSTOMER,
+        content="Different message",
+    )
+    mismatch = reverse(
+        "support:analysis-job",
+        args=[message.conversation_id, other.pk, queued.json()["id"]],
+    )
+    assert client.get(mismatch).status_code == 404
+    agent_group = support_groups[SUPPORT_AGENT_GROUP]
+    agent_group.permissions.remove(
+        Permission.objects.get(
+            content_type__app_label="support", codename="add_aianalysis"
+        )
+    )
+    assert client.get(status_url).status_code == 200
+    assert client.post(analysis_url(message), **headers).status_code == 403
+    agent_group.permissions.remove(
+        Permission.objects.get(
+            content_type__app_label="support", codename="view_aianalysis"
+        )
+    )
+    assert client.get(status_url).status_code == 403
+    fake_workflow[0].assert_not_called()
+
+
+def test_expired_job_can_be_resubmitted_without_reinvoking_provider_automatically(
+    message, agent_user, fake_workflow
+):
+    client, headers = signed_session(agent_user)
+    queued = client.post(analysis_url(message), **headers)
+    AnalysisJob.objects.filter(pk=queued.json()["id"]).update(
+        status=AnalysisJobStatus.RUNNING, started_at=timezone.now() - JOB_LEASE
+    )
+    assert not process_next_analysis_job()
+    assert_failed_job(client.get(queued["Location"]), "worker_timeout")
+    fake_workflow[0].assert_not_called()
+
+    retried = client.post(analysis_url(message), **headers)
+    assert retried.status_code == 202
+    assert retried["Location"] != queued["Location"]
+    assert process_job_response(client, retried).json()["status"] == "succeeded"
+    fake_workflow[1].run.assert_called_once()
+
+
+def test_timed_out_worker_cannot_finalize_a_result(message, agent_user, fake_workflow):
+    _, workflow = fake_workflow
+    client, headers = signed_session(agent_user)
+    queued = client.post(analysis_url(message), **headers)
+
+    def complete_after_timeout(request):
+        AnalysisJob.objects.filter(pk=queued.json()["id"]).update(
+            started_at=timezone.now() - JOB_LEASE
+        )
+        assert not process_next_analysis_job()
+        return workflow.run.return_value
+
+    workflow.run.side_effect = complete_after_timeout
+    assert_failed_job(process_job_response(client, queued), "worker_timeout")

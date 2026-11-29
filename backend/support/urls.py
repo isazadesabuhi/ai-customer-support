@@ -1,6 +1,7 @@
 from django.urls import path
 
 from .views import (
+    AnalysisJobView,
     ConversationDetailView,
     ConversationListView,
     ConversationMessagesView,
@@ -26,5 +27,10 @@ urlpatterns = [
         "conversations/<str:conversation_id>/messages/<str:message_id>/analysis/",
         MessageAnalysisView.as_view(),
         name="message-analysis",
+    ),
+    path(
+        "conversations/<str:conversation_id>/messages/<str:message_id>/analysis/jobs/<str:job_id>/",
+        AnalysisJobView.as_view(),
+        name="analysis-job",
     ),
 ]

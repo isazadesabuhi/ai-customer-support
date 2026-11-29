@@ -6,16 +6,24 @@ VIEW_CONVERSATION = "support.view_conversation"
 ADD_CONVERSATION = "support.add_conversation"
 VIEW_MESSAGE = "support.view_message"
 ADD_MESSAGE = "support.add_message"
+VIEW_AI_ANALYSIS = "support.view_aianalysis"
+VIEW_DRAFT_RESPONSE = "support.view_draftresponse"
 _AI_ARTIFACT_PERMISSIONS = (
     "support.add_aianalysis",
-    "support.view_aianalysis",
+    VIEW_AI_ANALYSIS,
     "support.add_draftresponse",
-    "support.view_draftresponse",
+    VIEW_DRAFT_RESPONSE,
 )
 ANALYZE_MESSAGE_PERMISSIONS = (
     VIEW_CONVERSATION,
     VIEW_MESSAGE,
     *_AI_ARTIFACT_PERMISSIONS,
+)
+VIEW_ANALYSIS_RESULT_PERMISSIONS = (
+    VIEW_CONVERSATION,
+    VIEW_MESSAGE,
+    VIEW_AI_ANALYSIS,
+    VIEW_DRAFT_RESPONSE,
 )
 SUPPORT_PERMISSIONS = (
     VIEW_CONVERSATION,

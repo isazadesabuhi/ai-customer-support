@@ -9,7 +9,7 @@
 | Priority | High |
 | Prerequisites | TASK-004, TASK-005, TASK-010 through TASK-014 |
 | Implementation status | Completed |
-| Next task | TASK-016 — Implement Asynchronous AI Processing |
+| Next task | [TASK-016 — Implement Asynchronous AI Processing](TASK-016.md) |
 
 ## Objective
 

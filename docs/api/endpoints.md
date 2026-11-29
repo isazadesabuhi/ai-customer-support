@@ -64,6 +64,7 @@ Each support operation requires an active user in a support group or an active s
 | `GET /api/conversations/{id}/messages/` | `support.view_conversation` and `support.view_message` |
 | `POST /api/conversations/{id}/messages/` | `support.view_conversation` and `support.add_message` |
 | `POST /api/conversations/{id}/messages/{message_id}/analysis/` | `support.view_conversation`, `support.view_message`, `support.add_aianalysis`, `support.view_aianalysis`, `support.add_draftresponse`, and `support.view_draftresponse` |
+| `GET /api/conversations/{id}/messages/{message_id}/analysis/jobs/{job_id}/` | `support.view_conversation`, `support.view_message`, `support.view_aianalysis`, and `support.view_draftresponse` |
 
 ## Shared conventions
 
@@ -173,12 +174,20 @@ Content-Type: application/json
 
 ## Analyze a customer message
 
-`POST /api/conversations/{conversation_id}/messages/{message_id}/analysis/` runs the workflow for a stored customer-authored message in the named conversation. Use an authenticated session and a fresh CSRF token. Omit the body or send the JSON object `{}`. The server supplies the message text, bounded earlier turns, and workflow defaults. See the [context selection rules](../architecture/ai-pipeline.md#conversation-history).
+`POST /api/conversations/{conversation_id}/messages/{message_id}/analysis/` queues the workflow for a stored customer-authored message in the named conversation. Use an authenticated session and a fresh CSRF token. Omit the body or send the JSON object `{}`. The worker supplies the message text, bounded earlier turns, and workflow defaults. See the [context selection rules](../architecture/ai-pipeline.md#conversation-history).
 
-The first successful request returns `201` and saves one analysis and one pending draft atomically. For example:
+An accepted submission returns `202` with a job object and a relative `Location` header. An active job for the same message is reused. After analysis has been saved, the same POST returns `200` with the existing `analysis` and `"draft": null`. Poll the original job to retrieve its own result.
+
+`GET /api/conversations/{conversation_id}/messages/{message_id}/analysis/jobs/{job_id}/` returns `200` and the current job. It checks that the conversation, message, and job match. On success the worker saves the analysis and pending draft atomically and associates them with the job. For example:
 
 ```json
 {
+  "id": "581d75d0-140a-40b0-9f76-dc4fd24af463",
+  "status": "succeeded",
+  "created_at": "2026-01-01T10:00:00Z",
+  "started_at": "2026-01-01T10:00:02Z",
+  "finished_at": "2026-01-01T10:00:14Z",
+  "error_code": null,
   "analysis": {
     "id": "a9778490-e7a6-45dd-8ace-bdff9510eb7a",
     "message_id": "fc06adbd-2998-4734-a739-1868fd55d0f6",
@@ -196,17 +205,14 @@ The first successful request returns `201` and saves one analysis and one pendin
 }
 ```
 
-A repeat request for a message with an existing analysis returns `200` with that analysis and `"draft": null`, without running inference. The current schema cannot establish which existing draft was checked. Two concurrent first requests can both reach the provider, and only one analysis and draft pair is saved.
+The statuses are `queued`, `running`, `succeeded`, and `failed`. Queued or running jobs have null results. A failed job has null results and a safe `error_code`. Examples include `draft_withheld`, `target_changed`, `invalid_target`, `invalid_output`, `configuration`, `provider_unavailable`, `timeout`, `worker_timeout`, and `internal`. Failed jobs stay available for polling. A new authorized POST can queue another attempt. Deleting the message removes the job.
 
 | Other result | Status |
 | --- | --- |
 | Invalid body, ineligible sender, or invalid stored message text | `400` |
 | Missing session, role, permission, or CSRF proof | `403` |
 | Missing, malformed, or mismatched IDs | `404` |
-| Message content, sender, or creation time changed during inference | `409` |
-| Draft withheld by safety check | `422` with `code: "draft_withheld"` |
-| Provider produced invalid output | `502` |
-| Provider unavailable or misconfigured | `503` |
-| Provider timed out | `504` |
+| Unsupported method | `405` |
+| Unsupported request content type | `415` |
 
-Responses are private and uncached. An authorized `OPTIONS` request returns supported methods without invoking the provider. `GET` and `HEAD` are unsupported. The endpoint never sends a draft as a message.
+Responses are private and uncached. The submission endpoint supports POST and the polling endpoint supports GET. Both support authorized `OPTIONS` requests. The worker produces drafts for human review.

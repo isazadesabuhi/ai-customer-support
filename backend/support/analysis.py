@@ -1,14 +1,18 @@
 from dataclasses import dataclass
 
-from django.db import transaction
-
 from ai.configuration import LLMConfig
 from ai.draft_generation import DraftGenerationRequest
 from ai.draft_generation.errors import InvalidDraftGenerationInput
 from ai.draft_safety import DraftSafetyOutcome
 from ai.errors import LLMConfigurationError
 from ai.schemas import valid_model
-from ai.workflow import AIWorkflowError, WorkflowFailure, WorkflowStage, get_ai_workflow
+from ai.workflow import (
+    AIWorkflowError,
+    AIWorkflowResult,
+    WorkflowFailure,
+    WorkflowStage,
+    get_ai_workflow,
+)
 
 from .conversation_context import load_conversation_history
 from .models import AIAnalysis, DraftResponse, DraftStatus, Message, MessageSender
@@ -32,19 +36,24 @@ class MessageAnalysisResult:
     draft: DraftResponse | None = None
 
 
-def analyze_message(message: Message) -> MessageAnalysisResult:
-    """Analyze an authorized message and save successful results as one pair."""
+@dataclass(frozen=True, slots=True)
+class InferredAnalysis:
+    result: AIWorkflowResult
+    model_name: str
+
+
+def validate_analysis_target(message: Message) -> DraftGenerationRequest:
     if message.sender != MessageSender.CUSTOMER:
         raise InvalidAnalysisTarget
 
-    existing = AIAnalysis.objects.filter(message_id=message.pk).first()
-    if existing is not None:
-        return MessageAnalysisResult(analysis=existing)
-
     try:
-        request = DraftGenerationRequest(customer_message=message.content)
+        return DraftGenerationRequest(customer_message=message.content)
     except InvalidDraftGenerationInput:
         raise InvalidAnalysisTarget from None
+
+
+def infer_message_analysis(message: Message) -> InferredAnalysis:
+    request = validate_analysis_target(message)
     try:
         config = LLMConfig.from_environment()
     except LLMConfigurationError:
@@ -57,6 +66,27 @@ def analyze_message(message: Message) -> MessageAnalysisResult:
     result = (
         workflow.run(request, history=history) if history else workflow.run(request)
     )
+    returned_model = result.classification.model
+    model_name = returned_model if valid_model(returned_model) else config.model
+    return InferredAnalysis(result, model_name)
+
+
+def save_message_analysis(
+    snapshot: Message, current: Message, inferred: InferredAnalysis
+) -> MessageAnalysisResult:
+    """Save the pair in the caller's transaction with the current message locked."""
+    if (
+        current.sender != MessageSender.CUSTOMER
+        or current.content != snapshot.content
+        or current.created_at != snapshot.created_at
+    ):
+        raise AnalysisTargetChanged
+
+    existing = AIAnalysis.objects.filter(message_id=current.pk).first()
+    if existing is not None:
+        return MessageAnalysisResult(analysis=existing)
+
+    result = inferred.result
     if result.outcome is not DraftSafetyOutcome.PASS:
         raise AnalysisDraftWithheld
     if result.draft is None:
@@ -64,36 +94,18 @@ def analyze_message(message: Message) -> MessageAnalysisResult:
             WorkflowStage.DRAFT_GENERATION, WorkflowFailure.INVALID_OUTPUT
         )
 
-    returned_model = result.classification.model
-    model_name = returned_model if valid_model(returned_model) else config.model
-
-    with transaction.atomic():
-        current = Message.objects.select_for_update().get(
-            pk=message.pk, conversation_id=message.conversation_id
-        )
-        if (
-            current.sender != MessageSender.CUSTOMER
-            or current.content != message.content
-            or current.created_at != message.created_at
-        ):
-            raise AnalysisTargetChanged
-
-        existing = AIAnalysis.objects.filter(message_id=current.pk).first()
-        if existing is not None:
-            return MessageAnalysisResult(analysis=existing)
-
-        analysis = AIAnalysis(
-            message=current,
-            category=result.classification.category,
-            sentiment=result.sentiment_urgency.sentiment,
-            urgency=result.sentiment_urgency.urgency,
-            model_name=model_name,
-        )
-        draft = DraftResponse(
-            message=current, content=result.draft.draft_text, status=DraftStatus.PENDING
-        )
-        analysis.full_clean()
-        analysis.save(force_insert=True)
-        draft.full_clean()
-        draft.save(force_insert=True)
+    analysis = AIAnalysis(
+        message=current,
+        category=result.classification.category,
+        sentiment=result.sentiment_urgency.sentiment,
+        urgency=result.sentiment_urgency.urgency,
+        model_name=inferred.model_name,
+    )
+    draft = DraftResponse(
+        message=current, content=result.draft.draft_text, status=DraftStatus.PENDING
+    )
+    analysis.full_clean()
+    analysis.save(force_insert=True)
+    draft.full_clean()
+    draft.save(force_insert=True)
     return MessageAnalysisResult(analysis=analysis, draft=draft)

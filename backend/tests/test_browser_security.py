@@ -34,7 +34,10 @@ def test_explicit_local_origin_is_allowed_on_api_preflight():
     assert response.headers["Access-Control-Allow-Origin"] == "http://localhost:3000"
     assert response.headers["Access-Control-Allow-Credentials"] == "true"
     assert "x-csrftoken" in response.headers["Access-Control-Allow-Headers"]
-    assert response.headers["Access-Control-Expose-Headers"] == "retry-after"
+    assert set(response.headers["Access-Control-Expose-Headers"].split(", ")) == {
+        "location",
+        "retry-after",
+    }
     assert "origin" in response.headers["Vary"].lower()
 
 

@@ -52,6 +52,13 @@ class DraftStatus(models.TextChoices):
     REJECTED = "rejected", "Rejected"
 
 
+class AnalysisJobStatus(models.TextChoices):
+    QUEUED = "queued", "Queued"
+    RUNNING = "running", "Running"
+    SUCCEEDED = "succeeded", "Succeeded"
+    FAILED = "failed", "Failed"
+
+
 def validate_confidence(value):
     if not math.isfinite(value) or not 0 <= value <= 1:
         raise ValidationError(
@@ -297,3 +304,75 @@ class DraftResponse(models.Model):
 
     def __str__(self):
         return f"{self.status} draft {self.pk}"
+
+
+class AnalysisJob(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    conversation = models.ForeignKey(Conversation, on_delete=models.CASCADE)
+    message = models.ForeignKey(
+        Message, on_delete=models.CASCADE, related_name="analysis_jobs"
+    )
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, editable=False
+    )
+    status = models.CharField(
+        max_length=9,
+        choices=AnalysisJobStatus.choices,
+        default=AnalysisJobStatus.QUEUED,
+    )
+    analysis = models.ForeignKey(AIAnalysis, on_delete=models.SET_NULL, null=True)
+    draft = models.ForeignKey(DraftResponse, on_delete=models.SET_NULL, null=True)
+    error_code = models.CharField(max_length=32, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    started_at = models.DateTimeField(null=True)
+    finished_at = models.DateTimeField(null=True)
+
+    class Meta:
+        indexes = [
+            models.Index(
+                fields=["status", "created_at", "id"], name="support_job_queue"
+            ),
+            models.Index(
+                fields=["started_at"],
+                condition=models.Q(status=AnalysisJobStatus.RUNNING),
+                name="support_job_running",
+            ),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["message"],
+                condition=models.Q(
+                    status__in=(AnalysisJobStatus.QUEUED, AnalysisJobStatus.RUNNING)
+                ),
+                name="support_one_active_analysis_job",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        status=AnalysisJobStatus.QUEUED,
+                        started_at__isnull=True,
+                        finished_at__isnull=True,
+                        error_code__isnull=True,
+                    )
+                    | models.Q(
+                        status=AnalysisJobStatus.RUNNING,
+                        started_at__isnull=False,
+                        finished_at__isnull=True,
+                        error_code__isnull=True,
+                    )
+                    | models.Q(
+                        status=AnalysisJobStatus.SUCCEEDED,
+                        started_at__isnull=False,
+                        finished_at__isnull=False,
+                        error_code__isnull=True,
+                    )
+                    | models.Q(
+                        status=AnalysisJobStatus.FAILED,
+                        started_at__isnull=False,
+                        finished_at__isnull=False,
+                        error_code__isnull=False,
+                    )
+                ),
+                name="support_analysis_job_lifecycle",
+            ),
+        ]

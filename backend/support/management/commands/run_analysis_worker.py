@@ -1,0 +1,36 @@
+from math import isfinite
+from time import sleep
+
+from django.core.management.base import BaseCommand, CommandError
+from django.db import close_old_connections
+
+from support.analysis_jobs import process_next_analysis_job
+
+
+class Command(BaseCommand):
+    help = "Process queued customer message analyses."
+
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--once", action="store_true", help="Process up to one job and exit."
+        )
+        parser.add_argument(
+            "--poll-interval", type=float, default=2.0, help="Idle delay in seconds."
+        )
+
+    def handle(self, *args, **options):
+        delay = options["poll_interval"]
+        if not isfinite(delay) or delay <= 0:
+            raise CommandError("--poll-interval must be a finite positive number.")
+        try:
+            while True:
+                close_old_connections()
+                processed = process_next_analysis_job()
+                if options["once"]:
+                    return
+                if not processed:
+                    sleep(delay)
+        except KeyboardInterrupt:
+            self.stdout.write("Analysis worker stopped.")
+        finally:
+            close_old_connections()

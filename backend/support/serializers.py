@@ -7,6 +7,7 @@ from rest_framework.serializers import as_serializer_error
 
 from .models import (
     AIAnalysis,
+    AnalysisJob,
     Conversation,
     ConversationStatus,
     Customer,
@@ -65,6 +66,25 @@ class PendingDraftSerializer(serializers.ModelSerializer):
 class MessageAnalysisSerializer(serializers.Serializer):
     analysis = AIAnalysisSerializer(read_only=True)
     draft = PendingDraftSerializer(read_only=True, allow_null=True)
+
+
+class AnalysisJobSerializer(serializers.ModelSerializer):
+    analysis = AIAnalysisSerializer(read_only=True, allow_null=True)
+    draft = PendingDraftSerializer(read_only=True, allow_null=True)
+
+    class Meta:
+        model = AnalysisJob
+        fields = (
+            "id",
+            "status",
+            "created_at",
+            "started_at",
+            "finished_at",
+            "error_code",
+            "analysis",
+            "draft",
+        )
+        read_only_fields = fields
 
 
 class SupportCreateSerializer(serializers.ModelSerializer):

@@ -1,110 +1,72 @@
 # TASK-014 — Create the AI Analysis Endpoint
 
-## Task information
+## Overview
 
 | Item | Value |
 | --- | --- |
-| Project | AI Customer Support Assistant |
 | Phase | Phase 3 — AI Workflow |
 | Priority | Critical |
-| Prerequisites | TASK-002 through TASK-005, TASK-010 through TASK-013 |
-| Implementation status | Completed |
-| Next task | [TASK-015 — Add Conversation Context](TASK-015.md) |
+| Status | Completed |
+| Dependencies | TASK-002 through TASK-005, TASK-010 through TASK-013 |
+| Related documents | [Analysis API](../api/endpoints.md#analyze-a-customer-message), [AI workflow](../architecture/ai-pipeline.md#endpoint-and-persistence) |
+
+## Context
+
+TASK-014 first made an in-memory workflow available over authenticated HTTP and persisted successful results. A synchronous request returned `201` when it created an analysis and draft. [TASK-016](TASK-016.md) moved fresh inference to a worker and replaced that response with job acceptance and polling.
 
 ## Objective
 
-Expose one authenticated support operation that runs the TASK-013 workflow for a stored customer message. Persist the validated analysis and pending draft only after all required stages pass. Keep failed, invalid, and flagged candidates out of the database and API response.
-
-Before editing, inspect [endpoint conventions](../api/endpoints.md), [authentication and authorization](../architecture/authentication.md), existing role provisioning, the [support data model](../architecture/data-model.md), and the implemented TASK-013 result and errors. Verify Git status and database access.
+Let authorized support staff request analysis for a stored customer message and safely retrieve persisted results.
 
 ## Scope
 
-- Add a single synchronous JSON endpoint and a small application boundary for coordinating workflow execution and persistence.
-- Reuse Django session authentication and CSRF, support role provisioning, existing DRF conventions, `AIAnalysis`, and `DraftResponse`.
-- Keep model schema changes out of scope. Preserve existing public endpoints and registrations.
-- Exclude conversation history, async jobs, new usage storage, regeneration, draft editing, approval, sending, and frontend changes.
+Scoped submission, role and model grants, CSRF, customer-message eligibility, one successful analysis, and atomic publication of its pending draft.
 
-## 1. HTTP contract
+## Out of Scope
 
-`POST /api/conversations/{conversation_id}/messages/{message_id}/analysis/`
+Analysis of client-supplied text, automatic approval or delivery, and the polling and worker lifecycle specified in TASK-016.
 
-Use UUID paths with trailing slashes. Accept an empty body or an empty JSON object. Reject extra fields and non-object JSON. Read the stored message once the caller and target are authorized. The client cannot provide message text, facts, prompt settings, statuses, identifiers in the body, or provider configuration. Use workflow defaults for this first endpoint. Restrict analysis to customer-authored messages.
+## Functional Requirements
 
-| Result | Status | Contract |
-| --- | --- | --- |
-| New analysis and pending draft created | `201` | Return the allowlisted analysis and draft fields for an internal reviewer. |
-| Analysis already exists | `200` | Return the existing analysis with `draft: null`. Make no new provider request on a sequential replay. |
-| Invalid request or ineligible sender | `400` | Return a sanitized validation error. |
-| Missing authentication, CSRF, role, or permission | `403` | Reject before evaluating or exposing records. |
-| Conversation or message missing, or message belongs to a different conversation | `404` | Use the same generic response for missing and mismatched targets. |
-| Target changed during inference | `409` | Ask the caller to refresh and retry. Discard the stale result. |
-| Candidate withheld by safety check | `422` | Return a stable application code and a short generic message. |
-| Provider returns invalid structured output | `502` | Return a generic upstream-output failure. |
-| Provider configuration, authentication, rate limit, or transient service failure | `503` | Return a generic temporarily unavailable response. |
-| Provider timeout | `504` | Return a generic timeout response. |
+| ID | Requirement |
+| --- | --- |
+| FR-01 | Authorize submission and scope the message to the supplied conversation before enqueueing or replaying. |
+| FR-02 | Accept an omitted body or an empty JSON object. Analyze persisted customer-authored messages using server-selected inputs. |
+| FR-03 | Publish at most one analysis per message. A successful fresh job publishes its analysis and pending draft together. A replay returns the existing analysis without inference. |
 
-Preserve existing `405`, `415`, and generic `500` conventions. Apply private, no-store caching. Use explicit serializers for the API result. Return analysis ID, target message ID, category, sentiment, urgency, and nullable confidence. For a newly checked draft, return ID, text, status, and `requires_human_review: true`. The current schema does not identify which draft was produced and checked alongside an existing analysis, so replay returns `draft: null`. Future draft endpoints belong to TASK-018. Omit raw model explanations, checker details, prompts, usage, and provider request IDs from this initial API response.
+## Technical Requirements
 
-Illustrative response for a newly created analysis:
+Require an active support role or active superuser, conversation and message read grants, analysis and draft add/read grants, and session CSRF proof. Recheck the target’s sender, content, and ordering timestamp under a row lock before persisting. Keep raw prompts, provider details, and stage observations outside HTTP responses.
 
-```json
-{
-  "analysis": {
-    "id": "a9778490-e7a6-45dd-8ace-bdff9510eb7a",
-    "message_id": "67b34060-17ea-4c60-92cb-0f3c1d62157f",
-    "category": "shipping",
-    "sentiment": "neutral",
-    "urgency": "normal",
-    "confidence": null
-  },
-  "draft": {
-    "id": "83f6545f-13ab-4709-a133-8f5086c1b3cf",
-    "text": "Could you share your order reference so we can check?",
-    "status": "pending",
-    "requires_human_review": true
-  }
-}
-```
+## Data Contracts
 
-## 2. Access model
+`POST /api/conversations/{conversation_id}/messages/{message_id}/analysis/` returns `202` and a polling `Location` for an accepted or active job. An existing analysis returns `200` with `analysis` and `draft: null`. See TASK-016 for the current job response. Successful analysis stores normalized labels, a valid model identifier, null confidence, and a blank reason.
 
-Require an active support role or active superuser and explicit permissions for reading the target and creating and returning analysis and draft records. Reuse `support.view_conversation`, `support.view_message`, and the existing Django add and view permissions for `AIAnalysis` and `DraftResponse`. Update both support groups through the existing idempotent provisioning command. Keep role membership and model permissions as independent requirements. Do not grant change or delete rights for this endpoint.
+## Edge Cases and Failure Behavior
 
-Apply parent authorization before processing the target, and resolve message ID with an explicit conversation filter. Retain CSRF checks for authenticated POST requests. Cover HEAD and OPTIONS behavior where the shared support permission class maps methods differently. No provider client should be built on a failed authorization, invalid request, or existing-result replay.
+Invalid input or sender returns `400`, missing grants or CSRF returns `403`, mismatched targets return `404`, and unsupported media returns `415`. In the asynchronous contract, stale targets, provider failures, and withheld drafts produce safe job error codes with no artifact pair.
 
-## 3. Persistence and replay
+## Acceptance Criteria
 
-1. Read the authorized target and check for existing analysis before calling the workflow. An analysis from a previous run or fixture fences reprocessing.
-2. Run the workflow outside database transactions and row locks. On flagged results or workflow failure, write neither record.
-3. On success, open a short atomic write transaction, lock and re-read the target message, and recheck for an existing analysis. Verify that the target is still eligible and its content is unchanged. Translate a deleted target to `404` and a changed target to a safe `409`.
-4. Save the validated analysis and pending draft together. Map category, sentiment, and urgency directly from typed stage results. Leave confidence unset because no calibrated source exists. Keep the reason blank for this initial API to avoid retaining generated explanation text. Use a documented valid model identifier from normalized metadata or trusted client configuration. If neither is available, fail safely before saving. Use model validation and existing constraints.
-5. Keep draft review fields null and status pending. Do not create an agent message or change the conversation. Roll back both writes if either fails.
+- [x] Role, permission, parent scoping, CSRF, and body validation protect submission (FR-01, FR-02).
+- [x] Replays, concurrent submissions, and transactional rollback preserve a single successful pair (FR-03).
 
-Test lost races and rollback. The existing one-to-one analysis relation and target lock prevent duplicate successful writes. Simultaneous requests can still both incur provider calls before one wins the write. Document this limitation and defer distributed in-flight deduplication and global cost controls to later tasks.
+## Test Plan
 
-## 4. Automated tests
+Use authorized and unauthorized sessions, revoked grants, cross-parent IDs, malformed input, existing results, target changes during inference, and injected write failures on isolated PostgreSQL.
 
-- Use actual authenticated sessions, CSRF-enabled POSTs, and injected fake workflows. Cover support agents and managers, superusers, anonymous access, inactive users, unassigned staff, and revoked model permissions.
-- Verify UUID routing, same- and cross-conversation lookups, server-sourced text, customer-only eligibility, empty bodies, extra fields, invalid JSON, unsupported media types, and HTTP response schemas.
-- Test persistence and rollback on the isolated PostgreSQL database. Include no writes on unsafe drafts or upstream failure, pending-only drafts, sequential replay without LLM calls, concurrent requests, and target deletion or change.
-- Verify sanitized errors, allowlisted response fields, no draft on flagged results, no extra provider requests, and no regression in existing support endpoints.
+## Verification
 
-## 5. Verification and handoff
+From `backend/`, run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_api_message_analysis.py`. See the [original verification](progress.md#task-014-verification) and [audit results](progress.md#task-012-through-task-018-audit).
 
-Run targeted API and persistence tests, all AI tests, the database-free suite, and `python -m pytest -m postgres --ds=config.postgres_test_settings`. Follow the [isolated database setup](../development/testing.md). Run Django system and database checks, migration synchronization, Ruff lint and formatting, dependency checks, and `git diff --check`. Use mocks for external inference and record actual results.
+## Documentation
 
-Document the endpoint and permissions in the [API reference](../api/endpoints.md), the workflow and transactional boundary in architecture docs, and a local walkthrough using mock-compatible or offline verification steps. Update the [progress tracker](progress.md) and [roadmap](roadmap.md) after checks pass.
+[Submission view](../../backend/support/views.py), [analysis persistence](../../backend/support/analysis.py), and [API error and response contract](../api/endpoints.md#analyze-a-customer-message).
 
-## Learning goals and completion report
+## Dependencies and Follow-up Tasks
 
-Explain how nested authorization, CSRF, and explicit permissions protect a paid write operation. Use a failed draft save to illustrate atomic rollback. Explain why two concurrent requests may pay for two workflows even though only one pair is persisted.
+[TASK-015](TASK-015.md) supplies bounded earlier turns. [TASK-016](TASK-016.md) defines the current asynchronous request lifecycle.
 
-Report the final route and response contract, permissions and provisioning, transaction and replay semantics, significant changes, actual test counts and blockers, and the TASK-015 handoff.
+## Implementation Notes
 
-### Definition of done
-
-- [ ] Authorized staff can analyze an eligible stored customer message through one endpoint.
-- [ ] A passing workflow creates one valid analysis and one pending draft atomically.
-- [ ] Replays avoid new writes and sequential provider calls.
-- [ ] Invalid and unauthorized requests, failed stages, and withheld drafts leave data unchanged.
-- [ ] Real PostgreSQL tests verify permissions, rollback, and concurrency with no live charges.
+The one-to-one `AIAnalysis.message` relation protects result uniqueness. TASK-016 also deduplicates active submissions before inference.

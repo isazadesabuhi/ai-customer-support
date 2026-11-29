@@ -127,6 +127,27 @@ def test_injected_stages_run_once_in_order(stage_doubles):
         result.draft = None
 
 
+def test_safety_observer_failure_is_typed_and_drops_candidate(stage_doubles):
+    _, workflow = stage_doubles
+
+    def observe(event):
+        if event.stage is WorkflowStage.DRAFT_SAFETY:
+            raise RuntimeError(SECRET)
+
+    with pytest.raises(AIWorkflowError) as caught:
+        workflow.run(DraftGenerationRequest(MESSAGE), on_stage=observe)
+
+    error = caught.value
+    assert error.stage is WorkflowStage.DRAFT_SAFETY
+    assert error.failure is WorkflowFailure.INTERNAL
+    assert SECRET not in str(error)
+    assert error.__context__ is error.__cause__ is None
+    for frame, _ in walk_tb(error.__traceback__):
+        if frame.f_globals["__name__"] == workflow_module.__name__:
+            assert "candidate" not in frame.f_locals
+            assert CANDIDATE not in repr(frame.f_locals.get("args"))
+
+
 @pytest.mark.parametrize(
     "invalid_request", [None, MESSAGE, {"customer_message": MESSAGE}]
 )

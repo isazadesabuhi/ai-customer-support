@@ -211,6 +211,8 @@ An accepted submission returns `202` with a job object and a relative `Location`
 
 The statuses are `queued`, `running`, `succeeded`, and `failed`. Queued or running jobs have null results. A failed job has null results and a safe `error_code`. Examples include `draft_withheld`, `target_changed`, `invalid_target`, `invalid_output`, `configuration`, `provider_unavailable`, `timeout`, `worker_timeout`, and `internal`. Failed jobs stay available for polling. A new authorized POST can queue another attempt. Deleting the message removes the job.
 
+An authorized POST can replace an expired running job before the next worker sweep. Polling returns the last persisted status. The [worker lease](../architecture/ai-pipeline.md#endpoint-and-persistence) governs expiry and publication.
+
 | Other result | Status |
 | --- | --- |
 | Invalid body, ineligible sender, or invalid stored message text | `400` |
@@ -226,6 +228,8 @@ Responses are private and uncached. The submission endpoint supports POST and th
 Use `/api/conversations/{conversation_id}/messages/{message_id}/drafts/` as the draft collection. GET returns a paginated list ordered newest first. GET on `{draft_id}/` returns one draft from that message. The representation contains `id`, `message_id`, `text`, `status`, `requires_human_review`, `created_at`, `updated_at`, and nullable `reviewed_by_id` and `reviewed_at` fields.
 
 PATCH a pending draft with `text` and the last observed `updated_at` value as `expected_updated_at`. The server preserves text whitespace and requires nonblank content of at most 10,000 characters.
+
+Round-trip `updated_at` exactly, including fractional seconds. Successful changes advance the timestamp revision.
 
 ```json
 {

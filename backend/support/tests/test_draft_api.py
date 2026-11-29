@@ -1,4 +1,6 @@
+import json
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from threading import Barrier
 from uuid import uuid4
 
@@ -6,6 +8,7 @@ import pytest
 from django.contrib.auth.models import Permission
 from django.db import connections
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.roles import SUPPORT_MANAGER_GROUP
@@ -51,6 +54,52 @@ def draft_url(draft, *, action="detail", message=None):
 
 def read_version(client, draft):
     return client.get(draft_url(draft)).json()["updated_at"]
+
+
+@pytest.mark.parametrize("clock_offset", [timedelta(0), -timedelta(seconds=1)])
+def test_edit_advances_revision_even_if_clock_does_not(
+    draft, agent_user, manager, monkeypatch, clock_offset
+):
+    editor, edit_headers = session(agent_user)
+    reviewer, review_headers = session(manager)
+    original = read_version(reviewer, draft)
+    previous_revision = draft.updated_at
+    clock = previous_revision + clock_offset
+    monkeypatch.setattr(timezone, "now", lambda: clock)
+
+    edited = editor.patch(
+        draft_url(draft),
+        {"text": "Edited after the reviewer read it.", "expected_updated_at": original},
+        format="json",
+        **edit_headers,
+    )
+    assert edited.status_code == 200
+    assert edited.json()["updated_at"] != original
+    draft.refresh_from_db()
+    assert draft.updated_at > previous_revision
+    review = reviewer.post(
+        draft_url(draft, action="review"),
+        {"decision": "approved", "expected_updated_at": original},
+        format="json",
+        **review_headers,
+    )
+    assert review.status_code == 409
+    draft.refresh_from_db()
+    assert draft.status == DraftStatus.PENDING
+
+
+@pytest.mark.parametrize("text", ["Before\x00after", "Unpaired \ud800"])
+def test_draft_write_rejects_text_postgresql_cannot_store(draft, agent_user, text):
+    client, headers = session(agent_user)
+    response = client.patch(
+        draft_url(draft),
+        json.dumps({"text": text, "expected_updated_at": read_version(client, draft)}),
+        content_type="application/json",
+        **headers,
+    )
+    assert response.status_code == 400
+    draft.refresh_from_db()
+    assert draft.content == "Original suggestion."
 
 
 def test_draft_list_is_scoped_and_paginated(draft, agent_user, message):

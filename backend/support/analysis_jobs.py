@@ -1,11 +1,12 @@
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 from functools import partial
+from uuid import UUID
 
 from django.db import transaction
 from django.utils import timezone
 
-from ai.workflow import AIWorkflowError
+from ai.workflow import AIWorkflowError, StageExecution
 
 from .analysis import (
     AnalysisDraftWithheld,
@@ -24,6 +25,40 @@ ACTIVE_STATUSES = (AnalysisJobStatus.QUEUED, AnalysisJobStatus.RUNNING)
 JOB_LEASE = timedelta(minutes=45)
 
 
+def _fail_job(job: AnalysisJob, code: str, now: datetime) -> None:
+    job.status = AnalysisJobStatus.FAILED
+    job.error_code = code
+    job.finished_at = now
+    job.save(update_fields=["status", "error_code", "finished_at"])
+
+
+def _expire_if_due(job: AnalysisJob, now: datetime) -> bool:
+    if job.started_at is None or job.started_at > now - JOB_LEASE:
+        return False
+    _fail_job(job, "worker_timeout", now)
+    return True
+
+
+def _lock_live_job(job_id: UUID) -> AnalysisJob | None:
+    job = (
+        AnalysisJob.objects.select_for_update()
+        .filter(pk=job_id, status=AnalysisJobStatus.RUNNING)
+        .first()
+    )
+    if job is None or _expire_if_due(job, timezone.now()):
+        return None
+    return job
+
+
+def _observe_stage(job_id: UUID, event: StageExecution) -> None:
+    with transaction.atomic():
+        if _lock_live_job(job_id) is not None:
+            record_stage_execution(job_id, event)
+            return
+    # Exit the transaction before aborting so the expired state is committed.
+    raise RuntimeError("Analysis job is no longer running within its lease.")
+
+
 @transaction.atomic
 def enqueue_analysis(message, *, requested_by) -> AnalysisJob | MessageAnalysisResult:
     current = Message.objects.select_for_update().get(
@@ -36,10 +71,12 @@ def enqueue_analysis(message, *, requested_by) -> AnalysisJob | MessageAnalysisR
         return MessageAnalysisResult(existing)
 
     validate_analysis_target(current)
-    job = AnalysisJob.objects.filter(
-        message=current, status__in=ACTIVE_STATUSES
-    ).first()
-    if job is not None:
+    job = (
+        AnalysisJob.objects.select_for_update()
+        .filter(message=current, status__in=ACTIVE_STATUSES)
+        .first()
+    )
+    if job is not None and not _expire_if_due(job, timezone.now()):
         return job
     return AnalysisJob.objects.create(
         message=current,
@@ -82,17 +119,13 @@ def process_next_analysis_job() -> bool:
         if snapshot.conversation_id != job.conversation_id:
             raise InvalidAnalysisTarget
         inferred = infer_message_analysis(
-            snapshot, on_stage=partial(record_stage_execution, job.pk)
+            snapshot, on_stage=partial(_observe_stage, job.pk)
         )
         with transaction.atomic():
             current = Message.objects.select_for_update().get(
                 pk=snapshot.pk, conversation_id=snapshot.conversation_id
             )
-            running = (
-                AnalysisJob.objects.select_for_update()
-                .filter(pk=job.pk, status=AnalysisJobStatus.RUNNING)
-                .first()
-            )
+            running = _lock_live_job(job.pk)
             if running is None:
                 return True
             result = save_message_analysis(snapshot, current, inferred)
@@ -114,9 +147,8 @@ def process_next_analysis_job() -> bool:
         logger.error("Analysis job failed (%s).", type(exc).__name__)
         error_code = "internal"
 
-    AnalysisJob.objects.filter(pk=job.pk, status=AnalysisJobStatus.RUNNING).update(
-        status=AnalysisJobStatus.FAILED,
-        error_code=error_code,
-        finished_at=timezone.now(),
-    )
+    with transaction.atomic():
+        running = _lock_live_job(job.pk)
+        if running is not None:
+            _fail_job(running, error_code, timezone.now())
     return True

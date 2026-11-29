@@ -1,57 +1,72 @@
 # TASK-017 — Store AI Execution and Usage Metadata
 
-## Task information
+## Overview
 
 | Item | Value |
 | --- | --- |
-| Project | AI Customer Support Assistant |
 | Phase | Phase 3 — AI Workflow |
 | Priority | High |
-| Prerequisites | TASK-013 and TASK-016 |
-| Implementation status | Completed |
-| Next task | [TASK-018 — Add Draft Approval and Editing APIs](TASK-018.md) |
+| Status | Completed |
+| Dependencies | TASK-013, TASK-016 |
+| Related documents | [Execution records](../architecture/ai-pipeline.md#execution-and-usage-records), [support data model](../architecture/data-model.md#analysis-jobs-and-stage-executions) |
+
+## Context
+
+Terminal job status describes the overall result. Individual stages also supply timing, usage, and failure information that can help diagnose a slow or failed job.
 
 ## Objective
 
-Persist operational metadata for each attempted workflow stage so developers can diagnose slow and failed jobs and inspect the token usage reported by the provider.
+Persist internal per-stage measurements using existing normalized provider metadata.
 
 ## Scope
 
-- Add an internal execution record linked to the analysis job. Keep the job responsible for overall lifecycle and result state.
-- Observe existing workflow stages and persist their metadata without making extra provider requests.
-- Keep execution records out of the public job API. Leave cost estimation, dashboards, and cross-provider retry reporting to later work.
+Stage observation, elapsed time, normalized metadata, code-owned errors, and independent commits for completed records.
 
-## 1. Metadata contract
+## Out of Scope
 
-| Field group | Contents |
+Cost estimation, dashboards, per-physical-retry accounting, and exposing metadata through support APIs.
+
+## Functional Requirements
+
+| ID | Requirement |
 | --- | --- |
-| Execution | Analysis job, stage, elapsed milliseconds, and recording timestamp |
-| Provider | Available prompt version, provider name, model identifier, and provider request ID |
-| Usage | Nullable input, output, and total token counts |
-| Failure | Safe error code and retryability flag, when available |
+| FR-01 | Record at most one execution per job and stage using monotonic elapsed time. |
+| FR-02 | Preserve available identifiers and three token counts, including zero. Store null for an unknown count. |
+| FR-03 | Keep completed stage records after subsequent failures. Exclude raw prompts, customer text, draft content, and exception details from the ledger and public response. |
 
-Use one row per job and stage. Store zero when the provider reports zero. Keep missing counts null. Use a monotonic clock for durations. Keep customer messages, prompts, drafts, and exception details outside the metadata record.
+## Technical Requirements
 
-## 2. Persistence and failure behavior
+Enforce a unique job/stage pair. Validate identifier syntax and length before persisting, and use normalized failure codes and a retryability flag. Check the live lease under lock before inserting. Cascade execution records when a job is deleted.
 
-- Record an attempted stage after it returns or fails while its job is running. Earlier records survive a later failure.
-- Configuration failures before the first stage appear on the job. A stage with an invalid or failed response may lack provider or token metadata.
-- Skip late records after an abandoned job is retired. Job deletion cascades to its execution records.
-- Publish analysis and draft results through the existing job contract. Internal metadata is available for operational inspection in the database.
+## Data Contracts
 
-## 3. Verification and handoff
+`AIStageExecution` links to the job and stores stage, duration in milliseconds, timestamp, nullable prompt version, provider, model, request ID, input/output/total tokens, nullable error code, and retryability.
 
-- Exercise a successful workflow and a failure after an earlier completed stage with a scripted provider. Check stored token counts, null values, safe identifiers, retry flags, and the absence of internal metadata from HTTP responses.
-- Run the [job and metadata tests](../development/testing.md#message-analysis-api-tests) and PostgreSQL regressions. Record verified results in the [progress tracker](progress.md).
-- Document the [execution contract](../architecture/ai-pipeline.md#execution-and-usage-records), the [data model](../architecture/data-model.md#analysis-jobs-and-stage-executions), and migration requirements.
+## Edge Cases and Failure Behavior
 
-## Learning goals
+Configuration errors before the first stage appear on the job. Failed stages can lack provider metadata. If recording a successful stage fails, its insert rolls back and the job fails with `internal`. Earlier committed records remain. Expired jobs cannot add stage records.
 
-Explain the difference between a workflow job, a logical model stage, and a physical provider retry. Show why a missing token count should remain null when a report aggregates measured usage.
+## Acceptance Criteria
 
-### Definition of done
+- [x] Success and failure preserve durations, nulls, zeroes, and normalized identifiers (FR-01, FR-02).
+- [x] Failed or expired workers keep prior committed records private and publish no incomplete artifact pair (FR-03).
 
-- [ ] Attempted stages produce internal execution records with the available normalized metadata.
-- [ ] A later failure preserves earlier records and reports only safe failure details.
-- [ ] No new provider calls are introduced by recording usage.
-- [ ] Focused tests and the isolated PostgreSQL suite pass.
+## Test Plan
+
+Test successful and failed stages, sanitized identifiers, a rolled-back stage insert, late lease expiration, no extra provider calls, and omission from polling.
+
+## Verification
+
+From `backend/`, run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_api_message_analysis.py support/tests/test_analysis_review_flow.py`. See the [original verification](progress.md#task-017-verification) and [audit results](progress.md#task-012-through-task-018-audit).
+
+## Documentation
+
+[Usage persistence](../../backend/support/analysis_usage.py), [stage timing](../../backend/ai/workflow/service.py), and [model](../../backend/support/models.py).
+
+## Dependencies and Follow-up Tasks
+
+TASK-028 can use the recorded usage for cost controls. TASK-029 can build operational visibility around queue and stage failures.
+
+## Implementation Notes
+
+Usage describes available typed stage responses. A crash or provider failure can leave missing usage, and physical retries are outside this ledger.

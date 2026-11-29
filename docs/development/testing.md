@@ -133,4 +133,8 @@ The tests check stable timestamp and UUID ordering, one bounded query, isolation
 
 Run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_draft_api.py` from `backend/`. The suite checks nested scoping, pagination, real CSRF-protected sessions, grant revocation, draft validation, stale revision handling, and concurrent review decisions. Approved or rejected drafts remain drafts and create no messages.
 
+## Analysis-to-review integration
+
+Run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_analysis_review_flow.py` from `backend/`. The integration test uses authenticated API requests and the real worker with a fake LLM client. It covers queued submission, stage failure, safety withholding, rollback on a stage-recording failure, and a passing draft that an agent edits and a reviewer finalizes after refreshing a stale revision. Related API tests exercise late workers with and without an expiry sweep and prove that an expired stage records no usage or additional calls.
+
 Add Playwright for end-to-end flows once the frontend and API communicate.

@@ -240,7 +240,8 @@ def _run_stage[**P, T](
     else:
         if on_stage is not None:
             metadata = cast(StageResult, result)
-            on_stage(
+            recorded = _report_stage(
+                on_stage,
                 StageExecution(
                     stage=stage,
                     duration_ms=(perf_counter_ns() - start) // 1_000_000,
@@ -249,21 +250,35 @@ def _run_stage[**P, T](
                     model=metadata.model,
                     usage=metadata.usage,
                     provider_request_id=metadata.provider_request_id,
-                )
+                ),
             )
+            del metadata
+            if not recorded:
+                del result, args, kwargs
+                raise AIWorkflowError(stage, WorkflowFailure.INTERNAL)
         return result
     # Neither the input args nor the underlying exception belong in a failure.
     del args, kwargs
     if on_stage is not None:
-        on_stage(
+        _report_stage(
+            on_stage,
             StageExecution(
                 stage=stage,
                 duration_ms=(perf_counter_ns() - start) // 1_000_000,
                 failure=error.failure,
                 retryable=error.retryable,
-            )
+            ),
         )
     raise error
+
+
+def _report_stage(on_stage: StageObserver, event: StageExecution) -> bool:
+    try:
+        on_stage(event)
+    except Exception:
+        # Observer failures may include database or provider details.
+        return False
+    return True
 
 
 def _failure_from(error: Exception) -> WorkflowFailure:

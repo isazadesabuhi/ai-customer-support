@@ -37,6 +37,8 @@ Allowed statuses are Not Started, In Progress, Completed, Partially Completed, a
 | [TASK-017](TASK-017.md) | Store AI execution and usage metadata. | Completed |
 | [TASK-018](TASK-018.md) | Add draft approval and editing APIs. | Completed |
 
+The [TASK-012 through TASK-018 audit](progress.md#task-012-through-task-018-audit) records the current verification and links the workflow corrections to their original task scope.
+
 ## Phase 4 — Frontend
 
 | Task | Description | Status |

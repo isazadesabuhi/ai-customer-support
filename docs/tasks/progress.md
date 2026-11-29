@@ -15,6 +15,23 @@
 | Partially completed | TASK-001 and TASK-002 |
 | Blocked | TASK-002 Docker health and persistence verification, TASK-001 Node.js 24 verification and fresh registry audit |
 
+## TASK-012 through TASK-018 audit
+
+All seven tasks retain their Completed status. The audit verified the existing session and grant boundaries, context scoping, safety withholding, queue concurrency, execution records, and human review. It corrected two reliability and integrity issues. An expired lease now prevents late stage records and publication even before a worker sweep, and draft API mutations always advance the existing timestamp revision under the row lock. Stage observer failures now use sanitized workflow errors. The API structures, permission grants, and database schema stayed the same.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| AI services | `python -m pytest ai/tests -q` | 599 passed. |
+| Analysis, context, draft review, and account integration | `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_api_message_analysis.py support/tests/test_conversation_context.py support/tests/test_draft_api.py support/tests/test_analysis_review_flow.py accounts/tests -q` | 131 passed. |
+| Database-free regression | `python -m pytest -q` | 694 passed, 357 skipped by design. |
+| Isolated PostgreSQL regression | `python -m pytest -m postgres --ds=config.postgres_test_settings -q` | 357 passed, 694 deselected. |
+| Backend quality and dependencies | `python manage.py check`, `python manage.py check_database`, `python manage.py makemigrations --check --dry-run`, `ruff check .`, `ruff format --check .`, `python -m pip check` | Passed. No migration changes. |
+| Frontend regression | `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd run test:run`, `npm.cmd run build` | Passed on the available Node.js 25.2.1. One frontend test passed. Node.js 24 verification remains a TASK-001 follow-up. |
+
+Verified locally with isolated PostgreSQL and fake inference. The end-to-end cases cover a successful edit and review, stale approval, unauthorized access, provider failure, safety withholding, and rollback on stage-recording failure. See the [integration test guide](../development/testing.md#analysis-to-review-integration).
+
+The fixed lease does not cancel an in-flight provider call. Worker availability still determines recovery of an abandoned job. Live judgment and injection resistance remain evaluation work for TASK-025 through TASK-027. TASK-028 and TASK-029 cover cost limits and operational monitoring. TASK-031 covers CI/CD.
+
 ## TASK-018 verification
 
 Authorized users can read and edit drafts. Review grants permit approval and rejection and are provisioned for support managers. Both writes require the last observed revision and an atomic pending-status check. Decisions record the reviewer and review time. See the [draft API](../api/endpoints.md#edit-and-review-a-draft).
@@ -85,7 +102,7 @@ The authenticated message analysis endpoint checks the parent, target, and indiv
 | PostgreSQL regression | `python -m pytest -m postgres --ds=config.postgres_test_settings` | 316 passed, 671 deselected. Verified isolated database creation and teardown. |
 | Backend quality and dependencies | `ruff check .`, `ruff format --check .`, `python -m pip check` | Passed. |
 
-Verified on 2026-11-29 with mocked inference and real sessions, CSRF checks, and PostgreSQL. The support-role provisioning command synchronized both local groups. Concurrent requests can still incur separate inference before one wins the write. No live provider call was made.
+Verified on 2026-11-29 with mocked inference and real sessions, CSRF checks, and PostgreSQL. The support-role provisioning command synchronized both local groups. Under the original synchronous contract, concurrent requests could incur separate inference before one won the write. [TASK-016](TASK-016.md) subsequently added active-job deduplication. No live provider call was made.
 
 ## TASK-013 verification
 

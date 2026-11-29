@@ -11,6 +11,7 @@ flowchart TD
     Accounts["Accounts API and Django sessions"]
     API["Conversation and message API"]
     AnalysisAPI["Authenticated message analysis API"]
+    DraftAPI["Scoped draft edit and review API"]
     Worker["PostgreSQL analysis job worker"]
     Support["Support models and migrations"]
     Database["PostgreSQL 17"]
@@ -37,6 +38,9 @@ flowchart TD
     Backend --> AnalysisAPI
     AnalysisAPI -->|"Session and permissions"| Accounts
     AnalysisAPI -->|"Enqueue or poll"| Support
+    Backend --> DraftAPI
+    DraftAPI -->|"Session and permissions"| Accounts
+    DraftAPI -->|"Edit or finalize a draft"| Support
     Worker --> Workflow
     Worker -->|"Claim jobs and save results"| Support
     Workflow --> Classifier

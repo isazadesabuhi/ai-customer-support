@@ -1,59 +1,72 @@
 # TASK-018 — Add Draft Approval and Editing APIs
 
-## Task information
+## Overview
 
 | Item | Value |
 | --- | --- |
-| Project | AI Customer Support Assistant |
 | Phase | Phase 3 — AI Workflow |
 | Priority | High |
-| Prerequisites | TASK-005, TASK-014, and TASK-016 |
-| Implementation status | Completed |
-| Next task | TASK-019 — Implement Frontend Authentication |
+| Status | Completed |
+| Dependencies | TASK-005, TASK-014, TASK-016 |
+| Related documents | [Draft API](../api/endpoints.md#edit-and-review-a-draft), [role matrix](../architecture/authentication.md#roles-and-permissions) |
+
+## Context
+
+Analysis produces a pending draft for human review. Support staff need a way to edit it and an authorized reviewer must decide on the exact version inspected.
 
 ## Objective
 
-Let authorized support staff find and edit pending drafts and let reviewers approve or reject the exact revision they inspected. Record review decisions without creating or sending a customer message.
+Provide scoped editing and review with accountability and conflict detection.
 
 ## Scope
 
-- Add nested draft list, detail, edit, and review operations under a stored conversation message.
-- Reuse Django sessions, CSRF, the existing draft model, and support permission provisioning.
-- Keep draft regeneration, reopening, frontend integration, and customer delivery outside this task.
+Paginated list and detail, pending draft edits, approval and rejection, reviewer attribution, and optimistic concurrency.
 
-## 1. API contract
+## Out of Scope
 
-The collection is `/api/conversations/{conversation_id}/messages/{message_id}/drafts/`.
+Frontend controls, regeneration, reopening, automatic rechecking of edits, and customer delivery.
 
-| Operation | Behavior |
+## Functional Requirements
+
+| ID | Requirement |
 | --- | --- |
-| GET collection | Return a paginated, newest-first list scoped to the parent message. |
-| GET `{draft_id}/` | Return one draft and its current revision. |
-| PATCH `{draft_id}/` | Update a pending draft using nonblank `text` and its last observed `updated_at` as `expected_updated_at`. |
-| POST `{draft_id}/review/` | Accept `approved` or `rejected` as `decision`, and the exact `expected_updated_at` reviewed. |
+| FR-01 | List and retrieve drafts only under their conversation and message for authorized staff. |
+| FR-02 | Allow staff with the edit grant to change pending drafts using the exact last observed revision. |
+| FR-03 | Allow reviewers with the review grant to finalize the exact pending revision once, with session-derived identity and a server timestamp. |
 
-Writes return the updated draft, or `409` for a stale revision or a completed decision. Reject invalid input with `400`, missing authorization with `403`, and mismatched parent or draft identifiers with `404`.
+## Technical Requirements
 
-## 2. Permissions and integrity
+Require Django session authentication, a support role, read grants, and CSRF for writes. Require the separate change or review grant per operation. Role provisioning gives managers the review grant by default. Lock the draft row before checking status and revision. Advance the timestamp token by at least one microsecond on every API mutation.
 
-- Require conversation, message, and draft read grants for all operations. The support-agent and manager groups receive permission to edit pending drafts. Provision the separate review grant for the manager group.
-- Lock the draft row during a write and check both the revision and pending status before saving.
-- Preserve text whitespace within the model's limits. Set reviewer and review time from the authenticated request and server clock. Approved and rejected drafts are final.
-- Apply migrations and synchronize support roles before using the new review permission.
+## Data Contracts
 
-## 3. Verification and handoff
+Under `/api/conversations/{conversation_id}/messages/{message_id}/drafts/`, GET lists newest first or reads one draft at `{draft_id}/`. PATCH takes `text` and `expected_updated_at`. POST to `{draft_id}/review/` takes `decision` (`approved` or `rejected`) and `expected_updated_at`. The API returns the updated draft with nullable review fields for pending records.
 
-- Test nested scoping, pagination, CSRF, grant revocation, invalid input, stale edits and decisions, and concurrent reviews.
-- Use the [draft API tests](../development/testing.md#draft-editing-and-review-tests) and isolated PostgreSQL suite. Keep test totals and migration notes in the [progress tracker](progress.md).
-- Document the [draft API contract](../api/endpoints.md#edit-and-review-a-draft) and [role matrix](../architecture/authentication.md#roles-and-permissions).
+## Edge Cases and Failure Behavior
 
-## Learning goals
+Reject malformed text or extra fields with `400`, insufficient grants or CSRF with `403`, mismatched IDs with `404`, and stale or finalized drafts with `409`. Text is nonblank and capped at 10,000 characters. Approval or rejection records the decision without a message write.
 
-Explain how the revision token and row lock work together when an agent edits a draft during a manager review. Show how model permissions and server-set review fields preserve accountability.
+## Acceptance Criteria
 
-### Definition of done
+- [x] Scoped reads and writes enforce grant plus parent authorization and CSRF (FR-01 through FR-03).
+- [x] Stale revisions, clock repeats, concurrent review, and terminal states cannot authorize an invalid mutation (FR-02, FR-03).
 
-- [ ] Authorized staff can list, read, and edit drafts within the correct message.
-- [ ] Reviewers can finalize the exact pending revision once.
-- [ ] Stale, unauthorized, and cross-conversation writes leave the draft unchanged.
-- [ ] Focused draft and role tests and PostgreSQL regressions pass.
+## Test Plan
+
+Use PostgreSQL for transaction and concurrency tests, including grant revocation, wrong parents, invalid JSON text, clock regression, stale approval after edit, and successful review through the public workflow.
+
+## Verification
+
+From `backend/`, run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_draft_api.py support/tests/test_analysis_review_flow.py accounts/tests/test_roles.py`. See the [original verification](progress.md#task-018-verification) and [audit results](progress.md#task-012-through-task-018-audit).
+
+## Documentation
+
+[Draft views](../../backend/support/views.py), [request serializers](../../backend/support/serializers.py), and [permission provisioning](../../backend/accounts/roles.py).
+
+## Dependencies and Follow-up Tasks
+
+TASK-019 supplies frontend authentication for later UI work. TASK-023 consumes the draft editing and review contract.
+
+## Implementation Notes
+
+Clients must round-trip the exact timestamp, including microseconds. The reviewer is responsible for the edited text and must re-read after a conflict.

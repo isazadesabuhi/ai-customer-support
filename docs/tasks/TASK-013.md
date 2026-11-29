@@ -1,91 +1,72 @@
 # TASK-013 — Implement AI Orchestration
 
-## Task information
+## Overview
 
 | Item | Value |
 | --- | --- |
-| Project | AI Customer Support Assistant |
 | Phase | Phase 3 — AI Workflow |
 | Priority | Critical |
-| Prerequisites | TASK-007 through TASK-012 |
-| Implementation status | Completed |
-| Next task | [TASK-014 — Create the AI Analysis Endpoint](TASK-014.md) |
+| Status | Completed |
+| Dependencies | TASK-007 through TASK-012 |
+| Related documents | [AI workflow](../architecture/ai-pipeline.md), [draft safety](TASK-012.md) |
+
+## Context
+
+Classification, sentiment and urgency, draft generation, and draft safety have independent contracts. A single workflow coordinates order, error handling, and draft eligibility.
 
 ## Objective
 
-Connect classification, sentiment and urgency, draft generation, and draft safety checks in one synchronous application workflow. Accept a single customer message, run the existing stages in order, and return typed outcomes. Keep workflow order and failure handling in one place so the API can call it in TASK-014.
-
-Before editing, inspect the [planned workflow](../architecture/ai-pipeline.md), published AI service contracts, and TASK-012 implementation. Resolve discrepancies in the brief before adding a public contract. Preserve unrelated changes and report the starting Git status.
+Produce typed analysis results and make a passing candidate available for human review.
 
 ## Scope
 
-- Implement an orchestration service under the existing `ai` package with injected stage dependencies. Reuse the existing service implementations and provider configuration.
-- Support a customer message, existing reply language and tone, and optional caller-verified business facts.
-- Return an immutable workflow result in memory. Leave HTTP integration and persistence to TASK-014, conversation history to TASK-015, async execution to TASK-016, and approval to TASK-018.
-- Keep the existing stage prompts and public interfaces compatible. Exclude model changes, frontend work, rule expansion, retrieval, and automatic customer contact.
+One synchronous in-memory workflow, injected stages or a shared configured client, stage metadata, and failure translation.
 
-## 1. Request and composition
+## Out of Scope
 
-Define a typed request with a nonblank customer message within the existing 10,000-character limit, `language` and `tone` using the draft service's allowed values, and optional verified context within its existing limit. Reuse input validation wherever practical. Reject invalid input before calling the first stage. Business context remains explicit evidence and travels only to the stages that need it. Keep prompt text, raw customer content, and provider configuration out of errors and routine logging.
+HTTP, persistence, queueing, draft review, and customer delivery. These integrations are separate tasks.
 
-Expose a small public entry point for the endpoint to call later. Provide a narrow composition path that can build the four stages with one configured client. Tests must be able to inject stage doubles and run the real composition against a fake provider. Provider configuration should stay lazy so Django startup, migrations, and unaffiliated tests need no credentials.
+## Functional Requirements
 
-## 2. Workflow order
+| ID | Requirement |
+| --- | --- |
+| FR-01 | Run classification, sentiment and urgency, draft generation, and draft safety in that order. |
+| FR-02 | Stop after a failed stage. Return a candidate only after a passing assessment. Return fixed finding summaries for flagged outcomes. |
+| FR-03 | Preserve available provider metadata, including generation metadata for withheld candidates, and make at most four logical provider calls. |
 
-| Stage | Input | Output |
-| --- | --- | --- |
-| Classification | Target customer message | Category and explanation |
-| Sentiment and urgency | Target customer message | Independent labels and explanations |
-| Draft generation | Target, allowed language and tone, and optional verified facts | In-memory candidate that requires review |
-| Draft safety | Target, candidate, language, and the same verified facts | Code-derived advisory outcome and findings |
+## Technical Requirements
 
-Only proceed when the previous stage completes successfully. A candidate is eligible to appear in the normal result only after the checker returns `pass`. On `blocked` or `needs_review`, withhold candidate text and return an explicit advisory outcome with analysis and findings. A passing candidate still requires human review. A failing checker must leave the candidate inaccessible to downstream callers.
+Validate the typed request before the first stage. Apply per-stage output caps within the configured client ceiling and use the adapter’s existing timeout and retry policy. Generation and safety receive separately supplied verified facts. Keep workflow failure details code-owned.
 
-```mermaid
-flowchart LR
-    Input["Validated customer message"] --> Classify["Classify"]
-    Classify --> Analyze["Analyze sentiment and urgency"]
-    Analyze --> Draft["Generate candidate"]
-    Draft --> Safety["Check candidate"]
-    Safety -->|Pass| Review["Candidate for human review"]
-    Safety -->|Flagged| Withhold["Analysis and findings, candidate withheld"]
-    Classify -. failure .-> Fail["Typed workflow error"]
-    Analyze -. failure .-> Fail
-    Draft -. failure .-> Fail
-    Safety -. failure .-> Fail
-```
+## Data Contracts
 
-## 3. Result and failure contracts
+`AIWorkflow.run(DraftGenerationRequest, *, history=(), on_stage=None)` returns `AIWorkflowResult` with typed stage results, generation metadata, safety outcome, and optional draft. `AIWorkflowError` carries stage, failure category, and retryability. A passing draft still requires human review.
 
-- Preserve typed stage results and available normalized provider metadata. Retain per-stage usage values, including missing values. An absent token count means unknown.
-- Add a code-owned stage identifier and cause category to workflow failures so the endpoint can distinguish configuration, retryable provider errors, and invalid upstream output. Preserve safe exception context for internal callers without serializing raw provider exceptions. A failure never becomes a normal outcome.
-- Make at most four logical model calls on a successful run, one per stage. Allow local checker short circuits when appropriate. Reuse the existing per-request timeout and bounded retry policy. Exclude orchestration retries, repair calls, fallback model selection, and parallel execution.
-- Document cumulative latency and cost. The workflow has no total-request deadline unless provided by an existing compatible interface. A stage failure stops all later stages.
+## Edge Cases and Failure Behavior
 
-## 4. Automated tests
+Unknown provider or stage failures become code-owned errors. When stage recording fails after a successful stage, the workflow stops with `internal`. If the stage itself failed, its normalized failure remains primary. Observer exceptions and withheld candidate text stay outside public failure details.
 
-- Use injected doubles to assert exact order, one call per stage, proper argument routing, and preservation of metadata and human-review semantics.
-- Fail each stage in isolation and verify that later stages do not run. Cover provider timeouts, rate limits, invalid provider JSON, and absent optional metadata.
-- Verify passing, blocked, and quality-only outcomes. Ensure a flagged or failed candidate cannot escape through the result, logs, or exception text.
-- Run one integration test through the real stage constructors with a scripted fake LLM that supplies responses in sequence. Keep the production factory and adapter contracts intact.
-- Verify validation failures make zero model calls. Exercise Unicode, configured bounds, zero database access, and no side effects. Tests must run without API credentials and real inference.
+## Acceptance Criteria
 
-## 5. Verification and handoff
+- [x] Real stage composition follows the documented order and preserves metadata (FR-01, FR-03).
+- [x] Failed stages and flagged candidates cannot produce a passing draft (FR-02).
 
-Run targeted orchestration tests, the full AI suite, database-free tests, and the isolated PostgreSQL regression suite. Run Django checks, migration synchronization, Ruff lint and formatting, dependency checks, and `git diff --check`. Follow the [verification commands](../development/testing.md). Describe actual test counts and blockers. Stop before TASK-014.
+## Test Plan
 
-Update the workflow diagram, backend and testing documentation, and [progress tracker](progress.md). Explain stage ordering, fail-fast behavior, withheld drafts, cost, and human review. Keep the [roadmap](roadmap.md) status tied to verified implementation.
+Use injected stage doubles and a scripted fake client. Cover stage order, invalid input and payloads, early termination, candidate withholding, sanitized observer failures, and call counts.
 
-## Learning goals and completion report
+## Verification
 
-Explain why stage services remain usable on their own, how dependency injection supports a testable workflow, and how sequential failures affect cost and latency. Walk through what happens when draft generation succeeds and the safety checker times out.
+From `backend/`, run `python -m pytest ai/tests/test_workflow.py`. See the [original verification](progress.md#task-013-verification) and [audit results](progress.md#task-012-through-task-018-audit).
 
-Report the public request and result, stage order and failure mapping, changed files, maximum call count, verification commands and results, remaining limitations, and the TASK-014 handoff.
+## Documentation
 
-### Definition of done
+[Workflow service](../../backend/ai/workflow/service.py), [result schema](../../backend/ai/workflow/schemas.py), and [architecture](../architecture/ai-pipeline.md).
 
-- [ ] The workflow invokes the four typed stages in order through existing interfaces.
-- [ ] Only a passing check makes a candidate available for human review.
-- [ ] Failures are typed, sanitized, and stop downstream work.
-- [ ] No endpoint, model changes, persistence, or delivery is introduced.
-- [ ] Deterministic tests and backend regressions pass and the handoff is documented.
+## Dependencies and Follow-up Tasks
+
+[TASK-014](TASK-014.md) added the HTTP boundary and [TASK-015](TASK-015.md) added history. [TASK-017](TASK-017.md) consumes stage observations. TASK-028 covers broader cost controls.
+
+## Implementation Notes
+
+The four calls have cumulative latency and can each incur bounded physical retries. The workflow has no repair or fallback loop.

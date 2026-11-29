@@ -9,8 +9,8 @@ The frontend defines a foundation landing page. The backend serves a role-protec
 | Area | In the repository | Planned |
 | --- | --- | --- |
 | Frontend | Next.js App Router, React, TypeScript, Tailwind CSS, ESLint, Prettier, Vitest, React Testing Library | Agent inbox, draft review, Playwright |
-| Backend | Python, Django, Django REST Framework, session authentication, support roles, conversation and message APIs, PostgreSQL, fictional sample data, Ruff, Pytest, pytest-django | Background processing |
-| AI | Synchronous OpenAI text client, message classification, sentiment and urgency analysis, shared output validation, in-memory draft generation, mocked tests | Draft safety checks, orchestration, evaluations |
+| Backend | Django REST Framework, session authentication, support roles, conversation and message APIs, PostgreSQL analysis queue and worker, draft editing and review APIs, fictional sample data | Rate limiting and monitoring |
+| AI | OpenAI text client, classification, sentiment and urgency, shared output validation, draft generation and safety checks, orchestration, internal execution metadata | Evaluation and prompt-injection testing |
 
 ## Repository
 

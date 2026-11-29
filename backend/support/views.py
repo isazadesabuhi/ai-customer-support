@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.urls import reverse
@@ -26,7 +28,7 @@ from config.api import api_exception_handler
 
 from .analysis import InvalidAnalysisTarget, MessageAnalysisResult
 from .analysis_jobs import enqueue_analysis
-from .models import AnalysisJob, Conversation, DraftStatus, Message
+from .models import AnalysisJob, Conversation, DraftResponse, DraftStatus, Message
 from .pagination import SupportPagination
 from .permissions import HasSupportPermissions
 from .serializers import (
@@ -215,7 +217,15 @@ class DraftTargetAPIView(MessageTargetAPIView):
             raise ValidationError(
                 {"non_field_errors": ["The draft contains invalid values."]}
             ) from None
-        draft.save(update_fields=[*update_fields, "updated_at"])
+        # PostgreSQL and the API preserve microseconds. Always advance the
+        # revision while the row is locked, even if the wall clock repeats.
+        draft.updated_at = max(
+            timezone.now(), draft.updated_at + timedelta(microseconds=1)
+        )
+        DraftResponse.objects.filter(pk=draft.pk).update(
+            updated_at=draft.updated_at,
+            **{field: getattr(draft, field) for field in update_fields},
+        )
         return Response(self.get_serializer(draft).data)
 
 

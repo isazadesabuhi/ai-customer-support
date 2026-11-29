@@ -714,7 +714,10 @@ def test_expired_job_can_be_resubmitted_without_reinvoking_provider_automaticall
     fake_workflow[1].run.assert_called_once()
 
 
-def test_timed_out_worker_cannot_finalize_a_result(message, agent_user, fake_workflow):
+@pytest.mark.parametrize("swept", [False, True])
+def test_timed_out_worker_cannot_finalize_a_result(
+    message, agent_user, fake_workflow, swept
+):
     _, workflow = fake_workflow
     client, headers = signed_session(agent_user)
     queued = client.post(analysis_url(message), **headers)
@@ -723,11 +726,53 @@ def test_timed_out_worker_cannot_finalize_a_result(message, agent_user, fake_wor
         AnalysisJob.objects.filter(pk=queued.json()["id"]).update(
             started_at=timezone.now() - JOB_LEASE
         )
-        assert not process_next_analysis_job()
+        if swept:
+            assert not process_next_analysis_job()
         return workflow.run.return_value
 
     workflow.run.side_effect = complete_after_timeout
     assert_failed_job(process_job_response(client, queued), "worker_timeout")
+
+
+def test_resubmission_retires_expired_job_without_worker_sweep(
+    message, agent_user, fake_workflow
+):
+    client, headers = signed_session(agent_user)
+    queued = client.post(analysis_url(message), **headers)
+    AnalysisJob.objects.filter(pk=queued.json()["id"]).update(
+        status=AnalysisJobStatus.RUNNING, started_at=timezone.now() - JOB_LEASE
+    )
+
+    retried = client.post(analysis_url(message), **headers)
+    assert retried.status_code == 202
+    assert retried["Location"] != queued["Location"]
+    assert_failed_job(client.get(queued["Location"]), "worker_timeout")
+    fake_workflow[0].assert_not_called()
+
+
+def test_expired_stage_cannot_record_usage_or_start_another_stage(
+    message, agent_user, fake_workflow
+):
+    client, headers = signed_session(agent_user)
+    queued = client.post(analysis_url(message), **headers)
+
+    def generate(*args, **kwargs):
+        AnalysisJob.objects.filter(pk=queued.json()["id"]).update(
+            started_at=timezone.now() - JOB_LEASE
+        )
+        return LLMResponse(
+            '{"category":"shipping","explanation":"Delivery question."}',
+            "fake",
+            "model-for-test",
+        )
+
+    client_double = Mock()
+    client_double.generate.side_effect = generate
+    fake_workflow[0].return_value = AIWorkflow.from_client(client_double)
+
+    assert_failed_job(process_job_response(client, queued), "worker_timeout")
+    client_double.generate.assert_called_once()
+    assert not AIStageExecution.objects.exists()
 
 
 @pytest.mark.parametrize("fail_after_first", [False, True])

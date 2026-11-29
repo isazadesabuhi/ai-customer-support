@@ -1,11 +1,9 @@
 from uuid import UUID
 
-from django.db import transaction
-
 from ai.schemas import valid_model
 from ai.workflow import StageExecution
 
-from .models import AIStageExecution, AnalysisJob, AnalysisJobStatus
+from .models import AIStageExecution
 
 
 def _identifier(value: str | None, max_length: int) -> str | None:
@@ -16,16 +14,8 @@ def _identifier(value: str | None, max_length: int) -> str | None:
     )
 
 
-@transaction.atomic
 def record_stage_execution(job_id: UUID, event: StageExecution) -> None:
-    # A late worker must not record data after its job has been retired.
-    if (
-        not AnalysisJob.objects.select_for_update()
-        .filter(pk=job_id, status=AnalysisJobStatus.RUNNING)
-        .exists()
-    ):
-        return
-
+    """Record a stage while the worker holds a lock on its live job."""
     usage = event.usage
     AIStageExecution.objects.create(
         job_id=job_id,

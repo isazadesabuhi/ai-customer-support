@@ -141,7 +141,7 @@ $env:DJANGO_ENV = 'development'
 
 The seed command is safe to repeat against the same dataset. It refuses conflicting rows. See the [sample data reference](sample-data.md) for inspection and cleanup.
 
-After signing in with a support account, the inbox loads conversations automatically. If the database has no conversations, seed the fictional dataset using the commands above. Use the status filter to narrow the list and the pagination controls to move through results. The inbox displays conversation summaries; opening message history is part of TASK-021.
+After signing in with a support account, the inbox loads conversations automatically. If the database has no conversations, seed the fictional dataset using the commands above. Use the status filter to narrow the list and pagination controls to move through results. Open a conversation to view its messages. Customer-authored messages offer an **Analyze message** action; it uses the configured backend LLM provider and may incur a charge. Do not use real customer data for local exploration. After a completed analysis, the draft controls appear when a draft exists and the account has the required permission. Agents with `support.change_draftresponse` can edit pending drafts; users with `support.review_draftresponse` can approve or reject them. A review decision does not send a customer message.
 
 ## Inspect the API locally
 
@@ -355,3 +355,19 @@ Start the local PostgreSQL service and load the existing database variables usin
 ```
 
 Review the generated operations and migration plan before applying changes. `showmigrations` reads the PostgreSQL migration history. A checked `0001_initial` entry indicates that the schema is applied. The dry run detects model changes that still need a migration. Use the equivalent virtual environment's `python` on macOS or Linux.
+
+## Evaluate the synthetic AI dataset
+
+From `backend/`, run the default command to validate the local corpus and inspect non-secret configuration indicators. It makes no provider request and does not construct the LLM client:
+
+```powershell
+.\.venv\Scripts\python.exe manage.py evaluate_ai
+```
+
+Live execution requires explicit opt-in and a case limit (maximum 50). It can incur API charges; provider retries may add requests beyond the reported logical budget.
+
+```powershell
+.\.venv\Scripts\python.exe manage.py evaluate_ai --live --limit 10 --task classification
+```
+
+Do not run live mode without authorization. Reports contain metrics and safe case IDs/labels, not message text, drafts, prompts, API credentials, or raw provider errors. Draft-generation rubrics are for human review and are not converted into semantic accuracy scores. See the [evaluation guide](../architecture/ai-evaluation.md).

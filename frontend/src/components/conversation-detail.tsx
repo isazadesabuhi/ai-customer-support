@@ -1,8 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AuthenticationError, getCurrentUser } from '@/lib/auth-api';
+import { AiAnalysisPanel } from '@/components/ai-analysis-panel';
+import { DraftReviewPanel } from '@/components/draft-review-panel';
 import {
   CONVERSATION_PAGE_SIZE,
   ConversationApiError,
@@ -17,6 +19,7 @@ import {
 type ConversationDetailProps = {
   conversationId: string;
   onSessionExpired: () => void;
+  permissions?: string[];
 };
 
 const STATUS_LABELS = {
@@ -38,7 +41,11 @@ function formatTimestamp(value: string): string {
   );
 }
 
-export function ConversationDetail({ conversationId, onSessionExpired }: ConversationDetailProps) {
+export function ConversationDetail({
+  conversationId,
+  onSessionExpired,
+  permissions = [],
+}: ConversationDetailProps) {
   const [conversation, setConversation] = useState<ConversationSummary | null>(null);
   const [messages, setMessages] = useState<MessagePage | null>(null);
   const [page, setPage] = useState(1);
@@ -48,6 +55,10 @@ export function ConversationDetail({ conversationId, onSessionExpired }: Convers
   const [notFound, setNotFound] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
   const [stalePage, setStalePage] = useState(false);
+  const [draftReadyMessages, setDraftReadyMessages] = useState<Set<string>>(() => new Set());
+  const markDraftReady = useCallback((messageId: string) => {
+    setDraftReadyMessages((previous) => new Set(previous).add(messageId));
+  }, []);
 
   useEffect(() => {
     if (!isConversationId(conversationId)) {
@@ -246,7 +257,7 @@ export function ConversationDetail({ conversationId, onSessionExpired }: Convers
               </p>
             ) : (
               <ol aria-label="Conversation messages" className="mt-5 space-y-4">
-                {messages.results.map((message) => (
+                {messages.results.map((message, messageIndex) => (
                   <li key={message.id}>
                     <article className="rounded-xl border border-slate-200 p-4">
                       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
@@ -258,6 +269,26 @@ export function ConversationDetail({ conversationId, onSessionExpired }: Convers
                       <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800">
                         {message.content}
                       </p>
+                      {message.sender === 'customer' && (
+                        <>
+                          <AiAnalysisPanel
+                            conversationId={conversationId}
+                            messageId={message.id}
+                            messageOrdinal={messageIndex + 1}
+                            onSessionExpired={onSessionExpired}
+                            onAnalysisReady={() => markDraftReady(message.id)}
+                          />
+                          {draftReadyMessages.has(message.id) && (
+                            <DraftReviewPanel
+                              conversationId={conversationId}
+                              messageId={message.id}
+                              messageOrdinal={messageIndex + 1}
+                              onSessionExpired={onSessionExpired}
+                              permissions={permissions}
+                            />
+                          )}
+                        </>
+                      )}
                     </article>
                   </li>
                 ))}

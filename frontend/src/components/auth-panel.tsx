@@ -174,6 +174,8 @@ export function AuthPanel({ conversationId }: AuthPanelProps) {
                 id="username"
                 name="username"
                 required
+                disabled={busy}
+                aria-describedby={message ? 'auth-message' : undefined}
               />
             </label>
             <label className="block text-sm font-medium" htmlFor="password">
@@ -185,6 +187,8 @@ export function AuthPanel({ conversationId }: AuthPanelProps) {
                 name="password"
                 required
                 type="password"
+                disabled={busy}
+                aria-describedby={message ? 'auth-message' : undefined}
               />
             </label>
             <button
@@ -197,7 +201,7 @@ export function AuthPanel({ conversationId }: AuthPanelProps) {
           </form>
         )}
         {message && (
-          <p className="mt-4 text-sm text-red-800" role="alert">
+          <p className="mt-4 text-sm text-red-800" id="auth-message" role="alert">
             {message}
           </p>
         )}
@@ -207,6 +211,7 @@ export function AuthPanel({ conversationId }: AuthPanelProps) {
           key={conversationId}
           conversationId={conversationId}
           onSessionExpired={handleSessionExpired}
+          permissions={user.permissions}
         />
       ) : user ? (
         <ConversationsInbox onSessionExpired={handleSessionExpired} />

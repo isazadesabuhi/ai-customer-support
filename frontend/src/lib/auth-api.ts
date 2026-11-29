@@ -84,7 +84,7 @@ async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> 
   }
 }
 
-async function getCsrfToken(): Promise<string> {
+export async function getCsrfToken(): Promise<string> {
   const payload = await requestJson<{ csrfToken: string }>('/auth/csrf/');
   if (
     typeof payload !== 'object' ||

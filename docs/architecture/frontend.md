@@ -8,12 +8,20 @@ Next.js owns the support-agent interface. The App Router maps `src/app/page.tsx`
 | `src/components/` | Shared UI once a second route or component needs it |
 | `src/lib/auth-api.ts` | Browser client for session authentication and CSRF bootstrap |
 | `src/lib/conversations-api.ts` | Validated, read-only client for paginated conversation summaries |
+| `src/lib/analysis-api.ts` | Validated session/CSRF client for message analysis and persisted job polling |
 | `src/components/conversations-inbox.tsx` | Status filter, paginated inbox, and recoverable request states |
 | `src/components/conversation-detail.tsx` | Authenticated summary, chronological message history, and pagination |
+| `src/components/ai-analysis-panel.tsx` | Customer-message analysis submission, bounded job polling, and label display |
+| `src/lib/drafts-api.ts` | Validated, scoped draft reads and CSRF-protected optimistic-concurrency writes |
+| `src/components/draft-review-panel.tsx` | Permission-gated draft editing and human review controls |
 | `src/test/` | Component tests and test setup |
 | `public/` | Static assets when the UI needs them |
 
 Use `@/` for imports across `src/`. Keep route-specific components near their route and promote reusable UI to `src/components/`. Use Server Components by default and introduce Client Components where interaction requires client-side state or browser APIs. The sign-in panel is a client component because it manages form state and calls the browser API.
+
+## Accessibility patterns
+
+Use native links, buttons, inputs, and selects with visible labels. Interactive controls retain visible keyboard focus indicators; repeated analysis and draft-review regions use message-specific accessible names. Async regions expose `role="status"`, `role="alert"`, and `aria-busy` for status changes and operations. Do not move focus during routine polling. Render customer messages and drafts as text. Run the frontend tests for accessible names and states, then manually verify keyboard-only operation, narrow reflow, zoom, and a screen reader before claiming full accessibility verification.
 
 ## Session authentication
 
@@ -29,4 +37,6 @@ A list `403` is followed by `/api/auth/me/`: an anonymous result returns the use
 
 ## Conversation detail
 
-The inbox links each subject to `/conversations/{conversationId}`. The direct detail route reuses `AuthPanel` as the session owner, then requests the summary before the nested paginated messages. A `403` is reconciled through `/api/auth/me/`; no conversation or message data is rendered when access is denied. API payloads are validated, message content is rendered as text, and stale requests are ignored. `next` and `previous` are availability indicators only; client requests use page numbers. The detail page adds no writes, analysis display, or draft controls.
+The inbox links each subject to `/conversations/{conversationId}`. The direct detail route reuses `AuthPanel` as the session owner, then requests the summary before the nested paginated messages. A `403` is reconciled through `/api/auth/me/`; no conversation or message data is rendered when access is denied. API payloads are validated, message content is rendered as text, and stale requests are ignored. `next` and `previous` are availability indicators only; client requests use page numbers. Customer messages expose a read-only AI analysis action using the existing CSRF-protected submission and scoped asynchronous job endpoints. Polling is bounded and abortable; persisted labels and draft availability are displayed without rendering draft content, which remains in TASK-023.
+
+After a message has persisted analysis, its nested draft collection is loaded. Draft edits and decisions use explicit permissions from the current session profile and the exact server `updated_at` value as the revision. Conflicts and uncertain writes reload authoritative server state. Review changes only the draft state; it never sends a customer message.

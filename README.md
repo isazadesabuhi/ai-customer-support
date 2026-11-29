@@ -37,7 +37,7 @@ The [draft generation command](docs/development/setup.md#exercise-draft-generati
 
 ## Roadmap and documentation
 
-See the [canonical roadmap](docs/tasks/roadmap.md) and [documentation index](docs/README.md).
+See the [canonical roadmap](docs/tasks/roadmap.md), [task specification and development workflow](docs/tasks/README.md), and [documentation index](docs/README.md).
 
 ## Security
 

@@ -14,5 +14,5 @@
 - [Fictional support sample data](development/sample-data.md)
 - [AI engineering notes](ai/README.md)
 - [Architecture decisions](decisions/README.md)
-- [Roadmap](tasks/roadmap.md) and [progress](tasks/progress.md)
+- [Task specification and development workflow](tasks/README.md), [roadmap](tasks/roadmap.md), and [progress](tasks/progress.md)
 - [Deployment scope](deployment/README.md)

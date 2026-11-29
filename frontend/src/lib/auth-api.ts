@@ -1,3 +1,5 @@
+import { API_BASE_URL } from '@/lib/api-config';
+
 export type SupportRole = 'support_agent' | 'support_manager' | 'superuser';
 
 export type CurrentUser = {
@@ -13,11 +15,6 @@ type LoginResponse = {
   role: SupportRole;
   is_authenticated: true;
 };
-
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8000/api').replace(
-  /\/+$/,
-  '',
-);
 
 let csrfToken: string | null = null;
 

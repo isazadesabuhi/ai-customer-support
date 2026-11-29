@@ -2,6 +2,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { AuthPanel } from '@/components/auth-panel';
 
+vi.mock('@/components/conversations-inbox', () => ({
+  ConversationsInbox: () => <div>Inbox test stub</div>,
+}));
+
 const user = {
   id: 7,
   username: 'support-agent',

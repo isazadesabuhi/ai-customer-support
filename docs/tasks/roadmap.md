@@ -44,7 +44,7 @@ The [TASK-012 through TASK-018 audit](progress.md#task-012-through-task-018-audi
 | Task | Description | Status |
 | --- | --- | --- |
 | [TASK-019](TASK-019.md) | Implement frontend authentication. | Completed |
-| TASK-020 | Build the conversations inbox. | Not Started |
+| [TASK-020](TASK-020.md) | Build the conversations inbox. | Completed |
 | TASK-021 | Build the conversation detail page. | Not Started |
 | TASK-022 | Build the AI analysis panel. | Not Started |
 | TASK-023 | Build the AI draft editor. | Not Started |

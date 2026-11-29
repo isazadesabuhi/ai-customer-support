@@ -2,18 +2,37 @@
 
 ## Overview
 
-- Overall progress is 17 of 40 tasks completed.
+- Overall progress is 18 of 40 tasks completed.
 - Current phase is Phase 4 — Frontend.
-- Latest completed task is TASK-019 — Implement Frontend Authentication.
+- Latest completed task is TASK-020 — Build the Conversations Inbox.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-003 through TASK-019 |
+| Completed | TASK-003 through TASK-020 |
 | In progress | None |
 | Partially completed | TASK-001 and TASK-002 |
 | Blocked | TASK-002 Docker health and persistence verification, TASK-001 Node.js 24 verification and fresh registry audit |
+
+## TASK-020 verification
+
+The authenticated frontend now displays a responsive, paginated conversation inbox with all-status and per-status filters. It uses the existing read-only conversations endpoint and validates response data before rendering. Filter/page changes ignore stale responses. Empty later pages and the API's out-of-range page response offer recovery to page one. A list `403` is checked against the current-user endpoint to distinguish an expired session from a signed-in user without list permission. No backend API, model, permission, or database behavior changed.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Frontend lint | `npm.cmd run lint` | Passed with zero warnings. |
+| Frontend typecheck | `npm.cmd run typecheck` | Passed. |
+| Frontend tests | `npm.cmd run test:run` | 52 passed across 6 test files. |
+| Frontend formatting | `npm.cmd run format:check` | Passed. |
+| Frontend production build | `npm.cmd run build` | Passed. |
+| Database connectivity | `python manage.py check_database` | Passed. |
+| Conversation and permission API tests | `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_api_conversations.py support/tests/test_api_permissions.py -q` | 60 passed. |
+| Migration synchronization | `python manage.py makemigrations --check --dry-run` | Passed; no changes detected. |
+| Independent review | Fresh reviewer context inspected task, code, diff, and tests | One confirmed stale-page behavior gap fixed with regression coverage; final review found no additional confirmed issues. |
+| Diff whitespace | `git diff --check` | Passed. |
+
+The component supports narrow layouts through responsive Tailwind styles. Browser-level viewport and cross-origin browser testing were not run; mocked frontend tests and PostgreSQL endpoint tests do not claim to verify those behaviors in a real browser. See [TASK-020](TASK-020.md), the [frontend architecture](../architecture/frontend.md), and the [testing guide](../development/testing.md#conversations-inbox-tests).
 
 ## TASK-019 verification
 
@@ -383,4 +402,4 @@ Minimatch `11.0.1` is the first patched release. TypeScript ESLint `8.73.0` adop
 
 ## Next planned task
 
-TASK-019 — Implement Frontend Authentication will connect the frontend to the session authentication API. See the [canonical roadmap](roadmap.md).
+TASK-021 — Build the conversation detail page is the next planned frontend task. See the [canonical roadmap](roadmap.md).

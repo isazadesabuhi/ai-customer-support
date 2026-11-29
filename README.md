@@ -4,11 +4,11 @@ This project is a production-oriented portfolio application for learning practic
 
 ## Current status
 
-The frontend provides a Django session sign-in and role view. The backend serves role-protected conversation and message APIs over PostgreSQL. Docker Compose defines the local database service. See the [API reference](docs/api/endpoints.md), [authentication architecture](docs/architecture/authentication.md), [support data model](docs/architecture/data-model.md), and [progress tracker](docs/tasks/progress.md).
+The frontend provides Django session sign-in and a status-filtered, paginated conversations inbox. The backend serves role-protected conversation and message APIs over PostgreSQL. Docker Compose defines the local database service. See the [API reference](docs/api/endpoints.md), [authentication architecture](docs/architecture/authentication.md), [frontend architecture](docs/architecture/frontend.md), [support data model](docs/architecture/data-model.md), and [progress tracker](docs/tasks/progress.md).
 
 | Area | In the repository | Planned |
 | --- | --- | --- |
-| Frontend | Next.js App Router, React, TypeScript, Tailwind CSS, ESLint, Prettier, Vitest, React Testing Library | Agent inbox, draft review, Playwright |
+| Frontend | Next.js App Router, React, TypeScript, Tailwind CSS, ESLint, Prettier, Vitest, React Testing Library, session sign-in, conversations inbox | Conversation detail, analysis, draft review, Playwright |
 | Backend | Django REST Framework, session authentication, support roles, conversation and message APIs, PostgreSQL analysis queue and worker, draft editing and review APIs, fictional sample data | Rate limiting and monitoring |
 | AI | OpenAI text client, classification, sentiment and urgency, shared output validation, draft generation and safety checks, orchestration, internal execution metadata | Evaluation and prompt-injection testing |
 

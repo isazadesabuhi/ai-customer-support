@@ -125,7 +125,7 @@ npm ci
 npm run dev -- --hostname localhost
 ```
 
-Open `http://localhost:3000/` for the foundation page. Access the Django API at `http://localhost:8000/api/`. Both servers bind to loopback. Use `localhost` consistently in client URLs so browser origins and cookie hosts line up. Django's root path returns 404.
+Open `http://localhost:3000/` to sign in and view the conversations inbox. Access the Django API at `http://localhost:8000/api/`. Both servers bind to loopback. Use `localhost` consistently in client URLs so browser origins and cookie hosts line up. Django's root path returns 404.
 
 ## Populate the development database
 
@@ -138,6 +138,8 @@ $env:DJANGO_ENV = 'development'
 ```
 
 The seed command is safe to repeat against the same dataset. It refuses conflicting rows. See the [sample data reference](sample-data.md) for inspection and cleanup.
+
+After signing in with a support account, the inbox loads conversations automatically. If the database has no conversations, seed the fictional dataset using the commands above. Use the status filter to narrow the list and the pagination controls to move through results. The inbox displays conversation summaries; opening message history is part of TASK-021.
 
 ## Inspect the API locally
 
@@ -241,7 +243,7 @@ Set Django configuration in the shell that starts Django. Opt in to local develo
 | `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1,[::1]` | Comma-separated hostnames or IPs without ports. |
 | `DJANGO_FRONTEND_ORIGINS` | `http://localhost:3000` in development, empty otherwise | Comma-separated exact origins for credentialed API CORS and trusted CSRF origins. Use HTTPS outside local development. An explicit empty value disables cross-origin access. |
 
-The [root environment example](../../.env.example) lists database variables. The [backend environment example](../../backend/.env.example) covers Django-specific settings. Django reads the process environment. The frontend foundation page runs with defaults. Use `NEXT_PUBLIC_` only for values intended to be visible in the browser.
+The [root environment example](../../.env.example) lists database variables. The [backend environment example](../../backend/.env.example) covers Django-specific settings. Django reads the process environment. The frontend sign-in and inbox pages use defaults for local development. Use `NEXT_PUBLIC_` only for values intended to be visible in the browser.
 
 Pytest defaults to database-free test settings with a test-only signing key. With PostgreSQL ready and the database variables loaded, run `python -m pytest -m postgres --ds=config.postgres_test_settings` from `backend/` to verify the isolated test database. Use the virtual environment's executable on Windows. See the [testing guide](testing.md).
 

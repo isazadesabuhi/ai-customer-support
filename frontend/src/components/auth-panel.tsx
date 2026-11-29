@@ -1,7 +1,8 @@
 'use client';
 
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { AuthenticationError, CurrentUser, getCurrentUser, signIn, signOut } from '@/lib/auth-api';
+import { ConversationsInbox } from '@/components/conversations-inbox';
 
 export function AuthPanel() {
   const [user, setUser] = useState<CurrentUser | null>(null);
@@ -9,6 +10,11 @@ export function AuthPanel() {
   const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+
+  const handleSessionExpired = useCallback(() => {
+    setUser(null);
+    setMessage('Your session expired. Sign in again.');
+  }, []);
 
   async function checkSession() {
     setCheckingSession(true);
@@ -110,85 +116,90 @@ export function AuthPanel() {
   }
 
   return (
-    <section
-      aria-labelledby="auth-heading"
-      className="w-full max-w-md rounded-2xl bg-white p-8 shadow-sm ring-1 ring-slate-200"
-    >
-      <h2 id="auth-heading" className="text-xl font-semibold">
-        Support workspace
-      </h2>
-      {checkingSession ? (
-        <p role="status" className="mt-5 text-sm text-slate-600">
-          Checking your session…
-        </p>
-      ) : sessionUnavailable ? (
-        <div className="mt-5 space-y-4">
-          <p className="text-sm text-slate-600">Your session could not be checked.</p>
-          <button
-            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
-            disabled={busy}
-            onClick={checkSession}
-            type="button"
-          >
-            {checkingSession ? 'Checking…' : 'Retry connection'}
-          </button>
-        </div>
-      ) : user ? (
-        <div className="mt-5 space-y-4">
-          <p>
-            Signed in as <strong>{user.username}</strong>
+    <div className="w-full max-w-6xl">
+      <section
+        aria-labelledby="auth-heading"
+        className={`w-full ${user ? 'max-w-6xl' : 'max-w-md'} rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8`}
+      >
+        <h2 id="auth-heading" className="text-xl font-semibold">
+          Support workspace
+        </h2>
+        {checkingSession ? (
+          <p role="status" className="mt-5 text-sm text-slate-600">
+            Checking your session…
           </p>
-          <p className="text-sm capitalize text-slate-600">{user.role.replaceAll('_', ' ')}</p>
-          <button
-            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
-            disabled={busy}
-            onClick={handleSignOut}
-            type="button"
-          >
-            {busy
-              ? 'Signing out…'
-              : message.toLowerCase().includes('retry sign out')
-                ? 'Retry sign out'
-                : 'Sign out'}
-          </button>
-        </div>
-      ) : (
-        <form className="mt-5 space-y-4" onSubmit={handleSignIn}>
-          <label className="block text-sm font-medium" htmlFor="username">
-            Username
-            <input
-              autoComplete="username"
-              className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-teal-700 focus:outline-2 focus:outline-teal-700"
-              id="username"
-              name="username"
-              required
-            />
-          </label>
-          <label className="block text-sm font-medium" htmlFor="password">
-            Password
-            <input
-              autoComplete="current-password"
-              className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-teal-700 focus:outline-2 focus:outline-teal-700"
-              id="password"
-              name="password"
-              required
-              type="password"
-            />
-          </label>
-          <button
-            className="w-full rounded-lg bg-teal-800 px-4 py-2.5 font-medium text-white hover:bg-teal-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
-            disabled={busy}
-            type="submit"
-          >
-            {busy ? 'Signing in…' : 'Sign in'}
-          </button>
-        </form>
-      )}
-      {message && (
-        <p className="mt-4 text-sm text-red-800" role="alert">
-          {message}
-        </p>
-      )}
-    </section>
+        ) : sessionUnavailable ? (
+          <div className="mt-5 space-y-4">
+            <p className="text-sm text-slate-600">Your session could not be checked.</p>
+            <button
+              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+              disabled={busy}
+              onClick={checkSession}
+              type="button"
+            >
+              {checkingSession ? 'Checking…' : 'Retry connection'}
+            </button>
+          </div>
+        ) : user ? (
+          <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p>
+                Signed in as <strong>{user.username}</strong>
+              </p>
+              <p className="text-sm capitalize text-slate-600">{user.role.replaceAll('_', ' ')}</p>
+            </div>
+            <button
+              className="w-fit rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+              disabled={busy}
+              onClick={handleSignOut}
+              type="button"
+            >
+              {busy
+                ? 'Signing out…'
+                : message.toLowerCase().includes('retry sign out')
+                  ? 'Retry sign out'
+                  : 'Sign out'}
+            </button>
+          </div>
+        ) : (
+          <form className="mt-5 space-y-4" onSubmit={handleSignIn}>
+            <label className="block text-sm font-medium" htmlFor="username">
+              Username
+              <input
+                autoComplete="username"
+                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-teal-700 focus:outline-2 focus:outline-teal-700"
+                id="username"
+                name="username"
+                required
+              />
+            </label>
+            <label className="block text-sm font-medium" htmlFor="password">
+              Password
+              <input
+                autoComplete="current-password"
+                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-teal-700 focus:outline-2 focus:outline-teal-700"
+                id="password"
+                name="password"
+                required
+                type="password"
+              />
+            </label>
+            <button
+              className="w-full rounded-lg bg-teal-800 px-4 py-2.5 font-medium text-white hover:bg-teal-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+              disabled={busy}
+              type="submit"
+            >
+              {busy ? 'Signing in…' : 'Sign in'}
+            </button>
+          </form>
+        )}
+        {message && (
+          <p className="mt-4 text-sm text-red-800" role="alert">
+            {message}
+          </p>
+        )}
+      </section>
+      {user && <ConversationsInbox onSessionExpired={handleSessionExpired} />}
+    </div>
   );
 }

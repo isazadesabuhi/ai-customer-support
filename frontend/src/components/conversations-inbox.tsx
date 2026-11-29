@@ -1,0 +1,244 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { AuthenticationError, getCurrentUser } from '@/lib/auth-api';
+import {
+  CONVERSATION_STATUSES,
+  CONVERSATION_PAGE_SIZE,
+  ConversationApiError,
+  ConversationPage,
+  ConversationStatusFilter,
+  getConversations,
+} from '@/lib/conversations-api';
+
+type ConversationsInboxProps = {
+  onSessionExpired: () => void;
+};
+
+const STATUS_LABELS: Record<ConversationStatusFilter, string> = {
+  all: 'All statuses',
+  open: 'Open',
+  pending: 'Pending',
+  resolved: 'Resolved',
+  closed: 'Closed',
+};
+
+function formatCreatedAt(value: string): string {
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(value));
+}
+
+export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps) {
+  const [status, setStatus] = useState<ConversationStatusFilter>('all');
+  const [page, setPage] = useState(1);
+  const [retry, setRetry] = useState(0);
+  const [data, setData] = useState<ConversationPage | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [accessDenied, setAccessDenied] = useState(false);
+  const [stalePage, setStalePage] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    async function load() {
+      setLoading(true);
+      setData(null);
+      setErrorMessage('');
+      setAccessDenied(false);
+      setStalePage(false);
+      try {
+        const result = await getConversations(status, page, controller.signal);
+        if (active) setData(result);
+      } catch (error) {
+        if (!active) return;
+        if (error instanceof ConversationApiError && error.code === 'forbidden') {
+          try {
+            await getCurrentUser();
+            if (active) setAccessDenied(true);
+          } catch (sessionError) {
+            if (
+              sessionError instanceof AuthenticationError &&
+              sessionError.code === 'unauthenticated'
+            ) {
+              if (active) onSessionExpired();
+            } else if (active) {
+              setErrorMessage('Could not verify your access. Check the connection and retry.');
+            }
+          }
+        } else if (error instanceof ConversationApiError) {
+          if (error.code === 'stale_page') setStalePage(true);
+          else setErrorMessage(error.message);
+        } else {
+          setErrorMessage('Could not load conversations. Check the connection and retry.');
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void load();
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [onSessionExpired, page, retry, status]);
+
+  function changeStatus(value: ConversationStatusFilter) {
+    setStatus(value);
+    setPage(1);
+  }
+
+  const count = data?.count ?? 0;
+  const firstResult = data && data.results.length > 0 ? (page - 1) * CONVERSATION_PAGE_SIZE + 1 : 0;
+  const lastResult = data
+    ? Math.min((page - 1) * CONVERSATION_PAGE_SIZE + data.results.length, count)
+    : 0;
+
+  return (
+    <section
+      aria-labelledby="conversations-heading"
+      className="mt-6 w-full rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-8"
+    >
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h2 id="conversations-heading" className="text-2xl font-semibold tracking-tight">
+            Conversations
+          </h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Browse and filter customer support requests.
+          </p>
+        </div>
+        <label className="flex flex-col gap-1 text-sm font-medium text-slate-800 sm:min-w-48">
+          Filter by status
+          <select
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            onChange={(event) => changeStatus(event.target.value as ConversationStatusFilter)}
+            value={status}
+          >
+            <option value="all">{STATUS_LABELS.all}</option>
+            {CONVERSATION_STATUSES.map((value) => (
+              <option key={value} value={value}>
+                {STATUS_LABELS[value]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {loading ? (
+        <p className="py-10 text-center text-sm text-slate-600" role="status" aria-live="polite">
+          Loading conversations…
+        </p>
+      ) : errorMessage ? (
+        <div className="mt-6 rounded-lg border border-rose-200 bg-rose-50 p-4" role="alert">
+          <p className="text-sm text-rose-900">{errorMessage}</p>
+          <button
+            className="mt-3 rounded-md bg-rose-900 px-3 py-2 text-sm font-medium text-white hover:bg-rose-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-900"
+            onClick={() => setRetry((value) => value + 1)}
+            type="button"
+          >
+            Retry loading conversations
+          </button>
+        </div>
+      ) : accessDenied ? (
+        <div className="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-4" role="alert">
+          <p className="text-sm text-amber-950">
+            Your account is signed in but does not have permission to view conversations.
+          </p>
+          <button
+            className="mt-3 rounded-md border border-amber-800 px-3 py-2 text-sm font-medium text-amber-950 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-800"
+            onClick={() => setRetry((value) => value + 1)}
+            type="button"
+          >
+            Retry access check
+          </button>
+        </div>
+      ) : stalePage || (data && page > 1 && data.results.length === 0) ? (
+        <div className="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-4" role="alert">
+          <p className="text-sm text-amber-950">
+            {stalePage
+              ? 'This page is no longer available. Return to the first page and try again.'
+              : 'This page no longer has conversations. Return to the first page and try again.'}
+          </p>
+          <button
+            className="mt-3 rounded-md border border-amber-800 px-3 py-2 text-sm font-medium text-amber-950 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-800"
+            onClick={() => setPage(1)}
+            type="button"
+          >
+            Return to first page
+          </button>
+        </div>
+      ) : !data || data.results.length === 0 ? (
+        <p className="py-10 text-center text-sm text-slate-600" role="status">
+          {status === 'all'
+            ? 'No conversations are available yet.'
+            : `No ${STATUS_LABELS[status].toLowerCase()} conversations found.`}
+        </p>
+      ) : (
+        <>
+          <ul aria-label="Customer conversations" className="mt-6 divide-y divide-slate-200">
+            {data.results.map((conversation) => (
+              <li key={conversation.id} className="py-4 first:pt-0 last:pb-0">
+                <article className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                  <div className="min-w-0">
+                    <h3 className="break-words font-semibold text-slate-950">
+                      {conversation.subject}
+                    </h3>
+                    <p className="mt-1 break-words text-sm text-slate-700">
+                      {conversation.customer.name} · {conversation.customer.email}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Created{' '}
+                      <time dateTime={conversation.created_at}>
+                        {formatCreatedAt(conversation.created_at)}
+                      </time>
+                    </p>
+                  </div>
+                  <span className="w-fit rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-800">
+                    {STATUS_LABELS[conversation.status]}
+                  </span>
+                </article>
+              </li>
+            ))}
+          </ul>
+
+          <nav
+            aria-label="Conversation pagination"
+            className="mt-6 flex flex-col gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <p aria-live="polite" className="text-sm text-slate-600">
+              Showing {firstResult}–{lastResult} of {count}
+            </p>
+            <div className="flex gap-2">
+              <button
+                aria-label="Previous page"
+                className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={loading || !data.previous}
+                onClick={() => setPage((value) => Math.max(1, value - 1))}
+                type="button"
+              >
+                Previous
+              </button>
+              <span className="self-center px-2 text-sm text-slate-700" aria-current="page">
+                Page {page}
+              </span>
+              <button
+                aria-label="Next page"
+                className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={loading || !data.next}
+                onClick={() => setPage((value) => value + 1)}
+                type="button"
+              >
+                Next
+              </button>
+            </div>
+          </nav>
+        </>
+      )}
+    </section>
+  );
+}

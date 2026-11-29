@@ -18,6 +18,16 @@ From `frontend/`, run `npm.cmd run test:run`. Mocked fetch tests cover the Djang
 
 When browser automation is available, add or run a browser-to-Django test using the documented `http://localhost:3000` frontend and `http://localhost:8000` API origins. It should verify that the browser retains and sends the session cookie, submits CSRF-protected login and logout requests, refreshes the authenticated page, and ends the session on logout. The current environment has no usable browser automation bridge or configured browser test runner, so this cross-origin browser flow remains unverified. The Django HTTP session test and mocked frontend tests are separate coverage and are not represented as a real browser integration test.
 
+## Conversations inbox tests
+
+From `frontend/`, run `npm.cmd run test:run` to test the typed conversation API client and inbox component. The tests cover all supported status query values, page query construction, validation of conversation summaries and pagination metadata, empty/loading states, navigation, filter resets, retry behavior, permission-versus-expired-session handling, and stale request races. They mock `fetch` and do not require a browser session or database. Run the backend API contract tests from `backend/` with isolated PostgreSQL:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_api_conversations.py support/tests/test_api_permissions.py
+```
+
+These backend tests verify the existing filter, pagination, response shape, and permission contract consumed by the frontend. The inbox does not add or change an endpoint.
+
 The integration command requires a healthy local Compose database and the variables from the [setup guide](setup.md#windows-powershell). The dedicated settings require IPv4 loopback and reserve `test_ai_customer_support`. Django uses the server's `postgres` maintenance database to create the test database, applies framework migrations to the test database, and drops the test database after a normal run. The local non-superuser role has `CREATEDB` for this lifecycle. Development tables remain outside the test database, which keeps tests repeatable and protects working data.
 
 Support model tests live in `support/tests/`. Run that directory with the same `--ds=config.postgres_test_settings` option to focus on the support app. Validation tests call `full_clean()`. Constraint tests write invalid data directly through the ORM and expect `IntegrityError`. They use an inner `transaction.atomic()` savepoint so a rejected write can roll back without breaking the test's connection. Test fixtures are isolated per test.

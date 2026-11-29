@@ -41,7 +41,8 @@ An eligible account receives `200`, a `sessionid` cookie, a rotated CSRF cookie,
     "support.add_aianalysis",
     "support.view_aianalysis",
     "support.add_draftresponse",
-    "support.view_draftresponse"
+    "support.view_draftresponse",
+    "support.change_draftresponse"
   ]
 }
 ```
@@ -65,6 +66,9 @@ Each support operation requires an active user in a support group or an active s
 | `POST /api/conversations/{id}/messages/` | `support.view_conversation` and `support.add_message` |
 | `POST /api/conversations/{id}/messages/{message_id}/analysis/` | `support.view_conversation`, `support.view_message`, `support.add_aianalysis`, `support.view_aianalysis`, `support.add_draftresponse`, and `support.view_draftresponse` |
 | `GET /api/conversations/{id}/messages/{message_id}/analysis/jobs/{job_id}/` | `support.view_conversation`, `support.view_message`, `support.view_aianalysis`, and `support.view_draftresponse` |
+| `GET /api/conversations/{id}/messages/{message_id}/drafts/` and `GET .../drafts/{draft_id}/` | `support.view_conversation`, `support.view_message`, and `support.view_draftresponse` |
+| `PATCH .../drafts/{draft_id}/` | The draft read grants plus `support.change_draftresponse` |
+| `POST .../drafts/{draft_id}/review/` | The draft read grants plus `support.review_draftresponse` |
 
 ## Shared conventions
 
@@ -216,3 +220,20 @@ The statuses are `queued`, `running`, `succeeded`, and `failed`. Queued or runni
 | Unsupported request content type | `415` |
 
 Responses are private and uncached. The submission endpoint supports POST and the polling endpoint supports GET. Both support authorized `OPTIONS` requests. The worker produces drafts for human review.
+
+## Edit and review a draft
+
+Use `/api/conversations/{conversation_id}/messages/{message_id}/drafts/` as the draft collection. GET returns a paginated list ordered newest first. GET on `{draft_id}/` returns one draft from that message. The representation contains `id`, `message_id`, `text`, `status`, `requires_human_review`, `created_at`, `updated_at`, and nullable `reviewed_by_id` and `reviewed_at` fields.
+
+PATCH a pending draft with `text` and the last observed `updated_at` value as `expected_updated_at`. The server preserves text whitespace and requires nonblank content of at most 10,000 characters.
+
+```json
+{
+  "text": "Thanks for following up. Could you share your order reference?",
+  "expected_updated_at": "2026-01-01T10:00:14Z"
+}
+```
+
+POST to `{draft_id}/review/` with `decision` set to `approved` or `rejected` and `expected_updated_at` set to the exact revision reviewed. The server records the reviewer and current time. Review decisions do not create or send a customer message.
+
+Both writes require an authenticated session and CSRF token. They return the updated draft with `200`, `400` for invalid input, `403` for missing grants, `404` for mismatched IDs, or `409` when the draft changed or was already reviewed. Read the current revision before retrying a stale write. Approved and rejected drafts are final. Draft access and review grants are described in the [role matrix](../architecture/authentication.md#roles-and-permissions).

@@ -2,18 +2,31 @@
 
 ## Overview
 
-- Overall progress is 15 of 40 tasks completed.
+- Overall progress is 16 of 40 tasks completed.
 - Current phase is Phase 3 — AI Workflow.
-- Latest completed task is TASK-017 — Store AI Execution and Usage Metadata.
+- Latest completed task is TASK-018 — Add Draft Approval and Editing APIs.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-003 through TASK-017 |
+| Completed | TASK-003 through TASK-018 |
 | In progress | None |
 | Partially completed | TASK-001 and TASK-002 |
 | Blocked | TASK-002 Docker health and persistence verification, TASK-001 Node.js 24 verification and fresh registry audit |
+
+## TASK-018 verification
+
+Authorized users can read and edit drafts. Review grants permit approval and rejection and are provisioned for support managers. Both writes require the last observed revision and an atomic pending-status check. Decisions record the reviewer and review time. See the [draft API](../api/endpoints.md#edit-and-review-a-draft).
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Focused draft and account tests | `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_draft_api.py accounts/tests/test_roles.py accounts/tests/test_me.py` | 25 passed. |
+| Database-free suite | `python -m pytest -q` | 693 passed, 346 skipped by design. |
+| PostgreSQL regression | `python -m pytest -m postgres --ds=config.postgres_test_settings` | 346 passed, 693 deselected. The isolated database was removed. |
+| Django, database, and quality checks | `python manage.py check`, `python manage.py check_database`, `python manage.py makemigrations --check --dry-run`, `ruff check .`, `ruff format --check .`, `python -m pip check` | Passed. |
+
+Verified on 2026-11-29. Existing installations need migrations and support-role provisioning for the new review grant.
 
 ## TASK-017 verification
 
@@ -321,4 +334,4 @@ Minimatch `11.0.1` is the first patched release. TypeScript ESLint `8.73.0` adop
 
 ## Next planned task
 
-TASK-018 — Add Draft Approval and Editing APIs will let authorized support staff edit and review existing drafts. See the [canonical roadmap](roadmap.md).
+TASK-019 — Implement Frontend Authentication will connect the frontend to the session authentication API. See the [canonical roadmap](roadmap.md).

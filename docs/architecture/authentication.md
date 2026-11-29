@@ -40,9 +40,13 @@ Run `python manage.py provision_support_roles` after `migrate`. Django installs 
 | List a conversation's messages | `support.view_conversation` and `support.view_message` | Yes | Yes | Yes |
 | Add an agent message | `support.view_conversation` and `support.add_message` | Yes | Yes | Yes |
 | Analyze a customer message | Read the conversation and message, and add and view both analysis and draft artifacts. See the [API grant list](../api/endpoints.md#support-endpoint-authorization). | Yes | Yes | Yes |
+| Poll an analysis job | Read the conversation, message, analysis, and draft. | Yes | Yes | Yes |
+| List or read drafts | Read the conversation, message, and draft. | Yes | Yes | Yes |
+| Edit a pending draft | Draft read grants and `support.change_draftresponse`. | Yes | Yes | Yes |
+| Approve or reject a pending draft | Draft read grants and `support.review_draftresponse`. | No | Yes | Yes |
 | Read own support profile | Support role or active superuser | Yes | Yes | Yes |
 
-The two groups have the same grants in this release. If a user belongs to both groups, the profile reports `support_manager`. An active superuser is explicitly eligible and reports `superuser`. The profile lists the supported permission codes the current account holds. Unassigned users, including ordinary staff, are denied even if they have direct grants. The group assignments never set `is_staff`, and the built-in staff flag does not determine support access. Individual endpoints still require their mapped permissions. A nested route checks the parent conversation and scopes messages to it. All authorized roles share the single-company dataset.
+If a user belongs to both groups, the profile reports `support_manager`. An active superuser is explicitly eligible and reports `superuser`. The profile lists the supported permission codes the current account holds. Unassigned users, including ordinary staff, are denied even if they have direct grants. The group assignments never set `is_staff`, and the built-in staff flag does not determine support access. Individual endpoints still require their mapped permissions. A nested route checks the parent conversation and scopes messages to it. All authorized roles share the single-company dataset.
 
 ## CSRF, cookies, and origins
 

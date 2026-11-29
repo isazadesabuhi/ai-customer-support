@@ -5,7 +5,11 @@ from django.contrib.auth.models import Group, Permission
 from django.core.management import call_command
 from django.core.management.base import CommandError
 
-from accounts.roles import SUPPORT_AGENT_GROUP, SUPPORT_GROUPS, SUPPORT_PERMISSIONS
+from accounts.roles import (
+    SUPPORT_AGENT_GROUP,
+    SUPPORT_GROUP_PERMISSIONS,
+    SUPPORT_GROUPS,
+)
 
 from . import postgres_account_tests
 
@@ -38,7 +42,7 @@ def test_role_provisioning_is_idempotent_and_preserves_unrelated_groups_and_user
             for label, code in group.permissions.values_list(
                 "content_type__app_label", "codename"
             )
-        ) == set(SUPPORT_PERMISSIONS)
+        ) == set(SUPPORT_GROUP_PERMISSIONS[group.name])
     assert list(unrelated.permissions.all()) == [unrelated_permission]
     assert list(user.groups.all()) == [unrelated]
     user.refresh_from_db()

@@ -129,4 +129,8 @@ For the PostgreSQL history query and authenticated endpoint:
 
 The tests check stable timestamp and UUID ordering, one bounded query, isolation from other conversations, the character budget, same-history routing, v1 compatibility, and no history reads on replay or unauthorized requests. The stage fixtures check how untrusted earlier turns reach the prompt. They do not measure live inference quality. See the [history contract](../architecture/ai-pipeline.md#conversation-history).
 
+## Draft editing and review tests
+
+Run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_draft_api.py` from `backend/`. The suite checks nested scoping, pagination, real CSRF-protected sessions, grant revocation, draft validation, stale revision handling, and concurrent review decisions. Approved or rejected drafts remain drafts and create no messages.
+
 Add Playwright for end-to-end flows once the frontend and API communicate.

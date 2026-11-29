@@ -35,7 +35,7 @@ Allowed statuses are Not Started, In Progress, Completed, Partially Completed, a
 | [TASK-015](TASK-015.md) | Add conversation context. | Completed |
 | [TASK-016](TASK-016.md) | Implement asynchronous AI processing. | Completed |
 | [TASK-017](TASK-017.md) | Store AI execution and usage metadata. | Completed |
-| TASK-018 | Add draft approval and editing APIs. | Not Started |
+| [TASK-018](TASK-018.md) | Add draft approval and editing APIs. | Completed |
 
 ## Phase 4 — Frontend
 

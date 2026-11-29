@@ -44,7 +44,7 @@ CSRF_FAILURE_VIEW = "accounts.views.csrf_failure"
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_ALL_ORIGINS = False
 CORS_URLS_REGEX = r"^/api/"
-CORS_ALLOW_METHODS = ("GET", "HEAD", "POST", "OPTIONS")
+CORS_ALLOW_METHODS = ("GET", "HEAD", "POST", "PATCH", "OPTIONS")
 CORS_ALLOW_HEADERS = ("content-type", "x-csrftoken")
 CORS_EXPOSE_HEADERS = ("location", "retry-after")
 

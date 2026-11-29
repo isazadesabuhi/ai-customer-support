@@ -191,7 +191,7 @@ Login rotates the CSRF cookie, so fetch a fresh token before logout or other wri
 
 ### Verify message analysis locally
 
-Run `python manage.py provision_support_roles` again on existing installations to synchronize the new analysis and draft grants. The [focused endpoint tests](testing.md#message-analysis-api-tests) verify authentication, safety decisions, and real persistence with a mocked workflow and an isolated database.
+Run `python manage.py migrate` and then `python manage.py provision_support_roles` on existing installations to add the job and execution tables and synchronize analysis, editing, and review grants. The [focused endpoint tests](testing.md#message-analysis-api-tests) verify authentication, safety decisions, and real persistence with a mocked workflow and an isolated database.
 
 Apply Django migrations before starting the web process and the worker. Run the worker from `backend/` in a separate terminal with the same database settings. Put the [LLM settings](#configure-the-optional-llm-client) in the worker's environment for an intentional live check. A fresh processed job can incur provider charges.
 

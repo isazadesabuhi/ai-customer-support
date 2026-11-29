@@ -15,7 +15,7 @@ from rest_framework.views import APIView
 from config.api import api_exception_handler
 
 from .permissions import HasSupportRole
-from .roles import SUPPORT_PERMISSIONS, support_role
+from .roles import SUPPORT_MANAGER_PERMISSIONS, support_role
 from .serializers import LoginSerializer
 from .throttling import LoginAttemptThrottle
 
@@ -91,7 +91,7 @@ class CurrentUserView(AccountAPIView):
                 "role": request.support_role,
                 "permissions": [
                     permission
-                    for permission in SUPPORT_PERMISSIONS
+                    for permission in SUPPORT_MANAGER_PERMISSIONS
                     if user.has_perm(permission)
                 ],
             }

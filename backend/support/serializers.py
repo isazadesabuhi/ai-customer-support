@@ -6,12 +6,14 @@ from rest_framework import serializers
 from rest_framework.serializers import as_serializer_error
 
 from .models import (
+    BODY_MAX_LENGTH,
     AIAnalysis,
     AnalysisJob,
     Conversation,
     ConversationStatus,
     Customer,
     DraftResponse,
+    DraftStatus,
     Message,
     MessageSender,
 )
@@ -55,7 +57,10 @@ class AIAnalysisSerializer(serializers.ModelSerializer):
 
 class PendingDraftSerializer(serializers.ModelSerializer):
     text = serializers.CharField(source="content", read_only=True)
-    requires_human_review = serializers.BooleanField(default=True, read_only=True)
+    requires_human_review = serializers.SerializerMethodField()
+
+    def get_requires_human_review(self, draft):
+        return draft.status == DraftStatus.PENDING
 
     class Meta:
         model = DraftResponse
@@ -85,6 +90,56 @@ class AnalysisJobSerializer(serializers.ModelSerializer):
             "draft",
         )
         read_only_fields = fields
+
+
+class DraftSerializer(PendingDraftSerializer):
+    message_id = serializers.UUIDField(read_only=True)
+    reviewed_by_id = serializers.ReadOnlyField()
+
+    class Meta(PendingDraftSerializer.Meta):
+        fields = (
+            *PendingDraftSerializer.Meta.fields,
+            "message_id",
+            "reviewed_by_id",
+            "reviewed_at",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = fields
+
+
+class DraftMutationSerializer(serializers.Serializer):
+    expected_updated_at = serializers.DateTimeField()
+
+    def to_internal_value(self, data):
+        if isinstance(data, Mapping):
+            if data.keys() - self.fields.keys():
+                raise serializers.ValidationError(
+                    {"non_field_errors": ["Unexpected draft fields."]}
+                )
+            errors = {
+                name: ["Provide a string."]
+                for name, value in data.items()
+                if not isinstance(value, str)
+            }
+            if errors:
+                raise serializers.ValidationError(errors)
+        return super().to_internal_value(data)
+
+
+class DraftEditSerializer(DraftMutationSerializer):
+    text = serializers.CharField(max_length=BODY_MAX_LENGTH, trim_whitespace=False)
+
+    def validate_text(self, value):
+        if not value.strip():
+            raise serializers.ValidationError("Provide nonblank draft text.")
+        return value
+
+
+class DraftReviewSerializer(DraftMutationSerializer):
+    decision = serializers.ChoiceField(
+        choices=(DraftStatus.APPROVED, DraftStatus.REJECTED)
+    )
 
 
 class SupportCreateSerializer(serializers.ModelSerializer):

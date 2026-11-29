@@ -6,6 +6,9 @@ from .views import (
     ConversationListView,
     ConversationMessagesView,
     MessageAnalysisView,
+    MessageDraftDetailView,
+    MessageDraftListView,
+    MessageDraftReviewView,
 )
 
 app_name = "support"
@@ -32,5 +35,20 @@ urlpatterns = [
         "conversations/<str:conversation_id>/messages/<str:message_id>/analysis/jobs/<str:job_id>/",
         AnalysisJobView.as_view(),
         name="analysis-job",
+    ),
+    path(
+        "conversations/<str:conversation_id>/messages/<str:message_id>/drafts/",
+        MessageDraftListView.as_view(),
+        name="draft-list",
+    ),
+    path(
+        "conversations/<str:conversation_id>/messages/<str:message_id>/drafts/<str:draft_id>/",
+        MessageDraftDetailView.as_view(),
+        name="draft-detail",
+    ),
+    path(
+        "conversations/<str:conversation_id>/messages/<str:message_id>/drafts/<str:draft_id>/review/",
+        MessageDraftReviewView.as_view(),
+        name="draft-review",
     ),
 ]

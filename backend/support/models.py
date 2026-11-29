@@ -259,6 +259,7 @@ class DraftResponse(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        permissions = [("review_draftresponse", "Can approve or reject draft response")]
         ordering = ["-created_at", "-id"]
         indexes = [
             models.Index(

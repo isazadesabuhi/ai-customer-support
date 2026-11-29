@@ -9,7 +9,7 @@
 | Priority | High |
 | Prerequisites | TASK-013 and TASK-016 |
 | Implementation status | Completed |
-| Next task | TASK-018 — Add Draft Approval and Editing APIs |
+| Next task | [TASK-018 — Add Draft Approval and Editing APIs](TASK-018.md) |
 
 ## Objective
 

@@ -1,9 +1,12 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.utils.functional import cached_property
 from django.views.decorators.cache import never_cache
 from rest_framework import generics, status
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import APIException, NotFound, ValidationError
 from rest_framework.parsers import JSONParser
 from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
@@ -12,15 +15,18 @@ from accounts.roles import (
     ADD_CONVERSATION,
     ADD_MESSAGE,
     ANALYZE_MESSAGE_PERMISSIONS,
+    CHANGE_DRAFT_RESPONSE,
+    REVIEW_DRAFT_RESPONSE,
     VIEW_ANALYSIS_RESULT_PERMISSIONS,
     VIEW_CONVERSATION,
     VIEW_MESSAGE,
+    VIEW_MESSAGE_DRAFT_PERMISSIONS,
 )
 from config.api import api_exception_handler
 
 from .analysis import InvalidAnalysisTarget, MessageAnalysisResult
 from .analysis_jobs import enqueue_analysis
-from .models import AnalysisJob, Conversation, Message
+from .models import AnalysisJob, Conversation, DraftStatus, Message
 from .pagination import SupportPagination
 from .permissions import HasSupportPermissions
 from .serializers import (
@@ -28,6 +34,9 @@ from .serializers import (
     ConversationCreateSerializer,
     ConversationQuerySerializer,
     ConversationSerializer,
+    DraftEditSerializer,
+    DraftReviewSerializer,
+    DraftSerializer,
     MessageAnalysisSerializer,
     MessageCreateSerializer,
     MessageSerializer,
@@ -100,7 +109,7 @@ class ConversationMessagesView(SupportListCreateView):
         return {**super().get_serializer_context(), "conversation": self.conversation}
 
 
-class AnalysisTargetAPIView(SupportAPIView):
+class MessageTargetAPIView(SupportAPIView):
     def get_target(self, conversation_id, message_id):
         conversation = generics.get_object_or_404(Conversation, pk=conversation_id)
         self.check_object_permissions(self.request, conversation)
@@ -109,7 +118,7 @@ class AnalysisTargetAPIView(SupportAPIView):
         return message
 
 
-class MessageAnalysisView(AnalysisTargetAPIView):
+class MessageAnalysisView(MessageTargetAPIView):
     support_permissions = {
         "POST": ANALYZE_MESSAGE_PERMISSIONS,
         # The shared permission class looks up GET grants for HEAD and OPTIONS.
@@ -145,7 +154,7 @@ class MessageAnalysisView(AnalysisTargetAPIView):
         )
 
 
-class AnalysisJobView(AnalysisTargetAPIView):
+class AnalysisJobView(MessageTargetAPIView):
     support_permissions = {"GET": VIEW_ANALYSIS_RESULT_PERMISSIONS}
     serializer_class = AnalysisJobSerializer
 
@@ -159,3 +168,101 @@ class AnalysisJobView(AnalysisTargetAPIView):
         )
         self.check_object_permissions(request, job)
         return Response(self.get_serializer(job).data)
+
+
+class DraftConflict(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_code = "draft_conflict"
+
+
+class MessageDraftListView(MessageTargetAPIView):
+    support_permissions = {"GET": VIEW_MESSAGE_DRAFT_PERMISSIONS}
+    serializer_class = DraftSerializer
+    pagination_class = SupportPagination
+
+    def get(self, request, conversation_id, message_id):
+        message = self.get_target(conversation_id, message_id)
+        page = self.paginate_queryset(message.draft_responses.all())
+        return self.get_paginated_response(self.get_serializer(page, many=True).data)
+
+
+class DraftTargetAPIView(MessageTargetAPIView):
+    serializer_class = DraftSerializer
+
+    def get_draft(self, conversation_id, message_id, draft_id, *, for_update=False):
+        message = self.get_target(conversation_id, message_id)
+        drafts = message.draft_responses.all()
+        if for_update:
+            drafts = drafts.select_for_update()
+        draft = generics.get_object_or_404(drafts, pk=draft_id)
+        self.check_object_permissions(self.request, draft)
+        return draft
+
+    def get_pending_draft(
+        self, conversation_id, message_id, draft_id, *, expected_updated_at
+    ):
+        draft = self.get_draft(conversation_id, message_id, draft_id, for_update=True)
+        if draft.status != DraftStatus.PENDING:
+            raise DraftConflict("This draft has already been reviewed.")
+        if draft.updated_at != expected_updated_at:
+            raise DraftConflict("The draft changed. Refresh before trying again.")
+        return draft
+
+    def save_draft(self, draft, *, update_fields):
+        try:
+            draft.full_clean()
+        except DjangoValidationError:
+            raise ValidationError(
+                {"non_field_errors": ["The draft contains invalid values."]}
+            ) from None
+        draft.save(update_fields=[*update_fields, "updated_at"])
+        return Response(self.get_serializer(draft).data)
+
+
+class MessageDraftDetailView(DraftTargetAPIView):
+    support_permissions = {
+        "GET": VIEW_MESSAGE_DRAFT_PERMISSIONS,
+        "PATCH": (*VIEW_MESSAGE_DRAFT_PERMISSIONS, CHANGE_DRAFT_RESPONSE),
+    }
+
+    def get(self, request, conversation_id, message_id, draft_id):
+        return Response(
+            self.get_serializer(
+                self.get_draft(conversation_id, message_id, draft_id)
+            ).data
+        )
+
+    @transaction.atomic
+    def patch(self, request, conversation_id, message_id, draft_id):
+        inputs = DraftEditSerializer(data=request.data)
+        inputs.is_valid(raise_exception=True)
+        draft = self.get_pending_draft(
+            conversation_id,
+            message_id,
+            draft_id,
+            expected_updated_at=inputs.validated_data["expected_updated_at"],
+        )
+        draft.content = inputs.validated_data["text"]
+        return self.save_draft(draft, update_fields=["content"])
+
+
+class MessageDraftReviewView(DraftTargetAPIView):
+    review_permissions = (*VIEW_MESSAGE_DRAFT_PERMISSIONS, REVIEW_DRAFT_RESPONSE)
+    support_permissions = {"POST": review_permissions, "GET": review_permissions}
+
+    @transaction.atomic
+    def post(self, request, conversation_id, message_id, draft_id):
+        inputs = DraftReviewSerializer(data=request.data)
+        inputs.is_valid(raise_exception=True)
+        draft = self.get_pending_draft(
+            conversation_id,
+            message_id,
+            draft_id,
+            expected_updated_at=inputs.validated_data["expected_updated_at"],
+        )
+        draft.status = inputs.validated_data["decision"]
+        draft.reviewed_by = request.user
+        draft.reviewed_at = timezone.now()
+        return self.save_draft(
+            draft, update_fields=["status", "reviewed_by", "reviewed_at"]
+        )

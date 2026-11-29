@@ -6,6 +6,7 @@ from django.urls import reverse
 from accounts.roles import (
     SUPPORT_AGENT_GROUP,
     SUPPORT_MANAGER_GROUP,
+    SUPPORT_MANAGER_PERMISSIONS,
     SUPPORT_PERMISSIONS,
 )
 
@@ -41,7 +42,11 @@ def test_current_user_reports_effective_role_and_only_support_permissions(
         "id": account.pk,
         "username": account.username,
         "role": expected,
-        "permissions": list(SUPPORT_PERMISSIONS),
+        "permissions": list(
+            SUPPORT_PERMISSIONS
+            if expected == "support_agent"
+            else SUPPORT_MANAGER_PERMISSIONS
+        ),
     }
     assert "private" in response.headers["Cache-Control"]
 

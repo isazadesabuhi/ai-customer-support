@@ -1,6 +1,6 @@
 # Documentation
 
-- [Architecture overview](architecture/overview.md), [frontend](architecture/frontend.md), [backend](architecture/backend.md), and [AI workflow](architecture/ai-pipeline.md)
+- [Architecture overview](architecture/overview.md), [frontend](architecture/frontend.md), [backend](architecture/backend.md), [AI workflow](architecture/ai-pipeline.md), [AI evaluation dataset](architecture/ai-evaluation-dataset.md), and [automated AI evaluation](architecture/ai-evaluation.md)
 - [Support data model](architecture/data-model.md)
 - [Authentication and authorization](architecture/authentication.md)
 - [LLM integration architecture](architecture/llm-integration.md)

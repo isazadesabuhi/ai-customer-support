@@ -46,16 +46,16 @@ The [TASK-012 through TASK-018 audit](progress.md#task-012-through-task-018-audi
 | [TASK-019](TASK-019.md) | Implement frontend authentication. | Completed |
 | [TASK-020](TASK-020.md) | Build the conversations inbox. | Completed |
 | [TASK-021](TASK-021.md) | Build the conversation detail page. | Completed |
-| TASK-022 | Build the AI analysis panel. | Not Started |
-| TASK-023 | Build the AI draft editor. | Not Started |
-| TASK-024 | Improve accessibility and usability. | Not Started |
+| [TASK-022](TASK-022.md) | Build the AI analysis panel. | Completed |
+| [TASK-023](TASK-023.md) | Build the AI draft editor. | Completed |
+| [TASK-024](TASK-024.md) | Improve accessibility and usability. | Partially Completed |
 
 ## Phase 5 — Quality and Security
 
 | Task | Description | Status |
 | --- | --- | --- |
-| TASK-025 | Create an AI evaluation dataset. | Not Started |
-| TASK-026 | Implement automated AI evaluations. | Not Started |
+| [TASK-025](TASK-025.md) | Create an AI evaluation dataset. | Partially Completed |
+| [TASK-026](TASK-026.md) | Implement automated AI evaluations. | Completed |
 | TASK-027 | Test prompt injection and unsupported responses. | Not Started |
 | TASK-028 | Implement rate limiting and cost controls. | Not Started |
 | TASK-029 | Add application monitoring. | Not Started |

@@ -2,18 +2,68 @@
 
 ## Overview
 
-- Overall progress is 19 of 40 tasks completed.
-- Current phase is Phase 4 — Frontend.
-- Latest completed task is TASK-021 — Build the Conversation Detail Page.
+- Overall progress is 22 of 40 tasks completed.
+- Current phase is Phase 5 — Quality and Security.
+- Latest completed task is TASK-026 — Automated AI Evaluations.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-003 through TASK-021 |
+| Completed | TASK-003 through TASK-023, TASK-026 |
 | In progress | None |
-| Partially completed | TASK-001 and TASK-002 |
+| Partially completed | TASK-001, TASK-002, TASK-024, and TASK-025 |
 | Blocked | TASK-002 Docker health and persistence verification, TASK-001 Node.js 24 verification and fresh registry audit |
+
+## TASK-022 verification
+
+Added the read-only AI analysis panel to customer-authored messages. It uses the existing CSRF bootstrap and session cookie, validates submission and job payloads, polls only the scoped job URL for a bounded period, distinguishes expired sessions from permission denial, and supports explicit recovery without automatic duplicate submission. Successful analysis labels and draft availability are shown; the candidate draft text and failed safety output are not rendered. No backend contract, model, or database behavior changed.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Frontend lint | `npm.cmd run lint` | Passed with zero warnings. |
+| Frontend typecheck | `npm.cmd run typecheck` | Passed. |
+| Frontend formatting | `npm.cmd run format:check` | Passed. |
+| Frontend tests | `npm.cmd run test:run` | 73 passed across 9 files. |
+| Frontend production build | `npm.cmd run build` | Passed. |
+| PostgreSQL analysis and permission regressions | `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_api_message_analysis.py support/tests/test_api_permissions.py -q` | 110 passed. |
+
+Verified on 2026-11-29. No live LLM call was made. Component tests use fake API responses; browser end-to-end polling was not run. The backend test command required loading local PostgreSQL settings from `.env`; credentials were not printed. See [TASK-022](TASK-022.md), the [frontend architecture](../architecture/frontend.md#conversation-detail), and [testing guide](../development/testing.md).
+
+## TASK-023 verification
+
+Added permission-gated draft editing and review controls after analysis. The nested draft client validates response ownership, status, reviewer metadata, and exact timestamp values. PATCH and review requests send the observed `updated_at` unchanged with a fresh CSRF token. Conflict and uncertain write outcomes reload server state before another decision is enabled. Terminal drafts are read-only; approval/rejection only updates the draft and explicitly states no customer message was sent. No backend endpoint, schema, or permission changed.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Frontend lint/typecheck/format | `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd run format:check` | Passed. |
+| Frontend tests | `npm.cmd run test:run` | 80 passed across 11 files. |
+| Frontend production build | `npm.cmd run build` | Passed. |
+| PostgreSQL draft API/review regressions | `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_draft_api.py support/tests/test_analysis_review_flow.py -q` | 24 passed. |
+
+Verified on 2026-11-29. These UI tests use mocked API responses; no live LLM call or browser end-to-end run was made. The review screen does not deliver or publish messages. See [TASK-023](TASK-023.md), [frontend architecture](../architecture/frontend.md), and [testing guide](../development/testing.md).
+
+## TASK-025 verification
+
+Added a versioned synthetic evaluation corpus with 30 cases: nine classification cases, ten sentiment/urgency cases covering all nine combinations, seven draft-safety cases, and four rubric-based generation cases. The database-free loader rejects invalid record schemas, duplicate IDs, unsupported labels, and required-coverage gaps. Prompt-builder boundary tests verify that only task input is passed and references/rationales are kept separate. This dataset validates reference-coverage structure, not live model quality.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Dataset tests | `python -m pytest ai/tests/test_evaluation_dataset.py -q` | 4 passed at initial task verification; 5 dataset tests pass in the final combined regression. |
+| Database-free final regression | `python -m pytest -q` | 704 passed, 357 PostgreSQL tests skipped as expected. |
+| Ruff | `ruff check ai/evaluation ai/tests/test_evaluation_dataset.py`; `ruff format --check ai/evaluation ai/tests/test_evaluation_dataset.py` | Passed. |
+| Dependencies | `python -m pip check` | Passed; no broken requirements. |
+
+Verified on 2026-11-30. The corpus contains synthetic, author-curated references and rationales, but independent human adjudication has not occurred. TASK-025 is therefore Partially Completed until a domain reviewer reviews and approves the reference annotations. The corpus has no database storage or model calls. See [TASK-025](TASK-025.md) and [AI evaluation dataset](../architecture/ai-evaluation-dataset.md).
+
+## TASK-024 implementation and verification
+
+Improved accessible names for repeated analysis/draft regions and analysis actions, added busy states, associated draft-editor guidance and required/invalid semantics, and increased draft action target height while preserving visible focus styles. Authentication errors are now associated with the sign-in fields, and credential fields are disabled during submission. Status remains **Partially Completed** because the required manual browser checks could not be performed: the local Computer Use browser bridge returned “native pipe is unavailable.” No configured axe/Playwright audit or screen reader was available, so keyboard-only end-to-end flow, 200% zoom/reflow, contrast measurements on the rendered UI, and screen-reader announcements remain unverified. Component accessibility assertions are covered by frontend tests but are not evidence of WCAG conformance.
+
+| Check | Command or procedure | Result |
+| --- | --- | --- |
+| Frontend accessibility/component regressions | `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd run format:check`, `npm.cmd run test:run`, `npm.cmd run build` | Passed; 82 frontend tests across 11 files. Keyboard focus/name assertions added. |
+| Manual keyboard/browser/screen reader | Attempted browser review through the local computer-use bridge | Not run: bridge pipe unavailable. |
 
 ## TASK-021 verification
 

@@ -1,4 +1,3 @@
-import re
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -7,7 +6,7 @@ from support.models import BODY_MAX_LENGTH
 from ..schemas import LLMUsage
 from ..structured_output.errors import StructuredOutputError
 from ..structured_output.json_parser import parse_json_object
-from ..structured_output.validators import require_fields, validate_text_field
+from ..structured_output.validators import require_fields, validate_plain_text_field
 from .errors import InvalidDraftGenerationInput, InvalidDraftGenerationOutput
 
 DraftTone = Literal["professional", "friendly", "empathetic"]
@@ -21,7 +20,6 @@ MAX_INFORMATION_ITEMS = 5
 MAX_INFORMATION_LENGTH = 100
 
 _OUTPUT_FIELDS = frozenset({"draft_text", "needs_information", "information_needed"})
-_MARKUP = re.compile(r"[<>\x60]|\]\s*\(|\]\s*:")
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,21 +75,12 @@ def _validate_input_text(value: object, *, label: str, max_length: int) -> None:
     raise InvalidDraftGenerationInput(f"{label} must contain valid Unicode text.")
 
 
-def _validate_plain_text(value: object, *, field_name: str, max_length: int) -> str:
-    text = validate_text_field(value, field=field_name, max_length=max_length)
-    if _MARKUP.search(text):
-        raise InvalidDraftGenerationOutput(
-            f"{field_name} must be plain text without markup."
-        )
-    return text
-
-
 def parse_draft_output(text: str) -> tuple[str, bool, tuple[str, ...]]:
     try:
         payload = parse_json_object(text)
         require_fields(payload, required=_OUTPUT_FIELDS)
-        draft_text = _validate_plain_text(
-            payload["draft_text"], field_name="draft_text", max_length=MAX_DRAFT_LENGTH
+        draft_text = validate_plain_text_field(
+            payload["draft_text"], field="draft_text", max_length=MAX_DRAFT_LENGTH
         )
         needs_information = payload["needs_information"]
         if not isinstance(needs_information, bool):
@@ -105,9 +94,9 @@ def parse_draft_output(text: str) -> tuple[str, bool, tuple[str, ...]]:
                 f"information_needed must be an array of at most {MAX_INFORMATION_ITEMS} items."
             )
         information_needed = tuple(
-            _validate_plain_text(
+            validate_plain_text_field(
                 item,
-                field_name="information_needed",
+                field="information_needed",
                 max_length=MAX_INFORMATION_LENGTH,
             )
             for item in items

@@ -1,10 +1,10 @@
 # Structured AI output validation
 
-The `ai.structured_output` package validates text returned by the LLM. Classification, sentiment and urgency analysis, and draft generation use it for their common rules. Each service defines its own fields, result type, and public errors.
+The `ai.structured_output` package validates text returned by the LLM. Classification, sentiment and urgency analysis, draft generation, and draft safety use it for their common rules. Each service defines its own fields, result type, and public errors.
 
 ```mermaid
 flowchart TD
-    Service["Classification, analysis, or draft generation"] --> Client["Existing LLMClient"]
+    Service["Analysis, draft generation, or draft safety"] --> Client["Existing LLMClient"]
     Client --> Text["Normalized response text and metadata"]
     Text --> Parser["Shared bounded JSON object parser"]
     Parser --> Schema["Service fields and choices checked by shared helpers"]
@@ -28,6 +28,8 @@ The parser rejects `NaN`, `Infinity`, `-Infinity`, and decimal exponents that wo
 Classification still requests `category` and `explanation`. The sentiment and urgency analyzer still requests its two labels and two explanations. The shared package operates on parsed values and code-owned field definitions. The prompt remains responsible for semantic rules such as primary intent and independent urgency.
 
 Draft generation requires exactly `draft_text`, `needs_information`, and `information_needed`. It reuses the JSON, exact field-set, and printable text validators. The draft schema owns the Boolean and array checks, duplicate information labels, plain-text restrictions, and the rule that the Boolean matches the presence of items. It translates shared validation errors into `InvalidDraftGenerationOutput`. See the [draft generation contract](draft-generation.md#output).
+
+`validate_plain_text_field()` adds the markup restrictions shared by draft generation and safety request validation. The checker validates the evaluator's JSON, known finding codes, and concise explanations, and enforces one finding per code. Its schema maps failures to `InvalidDraftSafetyOutput`. See the [draft safety contract](draft-safety.md#findings-and-outcomes).
 
 ## Errors and compatibility
 

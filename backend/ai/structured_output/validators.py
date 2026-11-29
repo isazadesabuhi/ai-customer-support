@@ -1,6 +1,9 @@
+import re
 from collections.abc import Collection, Mapping
 
 from .errors import InvalidOutputField, InvalidOutputShape
+
+_MARKUP = re.compile(r"[<>\x60]|\]\s*\(|\]\s*:")
 
 
 def require_fields(
@@ -48,3 +51,11 @@ def validate_text_field(value: object, *, field: str, max_length: int) -> str:
             f"Output field '{field}' must be nonblank printable text of at most {max_length} characters.",
         )
     return value
+
+
+def validate_plain_text_field(value: object, *, field: str, max_length: int) -> str:
+    """Apply the shared single-line plain-text rules for draft content."""
+    text = validate_text_field(value, field=field, max_length=max_length)
+    if _MARKUP.search(text):
+        raise InvalidOutputField(field, f"{field} must be plain text without markup.")
+    return text

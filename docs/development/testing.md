@@ -95,4 +95,8 @@ Input cases cover Unicode, limits, optional facts, languages, and tones. Prompt 
 
 Command tests exercise offline validation and the live path with a fake. Mocked examples verify request construction and result handling. Live language, tone, factual accuracy, and resistance to prompt injection require separate evaluation. Manual live verification is opt-in and potentially billable. See the [local command](setup.md#exercise-draft-generation).
 
+## Draft safety tests
+
+From `backend/`, run `python -m pytest ai/tests/test_draft_safety.py` with the project virtual environment active. The suite uses fake provider results to check local validation, protected prompt roles, strict finding schemas, advisory outcomes, provider failures, and the human-review indicator. Cases include both a request for a password and a reminder to keep it private. These fixtures verify how the application handles findings. Semantic accuracy and prompt-injection resistance need separate evaluation. See the [draft safety architecture](../architecture/draft-safety.md).
+
 Add Playwright for end-to-end flows once the frontend and API communicate.

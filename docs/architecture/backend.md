@@ -52,6 +52,8 @@ The `ai` package provides a typed synchronous client, an OpenAI Responses adapte
 
 `CustomerResponseDraftGenerator` accepts one message, controlled language and tone settings, and optional caller-supplied business facts. It returns a typed draft in memory with a code-controlled human-review requirement. The three service commands default to offline validation. See the [draft generation architecture](draft-generation.md).
 
+`DraftSafetyChecker` evaluates a supplied candidate against the customer request and optional evidence. The application derives an advisory outcome from validated findings. The checker runs independently and every draft still requires human review. See the [draft safety architecture](draft-safety.md).
+
 `ai.structured_output` centralizes bounded JSON parsing and shared field, enum, and text checks. Each AI service defines its own schema and maps validation failures to its own output error. See the [structured-output validation architecture](structured-output-validation.md).
 
 ## Migrations

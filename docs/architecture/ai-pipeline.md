@@ -1,13 +1,45 @@
-# Planned AI workflow
+# AI analysis workflow
 
-The roadmap introduces these stages over several tasks. TASK-001 contains documentation for the workflow.
+`AIWorkflow` runs four existing services synchronously for one customer message. Each service can still be used independently.
 
-1. Receive a customer message.
-2. Classify the customer's intent.
-3. Detect sentiment and urgency.
-4. Select relevant company policy.
-5. Generate a draft response.
-6. Validate the draft.
-7. Submit the draft to a support agent for review.
+```mermaid
+flowchart LR
+    Input["Validated customer message"] --> Classification["Classify"]
+    Classification --> Tone["Analyze sentiment and urgency"]
+    Tone --> Generate["Generate candidate"]
+    Generate --> Safety["Check draft safety"]
+    Safety -->|Pass| Review["Draft for human review"]
+    Safety -->|Flagged| Withhold["Analysis and findings"]
+    Classification -.-> Fail["Typed workflow failure"]
+    Tone -.-> Fail
+    Generate -.-> Fail
+    Safety -.-> Fail
+```
 
-Human review is the approval boundary. Policy selection, provider calls, and validation will need separate tests and failure handling when implemented. See the [AI engineering notes](../ai/README.md).
+## Request and composition
+
+`AIWorkflow.run()` accepts a `DraftGenerationRequest`. The request reuses the existing checks for a nonblank customer message of at most 10,000 characters, supported reply language and tone, and optional verified context of at most 4,000 characters. Classification and sentiment/urgency receive only the customer message. Generation receives the typed request, and the checker receives the candidate text, the same verified facts, and the expected language. Facts stay in the user-role data used by the respective services.
+
+`get_ai_workflow()` applies the existing provider configuration when explicitly called and shares one LLM client across the four stages. Each output-token cap is limited by both its own stage limit and the configured client limit. Callers can also use `AIWorkflow.from_client()` with an explicitly supplied client and its token limit, or inject the four stage callables directly for tests. Importing the workflow needs no provider credentials.
+
+## Results and failures
+
+`AIWorkflowResult` contains typed classification, sentiment/urgency, and checker results. It preserves the normalized metadata, including generation usage and request ID when a candidate is withheld. An absent token count remains unknown. The checker outcome is also available on the workflow result.
+
+| Checker outcome | Workflow result |
+| --- | --- |
+| `pass` | Includes the in-memory draft with mandatory human review. |
+| `needs_review` or `blocked` | Includes analysis and finding codes with fixed summaries. The draft field is empty. Fixed summaries prevent evaluator quotations from exposing candidate text. |
+
+A stage failure stops the workflow. `AIWorkflowError` gives callers the stage, category, and provider retryability flag using safe values. For example, if draft generation succeeds and the checker times out, the workflow raises a `draft_safety` and `timeout` error and returns no draft. Error messages exclude provider responses and source text.
+
+| Failure | Example |
+| --- | --- |
+| `invalid_input` | The workflow receives an untyped request. |
+| `configuration` | Provider credentials or model configuration are missing. |
+| `invalid_output` | A stage rejects malformed provider output. |
+| `timeout` | The provider times out. |
+| `provider_unavailable` | The provider rejects credentials or rate limits the request. |
+| `internal` | A stage raises an unexpected error. |
+
+The successful path makes four logical model calls. Latency accumulates across stages and the adapter can make bounded physical retries for each call. The workflow has no separate timeout, retry, repair, or fallback loop. It returns in-memory results. HTTP integration and persistence belong to TASK-014. See the [workflow tests](../development/testing.md#ai-workflow-tests), [LLM infrastructure](llm-integration.md), and [task roadmap](../tasks/roadmap.md).

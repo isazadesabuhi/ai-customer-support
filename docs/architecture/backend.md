@@ -54,6 +54,8 @@ The `ai` package provides a typed synchronous client, an OpenAI Responses adapte
 
 `DraftSafetyChecker` evaluates a supplied candidate against the customer request and optional evidence. The application derives an advisory outcome from validated findings. The checker runs independently and every draft still requires human review. See the [draft safety architecture](draft-safety.md).
 
+`AIWorkflow` invokes all four stages in order, stops on a typed failure, and withholds flagged drafts. Provider configuration loads when the workflow factory is called. The workflow returns an in-memory result for future endpoint integration. See the [AI workflow](ai-pipeline.md).
+
 `ai.structured_output` centralizes bounded JSON parsing and shared field, enum, and text checks. Each AI service defines its own schema and maps validation failures to its own output error. See the [structured-output validation architecture](structured-output-validation.md).
 
 ## Migrations

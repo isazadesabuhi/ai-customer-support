@@ -99,4 +99,8 @@ Command tests exercise offline validation and the live path with a fake. Mocked 
 
 From `backend/`, run `python -m pytest ai/tests/test_draft_safety.py` with the project virtual environment active. The suite uses fake provider results to check local validation, protected prompt roles, strict finding schemas, advisory outcomes, provider failures, and the human-review indicator. Cases include both a request for a password and a reminder to keep it private. These fixtures verify how the application handles findings. Semantic accuracy and prompt-injection resistance need separate evaluation. See the [draft safety architecture](../architecture/draft-safety.md).
 
+## AI workflow tests
+
+Run `python -m pytest ai/tests/test_workflow.py` from `backend/`. Injected stage doubles verify ordering, input routing, and stopping behaviour. A scripted fake client also runs through the real stage constructors and checks that each stage respects the configured output-token limit and retains optional metadata. The suite covers candidate withholding even when a finding quotes the proposed draft, and verifies safe error information when later stages fail. Tests require no provider credentials or database access. See the [AI workflow](../architecture/ai-pipeline.md).
+
 Add Playwright for end-to-end flows once the frontend and API communicate.

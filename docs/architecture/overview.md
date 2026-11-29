@@ -12,7 +12,7 @@ flowchart TD
     API["Conversation and message API"]
     Support["Support models and migrations"]
     Database["PostgreSQL 17"]
-    Workflow["AI orchestration (planned)"]
+    Workflow["AI analysis workflow"]
     Safety["Standalone draft safety and quality checker"]
     Classifier["Customer message classifier"]
     Classify["Opt-in classification management command"]
@@ -33,10 +33,11 @@ flowchart TD
     API --> Support
     Support --> Database
     Backend -.-> Workflow
-    Workflow -.-> Classifier
-    Workflow -.-> Analyzer
-    Workflow -.-> Draft
-    Workflow -.-> Safety
+    Workflow --> Classifier
+    Workflow --> Analyzer
+    Workflow --> Draft
+    Workflow --> Safety
+    Workflow --> Review
     Classify --> Classifier
     Classifier --> LLM
     Classifier --> Validation
@@ -55,4 +56,4 @@ flowchart TD
 
 Keeping the two applications in one Git repository lets a future change to an API contract include the server, client, tests, and documentation in one review. See the [initial architecture decisions](../decisions/README.md).
 
-Classification, sentiment and urgency analysis, draft generation, and draft safety checks use the same LLM client and validation layer. See the [LLM integration architecture](llm-integration.md), [structured-output validation](structured-output-validation.md), [classification architecture](message-classification.md), [sentiment and urgency architecture](sentiment-urgency.md), [draft generation architecture](draft-generation.md), and [draft safety architecture](draft-safety.md).
+Classification, sentiment and urgency analysis, draft generation, and draft safety checks use the same LLM client and validation layer. A synchronous workflow runs these services in sequence and returns a draft for human review only when the safety check passes. See the [AI workflow](ai-pipeline.md), [LLM integration architecture](llm-integration.md), and [structured-output validation](structured-output-validation.md).

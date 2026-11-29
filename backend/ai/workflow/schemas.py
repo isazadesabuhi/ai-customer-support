@@ -1,0 +1,30 @@
+from dataclasses import dataclass
+
+from ..classification.schemas import ClassificationResult
+from ..draft_generation import DraftGenerationResult
+from ..draft_safety import DraftSafetyOutcome, DraftSafetyResult
+from ..schemas import LLMUsage
+from ..sentiment_urgency.schemas import SentimentUrgencyResult
+
+
+@dataclass(frozen=True, slots=True)
+class DraftStageMetadata:
+    prompt_version: str
+    provider: str
+    model: str | None
+    usage: LLMUsage | None
+    provider_request_id: str | None
+    finish_reason: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class AIWorkflowResult:
+    classification: ClassificationResult
+    sentiment_urgency: SentimentUrgencyResult
+    draft_metadata: DraftStageMetadata
+    safety: DraftSafetyResult
+    draft: DraftGenerationResult | None
+
+    @property
+    def outcome(self) -> DraftSafetyOutcome:
+        return self.safety.outcome

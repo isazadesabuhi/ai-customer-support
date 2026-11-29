@@ -2,18 +2,33 @@
 
 ## Overview
 
-- Overall progress is 10 of 40 tasks completed.
-- Current phase is Phase 2 — LLM Fundamentals.
-- Latest completed task is TASK-012 — AI Response Safety and Quality Checks.
+- Overall progress is 11 of 40 tasks completed.
+- Current phase is Phase 3 — AI Workflow.
+- Latest completed task is TASK-013 — Implement AI Orchestration.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-003 through TASK-012 |
+| Completed | TASK-003 through TASK-013 |
 | In progress | None |
 | Partially completed | TASK-001 and TASK-002 |
 | Blocked | TASK-002 Docker health and persistence verification, TASK-001 Node.js 24 verification and fresh registry audit |
+
+## TASK-013 verification
+
+`AIWorkflow` runs classification, sentiment and urgency analysis, draft generation, and draft safety checks in sequence. It returns an in-memory draft for human review when the safety check passes, withholds flagged drafts, and stops on typed stage failures. See the [AI workflow architecture](../architecture/ai-pipeline.md).
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Django, database, and migrations | `python manage.py check`, `python manage.py check_database`, `python manage.py makemigrations --check --dry-run` | Passed on PostgreSQL port 5433. No migration changes detected. |
+| Workflow tests | `python -m pytest ai/tests/test_workflow.py` | 26 passed. |
+| All AI tests | `python -m pytest ai/tests` | 576 passed. |
+| Database-free suite | `python -m pytest` | 671 passed, 267 skipped by design. |
+| PostgreSQL regression | `python -m pytest -m postgres --ds=config.postgres_test_settings` | 267 passed, 671 deselected. Verified isolated database creation and teardown. |
+| Backend quality and dependencies | `ruff check .`, `ruff format --check .`, `python -m pip check` | Passed. |
+
+Verified on 2026-11-29 with mocked inference. Tests verify stage order, token limits, metadata preservation, candidate withholding, and sanitized failures. Live inference and cumulative latency remain unmeasured.
 
 ## TASK-012 verification
 
@@ -247,4 +262,4 @@ Minimatch `11.0.1` is the first patched release. TypeScript ESLint `8.73.0` adop
 
 ## Next planned task
 
-TASK-013 — Implement AI Orchestration will connect classification, sentiment and urgency, draft generation, and draft safety checks. See the [canonical roadmap](roadmap.md).
+TASK-014 — Create the AI Analysis Endpoint will connect the workflow to an authenticated API and persist successful results. See the [canonical roadmap](roadmap.md).

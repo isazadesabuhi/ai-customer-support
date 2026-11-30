@@ -2,7 +2,7 @@
 
 ## Overview
 
-- Overall progress is 28 of 40 tasks completed.
+- Overall progress is 29 of 40 tasks completed.
 - Current phase is Phase 6 — Production and Portfolio.
 - Latest completed roadmap task is TASK-031 — Configure Continuous Integration.
 
@@ -10,10 +10,10 @@
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-001, TASK-003 through TASK-023, TASK-026 through TASK-031 |
+| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031 |
 | In progress | None |
-| Partially completed | TASK-002, TASK-024, TASK-025, TASK-032, and TASK-033 |
-| Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary); TASK-002 Docker stop/start persistence verification |
+| Partially completed | TASK-024, TASK-025, TASK-032, and TASK-033 |
+| Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary) |
 
 Historical task entries reflect their recorded verification dates. The current TASK-001 state and any later resolution are recorded in its latest follow-up section below.
 
@@ -541,7 +541,7 @@ Verified on 2026-11-24. Once PostgreSQL became reachable, all required TASK-003 
 
 The current schema holds one analysis per message. Email format, text length, and the analysis sender rule are checked at the model validation boundary. See the [support data model](../architecture/data-model.md#indexes-and-integrity).
 
-## TASK-002 verification
+## TASK-002 earlier verification attempt
 
 Compose defines PostgreSQL 17.12 with a loopback port, a named volume, and a readiness check. Django uses validated PostgreSQL settings and provides `check_database`. PostgreSQL integration tests are opt-in and use a reserved test database.
 
@@ -559,6 +559,26 @@ Compose defines PostgreSQL 17.12 with a loopback port, a named volume, and a rea
 | Frontend regression | `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd run test:run`, `npm.cmd run build` | Passed on Node.js 25.2.1. Vitest passed 1 test. |
 
 Docker CLI 29.6.2 and Compose 5.3.1 were available. Both the default and Docker Desktop Linux engine pipes were absent after attempting to start Desktop. A healthy service is needed to verify the bootstrap role, successful queries, framework migrations, the PostgreSQL integration test, and persistence after stop/start.
+
+## TASK-002 follow-up verification (2026-11-30)
+
+The earlier Docker-unavailable result above is historical and was superseded by an isolated verification after Docker became available. No Compose, database, model, or migration changes were necessary. Verification ran against a separate `task002-pg-persist-20261130` Compose project using PostgreSQL 17.12, its own named volume, synthetic credentials, and loopback port 55439. The existing AI Customer Support and Drawtrail services were not stopped or changed.
+
+| Check | Command or procedure | Result |
+| --- | --- | --- |
+| Isolated service and volume | `docker compose -p task002-pg-persist-20261130 -f compose.yaml up -d --wait db`; inspect container/volume labels | Passed; PostgreSQL 17.12 became healthy with its separately labeled persistent volume. |
+| Application role and invalid password | Psycopg query of current role and `pg_roles`; connect once with an intentionally wrong password | Passed; `task002_app` was not a superuser, had the intended `CREATEDB` capability for test database provisioning, and the invalid password was rejected. |
+| Django connectivity and migrations | `manage.py check`; `manage.py check_database`; `manage.py migrate --noinput`; `manage.py makemigrations --check --dry-run` | Passed; existing migrations applied, query succeeded, and no model changes were detected. |
+| Stop/start persistence | Commit a synthetic probe row; `docker compose stop db`; `start db`; wait healthy; query the exact row | Passed; identifier and contents matched the committed values. `check_database` succeeded after restart. |
+| Container recreation persistence | `docker compose up -d --force-recreate --wait db`; verify container ID changed, volume label stayed the same, then query the row | Passed; the container was recreated, the same isolated volume was attached, and the exact row remained. Django connectivity succeeded. |
+| Database-free backend tests | `python -m pytest -m "not postgres" -q --basetemp=.task-cache\\pytest-task002-dbfree -p no:cacheprovider` | 764 passed, 368 deselected. |
+| PostgreSQL backend tests | `python -m pytest -m postgres --ds=config.postgres_test_settings -q --basetemp=.task-cache\\pytest-task002-postgres -p no:cacheprovider` | 368 passed, 764 deselected in 87.85 seconds. |
+| Quality and dependency checks | `ruff check .`; `ruff format --check .`; `python -m pip check` | Passed; all checks passed, 176 Python files were already formatted, and no broken requirements were found. |
+| Cleanup and existing services | Compose ownership-label check, `docker compose down` (without `-v`), then remove only the verified disposable volume; inspect existing Compose projects | Passed; only the disposable project and its volume were removed. Both pre-existing projects and their volumes remained present; their containers were healthy. |
+| Pull-request CI | GitHub Actions run 46526381327 | Passed; all eight jobs succeeded, including PostgreSQL 17 tests. |
+| Merge and post-merge check | GitHub PR #9 and main-branch CI | Pending merge and post-merge CI verification. |
+
+All database and password values used for this test were synthetic and process-local; they were not logged or committed. No frontend files, support data, credentials, or database migrations were changed. No live LLM requests were made.
 
 ## TASK-001 historical verification (2026-11-23)
 
@@ -634,4 +654,4 @@ ESLint 9.39.5 currently emits npm's deprecation warning. The installed Next.js R
 
 ## Next planned task
 
-The roadmap continues with partially completed TASK-032. TASK-002, TASK-024, and TASK-025 retain their existing partially completed statuses.
+The roadmap continues with partially completed TASK-032. TASK-024 and TASK-025 remain partially completed.

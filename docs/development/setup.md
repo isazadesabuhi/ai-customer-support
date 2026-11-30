@@ -229,7 +229,7 @@ Poll the returned location until the job reports `succeeded` or `failed`. A subm
 
 ## Stop and restart PostgreSQL
 
-Stop Django, then run `docker compose stop db` from the repository root. `docker compose up -d --wait db` starts it again with the same `postgres_data` volume. To verify persistence, run `showmigrations` before and after the stop/start cycle. The same migration entries should remain checked. Deleting the volume permanently removes the local database and its migration history. Keep the volume during routine shutdown.
+Stop Django, then run `docker compose stop db` from the repository root. `docker compose up -d --wait db` starts it again with the same `postgres_data` volume. The named volume retains database contents across both stop/start and container recreation, provided the volume is preserved. To verify persistence, run `showmigrations` before and after the stop/start cycle. The same migration entries should remain checked. Deleting the volume permanently removes the local database and its migration history. Keep the volume during routine shutdown; do not use `down -v` or volume-prune commands as routine cleanup.
 
 ## Local configuration
 

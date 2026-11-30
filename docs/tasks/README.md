@@ -7,6 +7,7 @@
 | [Specification template](TASK-TEMPLATE.md) | Engineering requirements, contracts, acceptance criteria, and a test plan for one task. |
 | [Repository instructions](../../AGENTS.md) | Stable engineering rules for work in this repository. |
 | [TASK-031 — Continuous integration](TASK-031.md) | Automated backend, frontend, dependency, and secret verification. |
+| [TASK-032 — Deploy the application](TASK-032.md) | Production images, example release topology, deployment requirements, and verification gates. |
 
 ## Stage 1 — Specification
 

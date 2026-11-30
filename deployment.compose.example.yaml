@@ -1,0 +1,116 @@
+# Single-host example for an external TLS reverse proxy and managed PostgreSQL.
+# It does not create PostgreSQL or configure a public TLS endpoint.
+x-backend-environment: &backend-environment
+  DJANGO_ENV: production
+  DJANGO_DEBUG: "false"
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY through a secret manager}
+  DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:?Set explicit API hostnames}
+  DJANGO_FRONTEND_ORIGINS: ${DJANGO_FRONTEND_ORIGINS:?Set the exact HTTPS frontend origin}
+  DJANGO_SECURE_SSL_REDIRECT: "true"
+  DJANGO_HSTS_SECONDS: ${DJANGO_HSTS_SECONDS:-31536000}
+  DJANGO_HSTS_INCLUDE_SUBDOMAINS: ${DJANGO_HSTS_INCLUDE_SUBDOMAINS:-false}
+  DJANGO_HSTS_PRELOAD: ${DJANGO_HSTS_PRELOAD:-false}
+  DJANGO_TRUST_X_FORWARDED_PROTO: ${DJANGO_TRUST_X_FORWARDED_PROTO:-false}
+  APP_LOG_LEVEL: ${APP_LOG_LEVEL:-INFO}
+  POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB}
+  POSTGRES_USER: ${POSTGRES_USER:?Set the least-privilege application role}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Inject POSTGRES_PASSWORD through a secret manager}
+  DB_HOST: ${DB_HOST:?Set the private managed PostgreSQL hostname}
+  DB_PORT: ${DB_PORT:-5432}
+  DB_CONN_MAX_AGE: ${DB_CONN_MAX_AGE:-60}
+  DB_SSLMODE: ${DB_SSLMODE:-verify-full}
+  DB_SSLROOTCERT: ${DB_SSLROOTCERT:-}
+  LLM_PROVIDER: ${LLM_PROVIDER:-openai}
+  OPENAI_MODEL: ${OPENAI_MODEL:?Set a supported OPENAI_MODEL}
+  LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-30}
+  LLM_MAX_RETRIES: ${LLM_MAX_RETRIES:-2}
+  LLM_MAX_OUTPUT_TOKENS: ${LLM_MAX_OUTPUT_TOKENS:-500}
+  AI_ANALYSIS_RATE_LIMIT_PER_MINUTE: ${AI_ANALYSIS_RATE_LIMIT_PER_MINUTE:-5}
+  AI_ANALYSIS_MAX_REQUESTS_PER_USER_PER_DAY: ${AI_ANALYSIS_MAX_REQUESTS_PER_USER_PER_DAY:-20}
+  AI_ANALYSIS_MAX_REQUESTS_PER_DAY: ${AI_ANALYSIS_MAX_REQUESTS_PER_DAY:-100}
+  AI_ANALYSIS_MAX_OUTPUT_TOKENS_PER_DAY: ${AI_ANALYSIS_MAX_OUTPUT_TOKENS_PER_DAY:-500000}
+
+services:
+  api:
+    image: ai-customer-support-api:deployment
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      <<: *backend-environment
+      # Production settings currently validate a key in every Django process,
+      # but API requests and release commands do not call the provider.
+      OPENAI_API_KEY: startup-validation-only-no-provider-access
+    ports:
+      - "127.0.0.1:${DEPLOY_API_PORT:-8000}:8000"
+    volumes:
+      - staticfiles:/app/staticfiles
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "manage.py", "check_database"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+
+  migrate:
+    image: ai-customer-support-api:deployment
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    profiles: [release]
+    environment:
+      <<: *backend-environment
+      OPENAI_API_KEY: startup-validation-only-no-provider-access
+    volumes:
+      - staticfiles:/app/staticfiles
+    command:
+      [
+        "sh",
+        "-c",
+        "python manage.py migrate --noinput && python manage.py provision_support_roles && python manage.py collectstatic --noinput",
+      ]
+    restart: "no"
+    healthcheck:
+      disable: true
+
+  worker:
+    image: ai-customer-support-api:deployment
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      <<: *backend-environment
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?Inject OPENAI_API_KEY through a secret manager}
+    command: ["python", "manage.py", "run_analysis_worker"]
+    restart: unless-stopped
+    # The API image's TCP health probe is not meaningful for a worker process.
+    # Worker liveness is not exposed until a real heartbeat exists.
+    healthcheck:
+      disable: true
+
+  frontend:
+    image: ai-customer-support-frontend:deployment
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:?Set the HTTPS API base URL before building}
+    ports:
+      - "127.0.0.1:${DEPLOY_FRONTEND_PORT:-3000}:3000"
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+volumes:
+  staticfiles:

@@ -1,0 +1,15 @@
+.env*
+!.env.example
+.git/
+node_modules/
+.next/
+out/
+dist/
+build/
+coverage/
+.turbo/
+.vite/
+.vitest/
+*.tsbuildinfo
+next-env.d.ts
+*.log

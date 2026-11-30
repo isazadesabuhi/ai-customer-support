@@ -132,6 +132,20 @@ See the [observability architecture](../architecture/observability.md) and [moni
 
 See the [local session walkthrough](setup.md#inspect-the-api-locally) and the [API reference](../api/endpoints.md).
 
+## Deployment images and Compose example
+
+The provider-neutral deployment example builds containers but does not provision hosting, a database, TLS, a domain, backups, or secrets. See the [deployment guide](../deployment/README.md) and [TASK-032](../tasks/TASK-032.md).
+
+| Symptom | Resolution |
+| --- | --- |
+| Compose reports a missing deployment variable | Configure the variable from `docs/deployment/production.env.example` in the protected deployment environment, then rerun `docker compose -f deployment.compose.example.yaml config --quiet`. Do not paste resolved secrets into tickets or logs. |
+| Frontend image build fails because `NEXT_PUBLIC_API_BASE_URL` is empty | Supply the exact public HTTPS API base URL as a build-time variable. It is embedded in the browser bundle and must never contain a secret. |
+| API image health is healthy but API service is not ready | Image liveness checks only that Gunicorn accepts a local TCP connection. The Compose health check runs Django's PostgreSQL connection query; verify private DB reachability, role credentials, and TLS without downgrading certificate checks. |
+| API redirects repeatedly to HTTPS behind a TLS proxy | Configure the trusted proxy to overwrite forwarded-scheme headers. Enable `DJANGO_TRUST_X_FORWARDED_PROTO` only when requests cannot bypass that proxy. |
+| Release operation fails | Stop the release, preserve the current application and database, inspect the sanitized migration/role/static collection error, and correct the authorized environment before retrying. Do not retry destructive recovery against live data without an approved backup/restore plan. |
+| Worker is not processing queued analyses | API readiness does not measure worker liveness. Inspect the worker process and restricted operational logs; no worker health endpoint is included in the example. |
+| Images build but public access does not work | The example publishes services on host loopback only. Configure a separately managed TLS reverse proxy and DNS in the authorized environment; local builds are not a deployment. |
+
 ## PostgreSQL and Docker Compose
 
 Run Compose commands from the repository root and Django commands from `backend/`.

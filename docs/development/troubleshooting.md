@@ -161,6 +161,7 @@ Run Compose commands from the repository root and Django commands from `backend/
 | Test database permission is denied | Use the Compose-provisioned role with `CREATEDB` and opt in with `--ds=config.postgres_test_settings`. Verify the loopback target and keep the reserved name for tests. |
 | Migration fails or appears pending | Confirm connectivity, inspect `python manage.py showmigrations` and `python manage.py migrate --plan`, then correct the reported error and rerun `migrate`. |
 | Changing passwords in `.env` has no effect | The image runs initialization only on an empty data directory. For an existing local volume, restore the matching values or use a PostgreSQL admin session and psql's `\password` prompt to rotate the app role's password, then update `.env` and reload the shell. Preserve the volume during troubleshooting. |
+| Data appears missing after a Compose change | Check `docker compose ps`, the resolved project name, and the mounted volume with `docker inspect`. Compose project names determine named-volume names. Do not remove or recreate an unfamiliar volume; `docker compose down -v` and `docker volume prune` delete persistent database data. |
 
 ## Windows npm install recovery
 

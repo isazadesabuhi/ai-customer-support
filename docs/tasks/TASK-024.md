@@ -107,12 +107,12 @@ The browser and automated checks below are engineering evidence, not a WCAG conf
 | Browser zoom | Manually used Chrome 158.0.8127.37 at the actual 200% browser zoom setting on /demo. The single-column content and controls remained readable and no horizontal scrollbar was visible. The 200% check was not applied to the authenticated flow. |
 | Contrast | Rendered active control-boundary minimum was 4.76:1. Focused textarea outline was 5.36:1 at 2px. Axe found no text-contrast violations in the scanned states. Inactive controls are excluded from WCAG 1.4.11's non-text contrast requirement; not every hover/disabled combination was manually sampled. |
 | Browser accessibility tree | Native Chrome exposed the page title, main and navigation landmarks, headings, named controls, and status content. This inspection is not a screen-reader test. |
-| Screen reader | Not verified. NVDA was not installed/configured and this environment cannot observe spoken output. Complete the procedure below before marking TASK-024 Completed. |
+| Screen reader | Not verified. NVDA is not installed. Windows Narrator is installed, but this session's Windows browser-control host is unavailable and exposes no audio capture, so its spoken output could not be observed. Complete the procedure below before marking TASK-024 Completed. |
 | Backend integration | Playwright intercepted API calls with synthetic responses. Django session cookies, real backend authorization, and database-persisted approval were not exercised in this browser session; their existing backend tests remain separate evidence. |
 
 ### Remaining manual verification
 
-TASK-024 remains **Partially Completed** until a supported screen reader/browser pairing is tested. Using a Windows workstation with NVDA and Chrome or Firefox:
+TASK-024 remains **Partially Completed** until a supported screen reader/browser pairing is tested. NVDA was not found on the development machine. Windows Narrator is present, but no speech was verified: the UI-control host was unavailable during the follow-up check. On a Windows workstation with Narrator and Chrome or Firefox (or with NVDA installed):
 
 1. Start the frontend and backend using the setup guide; use only a synthetic support account and isolated test data.
 2. With NVDA active, verify page titles and landmark/heading navigation on sign-in, inbox, detail, and /demo.

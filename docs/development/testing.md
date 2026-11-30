@@ -2,6 +2,8 @@
 
 Small automated checks catch configuration and rendering regressions before a developer has to run both apps. Formatting checks keep layout consistent, linting flags problematic patterns, and type checking validates TypeScript contracts. Tests exercise behavior.
 
+The [GitHub Actions CI workflow](ci.md) runs backend checks on Python 3.12–3.14, a separate PostgreSQL suite, frontend checks on Node.js 24.22.3, and dependency and secret scans for pull requests targeting `main`. It uses synthetic database credentials and fake LLM clients. The workflow does not make checks mandatory by itself; that is controlled by repository branch-protection settings.
+
 ## Runtime configuration tests
 
 From `backend/`, run `python -m pytest tests/test_secret_key.py tests/test_browser_security.py tests/test_database_settings.py` for environment validation, production HTTPS/host/origin policy, PostgreSQL TLS/connection reuse, and local development compatibility. Production checks use synthetic values; never print or commit real keys. `python manage.py check --deploy` may warn that HSTS subdomains and preload are disabled. Those flags remain deployment-specific opt-ins because enabling them affects subdomains and browser preload commitments.

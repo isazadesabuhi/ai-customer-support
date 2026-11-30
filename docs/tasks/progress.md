@@ -2,15 +2,15 @@
 
 ## Overview
 
-- Overall progress is 26 of 40 tasks completed.
+- Overall progress is 27 of 40 tasks completed.
 - Current phase is Phase 6 — Production and Portfolio.
-- Latest completed task is TASK-030 — Prepare Production Configuration.
+- Latest completed task is TASK-031 — Configure Continuous Integration.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-003 through TASK-023, TASK-026 through TASK-030 |
+| Completed | TASK-003 through TASK-023, TASK-026 through TASK-031 |
 | In progress | None |
 | Partially completed | TASK-001, TASK-002, TASK-024, and TASK-025 |
 | Blocked | TASK-002 Docker stop/start persistence verification, TASK-001 Node.js 24 verification and frontend development-dependency remediation |
@@ -38,6 +38,14 @@ Production settings now fail closed for missing/weak secrets, missing or wildcar
 | Documentation links and diff | Repository-local Markdown-link validation excluding ignored caches; `git diff --check` | Passed; all local Markdown targets resolve and no whitespace errors detected. |
 
 Verification used synthetic configuration values only. No production deployment, proxy, hosted database, real customer data, or paid LLM call was used. `manage.py check --deploy` is not warning-free by design; the deployment guide explains the HSTS choices. TASK-001, TASK-002, TASK-024, and TASK-025 remain partially completed.
+
+## TASK-031 — Configure Continuous Integration
+
+Implemented on `feature/task-031-ci-cd` after TASK-030 PR #3 merged. The workflow defines backend checks on Python 3.12–3.14, PostgreSQL 17 integration, frontend checks on Node.js 24.22.3, dependency audits, full-history Gitleaks scanning, and the aggregate `CI / All checks` status. Workflows use read-only repository permissions, synthetic database credentials, and no LLM or deployment secrets.
+
+PR #4 is verified by successful GitHub Actions run [46486559281](https://github.com/isazadesabuhi/ai-customer-support/actions/runs/46486559281) (2026-11-30): all eight jobs passed. Database-free tests reported 764 passed and 368 deselected on each supported Python version; PostgreSQL reported 368 passed and 764 deselected; frontend Vitest reported 89 passed across 11 files. Ruff lint/format, Django checks, migration consistency, dependency checks, frontend lint/format/typecheck/build, Python dependency audit, npm audit at the configured high-severity threshold, and secret scan all passed. Python audit found no known vulnerabilities after updating `idna` to 3.15. npm still reports seven moderate development-dependency findings; the configured check intentionally fails only for high or critical findings. No paid LLM calls were made.
+
+The first hosted run exposed the incorrect setup-python SHA; the next run exposed the `idna` advisory and a PostgreSQL test role configured as a superuser. These were fixed: the action pin now matches the official release, `idna` is pinned to 3.15, and CI provisions a separate non-superuser application test role. A later role-provisioning command quoting issue was also corrected before the successful run. The GitHub integration cannot read repository branch protection (HTTP 403), so whether `CI / All checks` is enforced as a required merge check remains unverified. TASK-031 is Completed against its acceptance criteria; the enforcement limitation is recorded in the [CI guide](../development/ci.md#merge-protection). No paid LLM calls were made.
 
 ## TASK-029 verification
 

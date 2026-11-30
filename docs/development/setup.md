@@ -26,6 +26,8 @@ Check `node --version`, `npm --version` (`npm.cmd --version` in PowerShell), and
 
 The [frontend manifest](../../frontend/package.json) pins direct dependencies and the [npm lockfile](../../frontend/package-lock.json) records the resolved graph. The [runtime requirements](../../backend/requirements/base.txt) and [development requirements](../../backend/requirements/dev.txt) pin Python packages and their transitive dependencies. Platform markers select Windows-only dependencies.
 
+The resolved TypeScript ESLint toolchain is 8.74.0, which uses patched `minimatch` 11.0.10. Keep the lockfile authoritative and use `npm ci` for clean installs. ESLint 9.39.5 is currently marked deprecated by its publisher; the configured Next.js React, import, and JSX accessibility plugins still declare peer support through ESLint 9, so this project does not force an incompatible ESLint 10 upgrade. See [TASK-001 verification](../tasks/progress.md#task-001-verification-update-2026-11-30).
+
 ## Windows launchers
 
 After the one-time [Windows PowerShell setup](#windows-powershell), double-click either file in the repository folder. Each opens its own terminal. Double-click both to run both apps.

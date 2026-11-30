@@ -4,20 +4,22 @@
 
 - Overall progress is 27 of 40 tasks completed.
 - Current phase is Phase 6 — Production and Portfolio.
-- Latest completed task is TASK-031 — Configure Continuous Integration.
+- Latest completed roadmap task is TASK-031 — Configure Continuous Integration.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
 | Completed | TASK-003 through TASK-023, TASK-026 through TASK-031 |
-| In progress | None |
-| Partially completed | TASK-001, TASK-002, TASK-024, TASK-025, TASK-032, and TASK-033 |
-| Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary); TASK-002 Docker stop/start persistence verification; TASK-001 development dependency advisory remediation |
+| In progress | TASK-001 |
+| Partially completed | TASK-002, TASK-024, TASK-025, TASK-032, and TASK-033 |
+| Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary); TASK-002 Docker stop/start persistence verification |
+
+Historical task entries reflect their recorded verification dates. The current TASK-001 state and any later resolution are recorded in its latest follow-up section below.
 
 ## TASK-030 implementation
 
-Production configuration was implemented on `feature/task-030-production-configuration` after verifying TASK-029 is merged into `origin/main`. Outstanding TASK-001 Node.js runtime/development-dependency remediation, TASK-002 Docker persistence verification, TASK-024 accessibility review, and TASK-025 independent label review remain open; the latter two do not block configuration work. TASK-002 persistence evidence and TASK-001 supported-runtime verification remain deployment prerequisites for TASK-032.
+At the time of TASK-030 verification, TASK-001 Node.js runtime/development-dependency remediation was still open alongside TASK-002 Docker persistence verification, TASK-024 accessibility review, and TASK-025 independent label review. The later TASK-001 follow-up is recorded below. TASK-002 persistence evidence and the other unresolved task criteria remain subject to the deployment dependency review for TASK-032.
 
 The existing login-attempt throttle uses a process-local cache. Deployment guidance constrains the API to one process or a separately verified shared edge limiter until an application-level shared limiter exists. No production host, domain, or deployment credentials are configured.
 
@@ -34,10 +36,10 @@ Production settings now fail closed for missing/weak secrets, missing or wildcar
 | Database and migrations | `manage.py check_database`; `manage.py makemigrations --check --dry-run` | PostgreSQL query succeeded; no model changes detected. Docker reports the local database healthy. Container restart persistence was not tested to avoid interrupting running local processes. |
 | Ruff and Python dependencies | `ruff check .`; `ruff format --check .`; `python -m pip check` | Passed; 176 Python files formatted; no broken requirements. |
 | Frontend regression | `npm.cmd run lint`; `typecheck`; `format:check`; `test:run`; `build` | Passed on Node.js 25.2.1 and npm 11.6.4; 11 test files / 89 tests passed; production build succeeded. |
-| npm advisory audit | `npm.cmd audit --audit-level=high`; `npm.cmd audit --omit=dev --audit-level=high` | Runtime dependency audit found 0 vulnerabilities. Full tree reported 7 moderate entries for one minimatch advisory in the ESLint/TypeScript development dependency chain; no high or critical finding. TASK-001 remains partial pending Node.js 24 verification and same-major development dependency remediation/reverification. |
+| npm advisory audit | `npm.cmd audit --audit-level=high`; `npm.cmd audit --omit=dev --audit-level=high` | At this verification, the runtime dependency tree had 0 vulnerabilities and the full tree reported 7 moderate entries for one minimatch advisory in the ESLint/TypeScript development dependency chain. TASK-001 was still open at that time; the advisory was later resolved as recorded below. |
 | Documentation links and diff | Repository-local Markdown-link validation excluding ignored caches; `git diff --check` | Passed; all local Markdown targets resolve and no whitespace errors detected. |
 
-Verification used synthetic configuration values only. No production deployment, proxy, hosted database, real customer data, or paid LLM call was used. `manage.py check --deploy` is not warning-free by design; the deployment guide explains the HSTS choices. TASK-001, TASK-002, TASK-024, and TASK-025 remain partially completed.
+Verification used synthetic configuration values only. No production deployment, proxy, hosted database, real customer data, or paid LLM call was used. `manage.py check --deploy` is not warning-free by design; the deployment guide explains the HSTS choices. TASK-001 was partially complete at that time; its follow-up is recorded below. TASK-002, TASK-024, and TASK-025 remain partially completed.
 
 ## TASK-031 — Configure Continuous Integration
 
@@ -558,7 +560,7 @@ Compose defines PostgreSQL 17.12 with a loopback port, a named volume, and a rea
 
 Docker CLI 29.6.2 and Compose 5.3.1 were available. Both the default and Docker Desktop Linux engine pipes were absent after attempting to start Desktop. A healthy service is needed to verify the bootstrap role, successful queries, framework migrations, the PostgreSQL integration test, and persistence after stop/start.
 
-## TASK-001 verification
+## TASK-001 historical verification (2026-11-23)
 
 Reverified on 2026-11-23 using Windows, the existing Python 3.12.10 virtual environment, Node.js 25.2.1, and npm 11.6.4. Frontend checks ran on Node.js 25.2.1. The required Node.js 24 LTS runtime was unavailable in this session.
 
@@ -596,11 +598,40 @@ All paths start at `eslint-config-next@16.4.6`. The TypeScript ESLint packages a
 
 Minimatch `11.0.1` is the first patched release. TypeScript ESLint `8.73.0` adopts `minimatch@^11.0.1` and fits the Next.js lint config's existing `^8.56.0` range. Updating the TypeScript ESLint packages together is a same-major remediation. Forcing minimatch 11 into the old parser's `^10.2.2` range would cross a major-version boundary outside its declared compatibility. The candidate release was checked against package metadata. Its installation and audit still need verification. [TypeScript ESLint 8.73.0 parser dependency](https://github.com/typescript-eslint/typescript-eslint/blob/v8.73.0/packages/typescript-estree/package.json)
 
-## TASK-001 known issues
+## TASK-001 follow-up before completion
 
-- Repeat the frontend install and verification on Node.js 24 LTS and run a fresh registry audit. See the [Windows recovery steps](../development/troubleshooting.md#windows-npm-install-recovery).
-- ESLint 9.39.5 is end of life. ESLint 10 is supported by ESLint upstream, but the installed import, React, and JSX accessibility plugins declare peers only through ESLint 9. Move to ESLint 10 with a Next.js lint configuration whose plugin peers support it, then verify a clean install and lint on Node.js 24. [ESLint version support](https://eslint.org/version-support/) · [ESLint 10 migration guide](https://eslint.org/docs/latest/use/migrate-to-10.0.0)
+- The following verification and remediation supersede the partial status recorded in the 2026-11-23 entry.
+
+## TASK-001 verification update (2026-11-30)
+
+TASK-001's previously open runtime and vulnerability checks now pass. The project was verified from `fix/task-001-toolchain-dependencies`, based on `origin/main` at `78efddc315fec490b80f2f4dfa7d9949a727849e`. Frontend commands ran in a disposable Docker container using Node.js 24.22.3 and npm 11.19.1; the host's Node.js 25.2.1 installation was not changed. The Python environment was Python 3.12.10 in the existing Windows virtual environment. No paid LLM calls were made. GitHub Actions and merge verification remain pending, so TASK-001 is **In Progress** until those gates pass.
+
+The fresh npm audit found one moderate advisory, GHSA-g3hv-75wg-m249, through `eslint-config-next@16.4.6 → typescript-eslint@8.64.0 → @typescript-eslint/typescript-estree@8.64.0 → minimatch@10.2.6`. `npm update typescript-eslint` updated the compatible TypeScript ESLint family to 8.74.0 and `minimatch` to 11.0.10. The lockfile was regenerated by npm, then a clean `npm ci` was verified on Node.js 24.22.3. The post-update audit reports zero vulnerabilities (0 low, moderate, high, or critical). No advisory suppressions, overrides, or audit-threshold changes were introduced.
+
+| Check | Command or procedure | Result |
+| --- | --- | --- |
+| Runtime versions | Node container `node --version`; `npm --version` | Node.js v24.22.3; npm 11.19.1. Host Node.js 25.2.1 was not used for frontend verification. |
+| Reproducible frontend install | `npm ci` in a clean Node 24.22.3 container | Passed; 460 packages installed from the lockfile. |
+| Frontend lint | `npm run lint` | Passed. |
+| Frontend formatting | `npm run format:check` | Passed. |
+| Frontend typecheck | `npm run typecheck` | Passed. |
+| Frontend tests | `npm run test:run` | 12 files and 96 tests passed. |
+| Frontend production build | `npm run build` | Passed; Next.js generated all routes. |
+| Development server | `npm run dev -- --hostname 0.0.0.0 --port 3000`, HTTP probe in Node container | Passed; `/` returned HTTP 200 with the expected support workspace title. |
+| Production server | `npm run start -- --hostname 0.0.0.0 --port 3000`, HTTP probe after build | Passed; `/` returned HTTP 200. |
+| Frontend audit | `npm audit --json` | Passed; 0 vulnerabilities across 561 resolved dependencies. |
+| Backend dependencies | `.venv/Scripts/python.exe -m pip check` | Passed; no broken requirements. |
+| Backend lint and format | `.venv/Scripts/ruff.exe check .`; `.venv/Scripts/ruff.exe format --check .` | Passed; 176 Python files already formatted. |
+| Django and database | `manage.py check`; `manage.py check_database` | Passed; PostgreSQL connection and query succeeded. |
+| Migration consistency | `manage.py makemigrations --check --dry-run` | Passed; no changes detected. |
+| Database-free backend tests | `python -m pytest -m "not postgres" -q --basetemp=.task-cache/pytest-task001-dbfree -p no:cacheprovider` | 764 passed, 368 deselected. The first attempt encountered a Windows permission error in pytest's shared temp path; rerun with a project-local isolated temp directory passed. |
+| PostgreSQL backend tests | `python -m pytest -m postgres --ds=config.postgres_test_settings -q --basetemp=.task-cache/pytest-task001-postgres -p no:cacheprovider` | 368 passed, 764 deselected. |
+| Git hygiene | `git diff --check`; tracked-secret check; Markdown-link validation | Passed; no whitespace errors, tracked local `.env`, or broken local Markdown targets in the modified documentation. |
+
+The CI workflow already pins Node.js 24.22.3. Its prior successful TASK-031 run verifies the hosted Node 24 checks separately; the current branch's PR checks remain to be run. An independent reviewer inspected the current specification, diff, and status consistency and found no confirmed issues. The dependency update is lockfile-only; direct frontend dependencies and application code are unchanged.
+
+ESLint 9.39.5 currently emits npm's deprecation warning. The installed Next.js React, import, and JSX accessibility plugins declare peer compatibility only through ESLint 9, while the ESLint 10 major is outside those ranges. The project therefore retains the supported current peer set rather than force an incompatible major; no vulnerable packages remain. Revisit ESLint 10 when the configured plugins publish compatible peer ranges.
 
 ## Next planned task
 
-TASK-030 — Prepare production configuration is the next task in roadmap order. See the [canonical roadmap](roadmap.md). Before production-readiness work, review the outstanding requirements for partially completed TASK-001, TASK-002, TASK-024, and TASK-025 and determine which block deployment acceptance.
+After TASK-001's required PR and merge checks pass, the roadmap continues with partially completed TASK-032. TASK-002, TASK-024, and TASK-025 retain their existing partially completed statuses.

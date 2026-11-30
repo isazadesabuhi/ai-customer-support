@@ -182,6 +182,8 @@ Expect the public HTTPS registry and `strict-ssl` set to `true`. If the ping fai
 
 After the ping succeeds, install from the existing lockfile and run the checks.
 
+If `npm audit` reports the `minimatch` advisory under `typescript-eslint`, inspect the dependency path with `npm explain minimatch`. The supported `eslint-config-next` range accepts the TypeScript ESLint 8 line; update that dependency resolution with `npm update typescript-eslint`, then run `npm ci`, the frontend checks, and a fresh `npm audit`. Do not add a `minimatch` override across an incompatible major range or lower the audit threshold. The current lockfile resolves TypeScript ESLint 8.74.0 and `minimatch` 11.0.10. ESLint 10 should not be selected until the configured plugins declare compatible peer ranges.
+
 ```powershell
 npm.cmd ci
 npm.cmd run lint

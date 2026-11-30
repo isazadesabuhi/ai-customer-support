@@ -12,8 +12,8 @@
 | --- | --- |
 | Completed | TASK-003 through TASK-023, TASK-026 through TASK-031 |
 | In progress | None |
-| Partially completed | TASK-001, TASK-002, TASK-024, TASK-025, TASK-032, and TASK-033 |
-| Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary); TASK-002 Docker stop/start persistence verification; TASK-001 development dependency advisory remediation |
+| Partially completed | TASK-001, TASK-002, TASK-024, TASK-025, TASK-032, TASK-033, and TASK-034 |
+| Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary); TASK-034 pull-request integration (TASK-033 is not merged and the connected GitHub integration denied PR creation); TASK-002 Docker stop/start persistence verification; TASK-001 development dependency advisory remediation |
 
 ## TASK-030 implementation
 
@@ -75,6 +75,12 @@ Implemented a standalone Next.js `/demo` route with three developer-authored fic
 Frontend verification on 2026-11-30 used Node.js 25.2.1 and npm 11.6.4 (the project baseline is Node.js 24 LTS): lint passed; Prettier passed; typecheck passed; 12 Vitest files and 96 tests passed; the optimized Next.js production build passed and listed `/demo` as statically prerendered. `Invoke-WebRequest http://localhost:3000/demo` returned HTTP 200 with the expected title and simulation banner from the already-running local development server. A component unmount/remount test verifies that page-local edits and decisions return to their initial fixture state. The Computer Use browser bridge could not connect, so real-browser keyboard/viewport interaction and accessibility checks remain unverified. No hosted public URL, deployment isolation, or public visitor behavior has been verified because TASK-032 still lacks an authorized host, domain, credentials, and cost boundary. TASK-033 is therefore **Partially Completed**; do not describe the local route as a live public demo. Browser reload behavior was not manually observed.
 
 Commit `fb9fcc4` was pushed to `feature/task-033-public-demo`. Draft pull-request creation through the connected GitHub integration returned HTTP 403 (`Resource not accessible by integration`); no pull request was created and no merge was attempted. Creating a PR requires GitHub integration permission or manual creation after access is available.
+
+## TASK-034 — Portfolio documentation
+
+Reworked the root README into a portfolio introduction covering the support problem, implemented features, technology stack, architecture, access boundaries, AI workflow, safety limits, quotas, monitoring, local setup, deployment status, and roadmap. Added `docs/portfolio/README.md` as a technical tour of asynchronous processing, human review, engineering trade-offs, verification evidence, and known limitations. Updated the documentation index. The content explicitly says the app is not hosted, the `/demo` route is local and simulated, annotations remain due independent review, accessibility verification is incomplete, and model accuracy is not established.
+
+Documentation verification on 2026-11-30: local Markdown links in the changed README, portfolio, task, roadmap, and progress documents resolved; Prettier passed for the rewritten root README, portfolio page, and TASK-034 specification; `git diff --check` passed. No application code changed, so backend or frontend behavioral suites were not rerun for TASK-034. The task branch is based on `feature/task-033-public-demo` so portfolio statements match the demo implementation, while keeping TASK-034 changes in separate commits. TASK-033 has no pull request because the GitHub integration returned HTTP 403, so TASK-034 cannot yet be proposed as a clean, independent PR to `main`. TASK-034 is **Partially Completed** pending authorized PR integration; no merge or deployment is claimed.
 
 ## TASK-029 verification
 

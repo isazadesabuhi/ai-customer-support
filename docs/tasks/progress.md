@@ -12,8 +12,8 @@
 | --- | --- |
 | Completed | TASK-003 through TASK-023, TASK-026 through TASK-031 |
 | In progress | None |
-| Partially completed | TASK-001, TASK-002, TASK-024, and TASK-025 |
-| Blocked | TASK-002 Docker stop/start persistence verification, TASK-001 Node.js 24 verification and frontend development-dependency remediation |
+| Partially completed | TASK-001, TASK-002, TASK-024, TASK-025, and TASK-032 |
+| Blocked | TASK-032 real deployment (no authorized host, domain, credentials, or cost boundary); TASK-002 Docker stop/start persistence verification; TASK-001 development dependency advisory remediation |
 
 ## TASK-030 implementation
 
@@ -46,6 +46,27 @@ Implemented on `feature/task-031-ci-cd` after TASK-030 PR #3 merged. The workflo
 PR #4 is verified by successful GitHub Actions run [46486559281](https://github.com/isazadesabuhi/ai-customer-support/actions/runs/46486559281) (2026-11-30): all eight jobs passed. Database-free tests reported 764 passed and 368 deselected on each supported Python version; PostgreSQL reported 368 passed and 764 deselected; frontend Vitest reported 89 passed across 11 files. Ruff lint/format, Django checks, migration consistency, dependency checks, frontend lint/format/typecheck/build, Python dependency audit, npm audit at the configured high-severity threshold, and secret scan all passed. Python audit found no known vulnerabilities after updating `idna` to 3.15. npm still reports seven moderate development-dependency findings; the configured check intentionally fails only for high or critical findings. No paid LLM calls were made.
 
 The first hosted run exposed the incorrect setup-python SHA; the next run exposed the `idna` advisory and a PostgreSQL test role configured as a superuser. These were fixed: the action pin now matches the official release, `idna` is pinned to 3.15, and CI provisions a separate non-superuser application test role. A later role-provisioning command quoting issue was also corrected before the successful run. The GitHub integration cannot read repository branch protection (HTTP 403), so whether `CI / All checks` is enforced as a required merge check remains unverified. TASK-031 is Completed against its acceptance criteria; the enforcement limitation is recorded in the [CI guide](../development/ci.md#merge-protection). No paid LLM calls were made.
+
+## TASK-032 — Deployment preparation
+
+Verified 2026-11-30. TASK-032 is **Partially Completed**. Added non-root API/worker and Next.js production images using immutable base-image digests, an external-PostgreSQL Compose example, a release-only migration/role-provisioning/static-collection operation, and deployment documentation. The API image liveness check is a local TCP probe; the Compose API health check verifies PostgreSQL readiness. The frontend image health check returns a successful local page response. No hosting provider, domain, deployment credentials, deployment cost boundary, production database, or public URL is configured, so deployment, TLS, browser session/CSRF, data durability and restore, worker execution/recovery, quota behavior, and rollback remain unverified. No paid provider calls or external resources were used.
+
+| Check | Command or procedure | Result |
+| --- | --- | --- |
+| Compose configuration | `docker compose -f deployment.compose.example.yaml config --quiet` with synthetic values; repeat with required variables removed | Passed with synthetic values; missing required values correctly caused non-zero failure and listed missing keys. |
+| Production image builds | `docker compose -f deployment.compose.example.yaml build` | Passed for API/worker and frontend images. |
+| API runtime smoke | Synthetic `docker run`, `docker inspect`, logs, then stop/remove | Passed as UID/GID 10001; Gunicorn started without the prior `/app/.gunicorn` permission error and image liveness became healthy. |
+| Frontend runtime smoke | Synthetic container, loopback HTTP request, then stop/remove | Passed as non-root `node`; health became healthy and `/` returned HTTP 200. |
+| Django checks | `manage.py check` | Passed. |
+| Production deploy check | `manage.py check --deploy` with synthetic production settings | Passed with two expected warnings: HSTS subdomains and preload remain opt-in. |
+| PostgreSQL and migrations | `manage.py check_database`; `manage.py makemigrations --check --dry-run` | Passed; connection/query succeeded and no model changes detected. |
+| Database-free regression | `python -m pytest -m "not postgres" -q --basetemp=..\\.task-cache\\pytest-task032-dbfree -p no:cacheprovider` | 764 passed, 368 deselected. |
+| PostgreSQL regression | `python -m pytest -m postgres --ds=config.postgres_test_settings -q --basetemp=..\\.task-cache\\pytest-task032-pg -p no:cacheprovider` | 368 passed, 764 deselected. |
+| Python quality/dependencies | `ruff check .`; `ruff format --check .`; `python -m pip check`; `python -m pip_audit -r requirements/base.txt` | Passed; 176 Python files formatted, no broken requirements, and no known vulnerabilities in pinned runtime requirements. |
+| Frontend regression | `npm.cmd run lint`; `format:check`; `typecheck`; `test:run`; `build` | Passed; 89 tests in 11 files. |
+| Real hosted deployment | Provider console/browser/operations | Not run: no provider, domain, credentials, or cost authorization is present. |
+
+An initial API image probe exposed an unwritable Gunicorn control-socket directory, fixed by assigning `/app` to the unprivileged user. The first HTTP health probe was unsuitable behind HTTPS redirection and host validation; it was replaced with image-level TCP liveness, while Compose checks database readiness directly. Review also caught that the backend image's TCP health probe would incorrectly apply to the worker and one-shot release command; Compose now disables it for those services because no worker heartbeat exists. The real provider key is restricted to the worker, with a non-secret placeholder used by API/release processes to satisfy existing startup validation. Compose configuration assertions verify this boundary. This is a same-session critical review, not an isolated external review. The [deployment guide](../deployment/README.md) contains the operator checklist; TASK-032 must not be marked Completed until a real authorized deployment and its operational gates are verified. No task after TASK-032 was started.
 
 ## TASK-029 verification
 

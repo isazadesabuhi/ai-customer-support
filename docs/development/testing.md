@@ -19,6 +19,10 @@ Run each command from its app directory. Use `npm.cmd` and `.\.venv\Scripts\pyth
 
 The frontend and database-free suites run without services or database credentials. Plain `python -m pytest` uses a dummy database backend and skips the marked PostgreSQL tests. Run `ruff check .` and `ruff format --check .` alongside the backend tests.
 
+## Deployment image checks
+
+From the repository root, render the example deployment Compose configuration and build the API/worker and frontend images with synthetic values for every required variable. Never put real secrets in a committed file or print resolved configuration. `docker compose -f deployment.compose.example.yaml config --quiet` validates interpolation; `docker compose -f deployment.compose.example.yaml build` builds the image targets. Local container smoke tests can confirm a non-root runtime and health probe, but cannot verify a real TLS proxy, production database, session cookies, worker recovery, quota enforcement, backup/restore, or public reachability. Those checks require the authorized target and are tracked in [TASK-032](../tasks/TASK-032.md).
+
 ## Frontend authentication tests
 
 From `frontend/`, run `npm.cmd run test:run`. Mocked fetch tests cover the Django CSRF bootstrap, credentialed login and current-user requests, anonymous versus unavailable session checks, malformed responses, CSRF failures, retries, logout outcomes, and the sign-in component states. These tests do not require a Django server, real credentials, or a session cookie. They verify the browser request contract, while the backend session and CSRF behavior remains covered by the [authentication tests](../../backend/accounts/tests/test_session_security.py).

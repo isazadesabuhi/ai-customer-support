@@ -1,8 +1,10 @@
 # Production configuration and deployment boundary
 
-TASK-030 establishes production Django settings but does not select a hosting
-provider or deploy the application. TASK-032 must verify real hosting, database
-persistence, browser authentication, frontend connectivity, and worker behavior.
+TASK-030 establishes production Django settings. TASK-032 adds provider-neutral
+container images and an example single-host Compose topology. No hosting provider
+has been selected and no live deployment has been performed. Real hosting,
+database persistence, browser authentication, frontend connectivity, and worker
+behavior still require verification in an authorized environment.
 
 ## Process topology
 
@@ -17,10 +19,20 @@ flowchart LR
     Worker -->|bounded configured calls| LLM[Configured LLM provider]
 ```
 
-The repository does not yet provide production container images, a hosting
-provider manifest, a reverse proxy, managed secret integration, or a deployment
-pipeline. The local Compose file is for PostgreSQL development and must not be
-treated as a production stack.
+The repository includes [backend](../../backend/Dockerfile) and
+[frontend](../../frontend/Dockerfile) production images and an illustrative
+[Compose topology](../../deployment.compose.example.yaml). It runs the API,
+worker, migration operation, and frontend against an externally managed
+PostgreSQL database. The example binds published application ports to host
+loopback and assumes a separately configured TLS reverse proxy. It is not a
+provider deployment manifest, secret manager, backup policy, or public TLS
+configuration, and must not be treated as a deployed production stack.
+
+The images use non-root runtime users and immutable base-image digests. The API
+image's health check verifies process liveness using a local TCP connection;
+the Compose API health check verifies PostgreSQL readiness through Django. The
+frontend health check requests its local page. None of these checks confirms
+that the worker is processing jobs or that the LLM provider is available.
 
 ## Environment configuration
 
@@ -46,16 +58,71 @@ commitment. Do not enable HSTS subdomains or preload until
 every subdomain is permanently HTTPS. Production PostgreSQL uses persistent
 connections with health checks; `DB_CONN_MAX_AGE` accepts 0–3600 seconds.
 
+## Build and release example
+
+Builds require Docker and a Node.js API base URL at frontend build time. Compose
+requires the production variables listed in
+[production.env.example](production.env.example). Use the file as a names and
+defaults reference only; inject actual secret values through the target
+platform's secret facility or a protected deployment environment. Do not copy
+real credentials into a committed `.env` file.
+
+The example also accepts these deployment-specific variables:
+
+| Variable | Requirement | Purpose |
+| --- | --- | --- |
+| `NEXT_PUBLIC_API_BASE_URL` | Required; exact public HTTPS API base URL | Embedded in the frontend image at build time; public browser configuration, never a secret. |
+| `DEPLOY_API_PORT` | Optional; defaults to `8000` | Host loopback port forwarded to the API container. |
+| `DEPLOY_FRONTEND_PORT` | Optional; defaults to `3000` | Host loopback port forwarded to the frontend container. |
+
+The root environment reference supplies the database name/user/password and
+host, production Django security settings, LLM model settings, and TASK-028
+request/token limits. Required values have no insecure Compose defaults. The
+provider key is required only for the worker service in this example.
+
+From the repository root, render and build with the deployment environment
+configured:
+
+```powershell
+docker compose -f deployment.compose.example.yaml config --quiet
+docker compose -f deployment.compose.example.yaml build
+```
+
+Run the explicit release operation only after reviewing the migration plan and
+confirming the target database and backup/recovery procedure:
+
+```powershell
+docker compose -f deployment.compose.example.yaml --profile release run --rm migrate
+```
+
+The release command applies migrations, provisions the support roles, and
+collects Django static files into the named `staticfiles` volume. Then start the
+API, worker, and frontend services on the private Compose network:
+
+```powershell
+docker compose -f deployment.compose.example.yaml up -d api worker frontend
+```
+
+Arrange external routing through the authorized TLS proxy. If Django admin
+static files are exposed, make the shared volume available to the trusted proxy
+or a dedicated static server. The example does not provision PostgreSQL, TLS, a
+domain, backups, or a service manager. Do not run these commands against
+production before an authorized target exists and release procedures are
+reviewed.
+
 ## Startup and operations
 
-Before serving traffic, install pinned requirements, run `manage.py check
---deploy`, apply reviewed migrations, provision support roles, run `collectstatic
---noinput`, and verify `manage.py check_database`. The platform must serve the
-collected static directory if Django admin/static assets are later enabled; the
-application does not configure Django's development server as a static server.
+Before serving traffic, run `manage.py check --deploy`, apply reviewed
+migrations, provision support roles, run `collectstatic --noinput`, and verify
+`manage.py check_database`. The example release operation runs those database
+and static collection commands. The application does not configure the Django
+development server as a static server; if the admin/static interface is
+exposed, configure the trusted proxy or a dedicated static server to serve the
+collected directory.
 
-Run the API with a production WSGI/ASGI server selected by the deployment
-platform. Run the separate worker with:
+The example API image uses Gunicorn with one process and four threads, matching
+the documented constraint that the login-attempt throttle is process-local.
+Run the separate worker with:
 
 ```text
 python manage.py run_analysis_worker
@@ -64,11 +131,13 @@ python manage.py run_analysis_worker
 The worker uses PostgreSQL job leases and the existing quota reservations. The
 LLM settings are validated at Django startup through the existing schema, but the
 SDK client remains lazy and startup/readiness do not call the provider. Set
-`LLM_PROVIDER`, `OPENAI_API_KEY`, `OPENAI_MODEL`, timeout,
-retry, output-token, and `AI_ANALYSIS_*` reservation limits in the worker and API
-environments. Quotas are shared in PostgreSQL and are token/request reservations,
-not estimated monetary costs. The provider key should be available only to the
-processes that need to run AI stages.
+`LLM_PROVIDER`, `OPENAI_MODEL`, timeout, retry, output-token, and `AI_ANALYSIS_*`
+reservation limits in the worker and API environments. The Compose example
+places the real `OPENAI_API_KEY` only in the worker; API and release commands use
+a non-secret startup-validation placeholder because current production settings
+require a nonempty key in every Django process. No LLM client is constructed in
+those processes by the deployment example. Quotas are shared in PostgreSQL and
+are token/request reservations, not estimated monetary costs.
 
 The current login-attempt throttle uses a process-local cache. Until that is
 replaced by a shared atomic limiter, run a single Django API process (threads in
@@ -84,16 +153,23 @@ retention in the deployment log sink. See [observability](../architecture/observ
 
 ## Deployment prerequisites and limitations
 
-- TASK-001 still needs a fresh supported Node.js 24 dependency/runtime audit.
+- TASK-001's Node.js 24 runtime is exercised by hosted CI. Its outstanding
+  development dependency advisory remediation and fresh audit remain tracked.
 - TASK-002 still needs Docker health and persistence verification for local
   Compose; production PostgreSQL requires independent persistence and restore
   evidence from the chosen host.
-- No hosting provider, domain, credentials, deployment URL, or cost budget has
-  been authorized or configured.
+- No hosting provider, domain, deployment credentials, deployment URL, or cost
+  budget has been authorized or configured. Therefore the example images and
+  Compose topology are locally verified preparation only.
 - TASK-024 accessibility verification and TASK-025 independent evaluation-label
   review remain partial and are not represented as complete here.
 - HSTS, reverse-proxy behavior, real browser cookies, database recovery, worker
-  restart behavior, and production migrations require verification in TASK-032.
+  restart behavior, public reachability, and production migrations remain
+  unverified until an authorized host is available. Production settings still
+  validate a nonempty LLM key at startup for each Django process; the example
+  limits the actual provider credential to the worker and supplies non-secret
+  placeholders to the API and release operation. Revisit this workaround if
+  runtime configuration validation is later separated from provider access.
 
 See [TASK-030](../tasks/TASK-030.md) for the configuration scope and
 [roadmap](../tasks/roadmap.md) for the deployment sequence.

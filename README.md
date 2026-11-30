@@ -8,9 +8,9 @@ The frontend provides Django session sign-in, a status-filtered paginated inbox,
 
 | Area | In the repository | Planned |
 | --- | --- | --- |
-| Frontend | Next.js App Router, React, TypeScript, Tailwind CSS, ESLint, Prettier, Vitest, React Testing Library, session sign-in, conversations inbox and detail | Analysis, draft review, Playwright |
-| Backend | Django REST Framework, session authentication, support roles, conversation and message APIs, PostgreSQL analysis queue and worker, draft editing and review APIs, fictional sample data | Rate limiting and monitoring |
-| AI | OpenAI text client, classification, sentiment and urgency, shared output validation, draft generation and safety checks, orchestration, internal execution metadata | Evaluation and prompt-injection testing |
+| Frontend | Next.js App Router, React, TypeScript, Tailwind CSS, ESLint, Prettier, Vitest, React Testing Library, session sign-in, conversations inbox and detail | Full manual accessibility verification, broader browser suite |
+| Backend | Django REST Framework, session authentication, support roles, conversation and message APIs, PostgreSQL analysis queue and worker, draft editing and review APIs, fictional sample data, rate limits and monitoring | Hosted deployment |
+| AI | OpenAI text client, classification, sentiment and urgency, shared output validation, draft generation and safety checks, orchestration, internal execution metadata | Independent evaluation-label review and live accuracy evaluation |
 
 ## Repository
 
@@ -35,7 +35,7 @@ The [sentiment and urgency command](docs/development/setup.md#exercise-sentiment
 
 The [draft generation command](docs/development/setup.md#exercise-draft-generation) validates a fictional request offline and supports explicitly opted-in live generation for human review. All three services apply the [shared structured-output rules](docs/architecture/structured-output-validation.md) before returning typed results.
 
-Production-oriented Django configuration is in progress. The [deployment guide](docs/deployment/README.md) describes the validated settings and the remaining requirements for a real hosted deployment; no public deployment is currently claimed.
+Production-aware Django settings and provider-neutral container images are available. The [deployment guide](docs/deployment/README.md) includes an example Compose topology and the remaining requirements for a real hosted deployment; no public deployment is currently claimed.
 
 ## Roadmap and documentation
 

@@ -64,6 +64,10 @@ New AI jobs reserve per-user and global daily request capacity and a conservativ
 
 The backend emits privacy-filtered JSON events for HTTP requests, AI job and stage lifecycles, provider retries/failures, and quota rejections. Request IDs are server-generated and returned in `X-Request-ID`. Public liveness and database readiness checks are mounted under `/api/health/`; an operator-only management command summarizes persisted jobs, stages, usage, and quotas. This layer does not provide a worker heartbeat, alerting, or an external metrics service. See the [observability architecture](observability.md).
 
+## Production containers
+
+The provider-neutral [API Dockerfile](../../backend/Dockerfile) runs Gunicorn as a non-root user and the [frontend Dockerfile](../../frontend/Dockerfile) runs the Next.js standalone server as the non-root Node user. The example [Compose deployment](../../deployment.compose.example.yaml) keeps PostgreSQL external, separates API, worker, and frontend processes, and provides a release-only migration, support-role provisioning, and static collection command. Container builds and local health probes have been verified, but no host, TLS proxy, production database, or public deployment has been verified. See the [deployment guide](../deployment/README.md).
+
 ## Migrations
 
 `makemigrations` generates versioned migration files from model changes. `migrate` applies existing migration operations and tracks them in the target database's `django_migrations` table. `showmigrations` displays that history. Review and version migration files because schema changes can lock tables or require compatible application deployments. The support app's initial migration adds its tables alongside the existing Django framework tables.

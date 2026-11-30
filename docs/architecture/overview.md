@@ -78,3 +78,5 @@ Keeping the two applications in one Git repository lets a future change to an AP
 Classification, sentiment and urgency analysis, draft generation, and draft safety checks use the same LLM client and validation layer. A synchronous workflow runs these services in sequence and returns a draft for human review only when the safety check passes. See the [AI workflow](ai-pipeline.md), [LLM integration architecture](llm-integration.md), and [structured-output validation](structured-output-validation.md).
 
 The backend also provides lightweight application observability through safe JSON events, request correlation, health/readiness routes, and a database-backed operator snapshot. See the [observability architecture](observability.md).
+
+Provider-neutral production container images and a single-host Compose example separate the Next.js server, Django API, database-backed worker, and explicit release operation. The example expects an external PostgreSQL service, a trusted TLS proxy, and secret injection from the deployment environment. It has been built and smoke-tested locally but is not a public deployment. See the [deployment guide](../deployment/README.md).

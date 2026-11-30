@@ -70,9 +70,23 @@ def test_cors_is_limited_to_api_paths():
 
 @pytest.fixture
 def runtime_environment(monkeypatch):
-    monkeypatch.delenv("DJANGO_FRONTEND_ORIGINS", raising=False)
+    for name in (
+        "DJANGO_FRONTEND_ORIGINS",
+        "DJANGO_ALLOWED_HOSTS",
+        "DJANGO_HSTS_SECONDS",
+        "DJANGO_HSTS_INCLUDE_SUBDOMAINS",
+        "DJANGO_HSTS_PRELOAD",
+        "DJANGO_SECURE_SSL_REDIRECT",
+        "DJANGO_TRUST_X_FORWARDED_PROTO",
+    ):
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("DJANGO_ENV", "production")
-    monkeypatch.setenv("DJANGO_SECRET_KEY", "test-only-signing-key")
+    monkeypatch.setenv("DJANGO_SECRET_KEY", "Ab3$xyZ!9Q@p" * 5)
+    monkeypatch.setenv("DJANGO_ALLOWED_HOSTS", "support.example.test")
+    monkeypatch.setenv("DJANGO_FRONTEND_ORIGINS", "https://app.example.test")
+    monkeypatch.setenv("LLM_PROVIDER", "openai")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-only-placeholder-key")
+    monkeypatch.setenv("OPENAI_MODEL", "gpt-4o-mini")
     monkeypatch.setenv("POSTGRES_DB", "support_example")
     monkeypatch.setenv("POSTGRES_USER", "support_user")
     monkeypatch.setenv("POSTGRES_PASSWORD", "test-only-db-password")
@@ -81,15 +95,110 @@ def runtime_environment(monkeypatch):
     return monkeypatch
 
 
-def test_production_uses_secure_cookies_and_empty_origin_allowlist(runtime_environment):
+def test_production_uses_secure_cookies_and_explicit_origin_allowlist(
+    runtime_environment,
+):
     config = run_module("config.settings")
     assert config["SESSION_COOKIE_SECURE"] and config["CSRF_COOKIE_SECURE"]
-    assert config["CORS_ALLOWED_ORIGINS"] == config["CSRF_TRUSTED_ORIGINS"] == []
+    assert (
+        config["CORS_ALLOWED_ORIGINS"]
+        == config["CSRF_TRUSTED_ORIGINS"]
+        == ["https://app.example.test"]
+    )
     assert not config["CORS_ALLOW_ALL_ORIGINS"]
+    assert config["DEBUG"] is False
+    assert config["ALLOWED_HOSTS"] == ["support.example.test"]
+    assert config["SECURE_SSL_REDIRECT"] is True
+    assert config["SECURE_HSTS_SECONDS"] == 31_536_000
+    assert config["SECURE_CONTENT_TYPE_NOSNIFF"] is True
+    assert config["X_FRAME_OPTIONS"] == "DENY"
+    assert config["STATIC_ROOT"].name == "staticfiles"
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "message"),
+    [
+        ("DJANGO_ALLOWED_HOSTS", "", "DJANGO_ALLOWED_HOSTS"),
+        ("DJANGO_ALLOWED_HOSTS", "*", "DJANGO_ALLOWED_HOSTS"),
+        ("DJANGO_ALLOWED_HOSTS", "https://api.example.test", "DJANGO_ALLOWED_HOSTS"),
+        ("DJANGO_ALLOWED_HOSTS", "api.example.test:443", "DJANGO_ALLOWED_HOSTS"),
+        ("DJANGO_FRONTEND_ORIGINS", "", "DJANGO_FRONTEND_ORIGINS"),
+        (
+            "DJANGO_FRONTEND_ORIGINS",
+            "http://app.example.test",
+            "DJANGO_FRONTEND_ORIGINS",
+        ),
+    ],
+)
+def test_production_requires_explicit_safe_hosts_and_origins(
+    runtime_environment, name, value, message
+):
+    runtime_environment.setenv(name, value)
+
+    with pytest.raises(ImproperlyConfigured, match=message):
+        run_module("config.settings")
+
+
+def test_production_rejects_debug(runtime_environment):
+    runtime_environment.setenv("DJANGO_DEBUG", "true")
+
+    with pytest.raises(ImproperlyConfigured, match="DJANGO_DEBUG must be false"):
+        run_module("config.settings")
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("OPENAI_API_KEY", ""),
+        ("OPENAI_MODEL", ""),
+        ("LLM_PROVIDER", "unsupported"),
+    ],
+)
+def test_production_requires_valid_llm_configuration(runtime_environment, name, value):
+    runtime_environment.setenv(name, value)
+
+    with pytest.raises(
+        ImproperlyConfigured, match="Production LLM provider configuration"
+    ) as error:
+        run_module("config.settings")
+
+    assert "test-only-placeholder-key" not in str(error.value)
+
+
+def test_production_rejects_disabling_https_redirect(runtime_environment):
+    runtime_environment.setenv("DJANGO_SECURE_SSL_REDIRECT", "false")
+
+    with pytest.raises(ImproperlyConfigured, match="must be true in production"):
+        run_module("config.settings")
+
+
+def test_production_can_trust_only_the_documented_forwarded_https_header(
+    runtime_environment,
+):
+    runtime_environment.setenv("DJANGO_TRUST_X_FORWARDED_PROTO", "true")
+    config = run_module("config.settings")
+
+    assert config["SECURE_PROXY_SSL_HEADER"] == ("HTTP_X_FORWARDED_PROTO", "https")
+
+
+@pytest.mark.parametrize("value", ["oops", "-1", "31536001"])
+def test_invalid_hsts_configuration_fails_closed(runtime_environment, value):
+    runtime_environment.setenv("DJANGO_HSTS_SECONDS", value)
+
+    with pytest.raises(ImproperlyConfigured, match="DJANGO_HSTS_SECONDS"):
+        run_module("config.settings")
+
+
+def test_hsts_preload_requires_subdomains_and_one_year(runtime_environment):
+    runtime_environment.setenv("DJANGO_HSTS_PRELOAD", "true")
+
+    with pytest.raises(ImproperlyConfigured, match="requires one-year HSTS"):
+        run_module("config.settings")
 
 
 def test_development_bootstraps_only_localhost_origin(runtime_environment):
     runtime_environment.setenv("DJANGO_ENV", "development")
+    runtime_environment.delenv("DJANGO_FRONTEND_ORIGINS", raising=False)
     config = run_module("config.settings")
     assert not config["SESSION_COOKIE_SECURE"] and not config["CSRF_COOKIE_SECURE"]
     assert (

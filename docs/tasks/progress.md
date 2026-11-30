@@ -2,18 +2,42 @@
 
 ## Overview
 
-- Overall progress is 25 of 40 tasks completed.
-- Current phase is Phase 5 — Quality and Security.
-- Latest completed task is TASK-029 — Application Monitoring.
+- Overall progress is 26 of 40 tasks completed.
+- Current phase is Phase 6 — Production and Portfolio.
+- Latest completed task is TASK-030 — Prepare Production Configuration.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-003 through TASK-023, TASK-026 through TASK-029 |
+| Completed | TASK-003 through TASK-023, TASK-026 through TASK-030 |
 | In progress | None |
 | Partially completed | TASK-001, TASK-002, TASK-024, and TASK-025 |
-| Blocked | TASK-002 Docker health and persistence verification, TASK-001 Node.js 24 verification and fresh registry audit |
+| Blocked | TASK-002 Docker stop/start persistence verification, TASK-001 Node.js 24 verification and frontend development-dependency remediation |
+
+## TASK-030 implementation
+
+Production configuration was implemented on `feature/task-030-production-configuration` after verifying TASK-029 is merged into `origin/main`. Outstanding TASK-001 Node.js runtime/development-dependency remediation, TASK-002 Docker persistence verification, TASK-024 accessibility review, and TASK-025 independent label review remain open; the latter two do not block configuration work. TASK-002 persistence evidence and TASK-001 supported-runtime verification remain deployment prerequisites for TASK-032.
+
+The existing login-attempt throttle uses a process-local cache. Deployment guidance constrains the API to one process or a separately verified shared edge limiter until an application-level shared limiter exists. No production host, domain, or deployment credentials are configured.
+
+### TASK-030 verification
+
+Production settings now fail closed for missing/weak secrets, missing or wildcard API hosts, missing/insecure browser origins, invalid LLM configuration, debug mode, disabled HTTPS redirect, invalid HSTS values, blank/weak PostgreSQL TLS modes, and invalid connection limits. They enable secure cookies, HTTPS redirection, one-year HSTS, security headers, explicit static collection paths, and configurable PostgreSQL persistent connections with health checks. No model or migration changes were made. The SDK client remains lazy, configuration validation performs no provider call, and the app and worker remain separate processes.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Targeted settings/security tests | `.venv\\Scripts\\python.exe -m pytest tests/test_secret_key.py tests/test_browser_security.py tests/test_database_settings.py -q -p no:cacheprovider` | 72 passed (final targeted run). |
+| Database-free backend regression | `.venv\\Scripts\\python.exe -m pytest -m "not postgres" -q --basetemp=..\\.task-cache\\pytest-task030-dbfree-final3 -p no:cacheprovider` | 764 passed, 368 deselected. An initial run hit a Windows temp-path permission error; isolated rerun passed. |
+| PostgreSQL regression | `.venv\\Scripts\\python.exe -m pytest -m postgres --ds=config.postgres_test_settings -q --basetemp=..\\.task-cache\\pytest-task030-pg-final3 -p no:cacheprovider` | 368 passed, 764 deselected in 109.73 seconds. |
+| Django checks | `manage.py check` in development and production; `manage.py check --deploy` in production | Standard checks passed in both modes. Deploy check returned only two intentional warnings: HSTS subdomains and preload remain opt-in because their domain-wide effects are not verified. |
+| Database and migrations | `manage.py check_database`; `manage.py makemigrations --check --dry-run` | PostgreSQL query succeeded; no model changes detected. Docker reports the local database healthy. Container restart persistence was not tested to avoid interrupting running local processes. |
+| Ruff and Python dependencies | `ruff check .`; `ruff format --check .`; `python -m pip check` | Passed; 176 Python files formatted; no broken requirements. |
+| Frontend regression | `npm.cmd run lint`; `typecheck`; `format:check`; `test:run`; `build` | Passed on Node.js 25.2.1 and npm 11.6.4; 11 test files / 89 tests passed; production build succeeded. |
+| npm advisory audit | `npm.cmd audit --audit-level=high`; `npm.cmd audit --omit=dev --audit-level=high` | Runtime dependency audit found 0 vulnerabilities. Full tree reported 7 moderate entries for one minimatch advisory in the ESLint/TypeScript development dependency chain; no high or critical finding. TASK-001 remains partial pending Node.js 24 verification and same-major development dependency remediation/reverification. |
+| Documentation links and diff | Repository-local Markdown-link validation excluding ignored caches; `git diff --check` | Passed; all local Markdown targets resolve and no whitespace errors detected. |
+
+Verification used synthetic configuration values only. No production deployment, proxy, hosted database, real customer data, or paid LLM call was used. `manage.py check --deploy` is not warning-free by design; the deployment guide explains the HSTS choices. TASK-001, TASK-002, TASK-024, and TASK-025 remain partially completed.
 
 ## TASK-029 verification
 

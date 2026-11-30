@@ -16,4 +16,4 @@
 - [AI engineering notes](ai/README.md)
 - [Architecture decisions](decisions/README.md)
 - [Task specification and development workflow](tasks/README.md), [roadmap](tasks/roadmap.md), and [progress](tasks/progress.md)
-- [Deployment scope](deployment/README.md)
+- [Production configuration and deployment boundary](deployment/README.md), [production environment reference](deployment/production.env.example), and [TASK-030](tasks/TASK-030.md)

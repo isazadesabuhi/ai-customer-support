@@ -2,6 +2,10 @@
 
 Small automated checks catch configuration and rendering regressions before a developer has to run both apps. Formatting checks keep layout consistent, linting flags problematic patterns, and type checking validates TypeScript contracts. Tests exercise behavior.
 
+## Runtime configuration tests
+
+From `backend/`, run `python -m pytest tests/test_secret_key.py tests/test_browser_security.py tests/test_database_settings.py` for environment validation, production HTTPS/host/origin policy, PostgreSQL TLS/connection reuse, and local development compatibility. Production checks use synthetic values; never print or commit real keys. `python manage.py check --deploy` may warn that HSTS subdomains and preload are disabled. Those flags remain deployment-specific opt-ins because enabling them affects subdomains and browser preload commitments.
+
 | Scope | Command | Coverage |
 | --- | --- | --- |
 | Frontend | `npm run test:run` | Vitest covers session API requests, CSRF headers, authentication states, safe errors, and logout with mocked fetch. |

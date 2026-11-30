@@ -113,6 +113,19 @@ See the [observability architecture](../architecture/observability.md) and [moni
 | Login or a write returns `403` mentioning CSRF | GET `/api/auth/csrf/` with the same client and cookie jar. Send its `csrfToken` as `X-CSRFToken`. Get a new token after login because Django rotates the cookie secret. |
 | A read returns `403` after login | Inspect `/api/auth/me/` using the same session. If the profile works, compare its grants with the operation in the API reference. A staff flag alone gives zero support grants. |
 | Session cookie is missing from a browser request | Use `credentials: "include"` for a credentialed cross-origin request. Verify the response set a cookie and that the browser can send it under the configured Secure and SameSite policies. Local HTTP requires `DJANGO_ENV=development`. |
+
+## Production configuration
+
+| Symptom | Resolution |
+| --- | --- |
+| Production settings reject startup for `DJANGO_ALLOWED_HOSTS` | Set exact comma-separated API hostnames with no scheme, path, or wildcard. |
+| Production settings reject `DJANGO_FRONTEND_ORIGINS` | Supply exact HTTPS frontend origins, for example `https://support.example.com`, with no path or trailing slash. The same list is used for CORS and CSRF. |
+| Production signing key is rejected | Generate a private key of at least 50 characters with at least five distinct characters and inject it through the host's secret manager. Do not print it or commit it. |
+| Requests loop between HTTP and HTTPS behind a proxy | Only enable `DJANGO_TRUST_X_FORWARDED_PROTO=true` when the trusted TLS proxy overwrites `X-Forwarded-Proto`; otherwise correct the proxy scheme forwarding. |
+| Production database TLS fails | Keep `DB_SSLMODE=verify-full`, verify the hostname and certificate, and provide a CA bundle through `DB_SSLROOTCERT` only when needed. Do not downgrade to unverified TLS to bypass certificate errors. |
+| Production startup rejects LLM settings | Set `LLM_PROVIDER=openai`, a nonempty API key, an allowed model identifier, and valid timeout/retry/output-budget settings in the backend and worker environment. Startup validation does not contact OpenAI; it cannot verify that the account can access the model. |
+| Database connections appear stale | Check `DB_CONN_MAX_AGE` (0–3600 seconds) and connection health checks against the selected host's connection pool limit. |
+| Readiness is green but AI jobs are stuck | Readiness checks only PostgreSQL. Check that the separate `run_analysis_worker` process is running; the endpoint does not claim worker health. |
 | CORS preflight or browser response access fails | Check the frontend's exact scheme, hostname, and port against `DJANGO_FRONTEND_ORIGINS`, then restart Django after any environment change. Use a comma-separated list of origins without paths. |
 | Cookies and CSRF work in PowerShell but fail in the browser | Use `localhost` in both browser URLs. `127.0.0.1` changes the cookie host and site. The default policy expects `http://localhost:3000` and `http://localhost:8000`. |
 | A previously working session returns `403` | Sign in again after session expiry or logout. Account deactivation, password changes, and role removal can also revoke access. A backend restart can invalidate sessions when development uses a generated signing key. |

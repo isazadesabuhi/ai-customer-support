@@ -11,6 +11,11 @@ def database_environment(monkeypatch):
     monkeypatch.setenv("POSTGRES_PASSWORD", "example-password")
     monkeypatch.setenv("DB_HOST", "127.0.0.1")
     monkeypatch.setenv("DB_PORT", "5432")
+    monkeypatch.setenv("DJANGO_ALLOWED_HOSTS", "support.example.test")
+    monkeypatch.setenv("DJANGO_FRONTEND_ORIGINS", "https://app.example.test")
+    monkeypatch.setenv("LLM_PROVIDER", "openai")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-only-placeholder-key")
+    monkeypatch.setenv("OPENAI_MODEL", "gpt-4o-mini")
 
 
 @pytest.mark.parametrize(
@@ -58,6 +63,29 @@ def test_explicit_key_is_preserved(monkeypatch, environment):
     monkeypatch.delenv("DJANGO_DEBUG", raising=False)
     if environment is not None:
         monkeypatch.setenv("DJANGO_ENV", environment)
-    monkeypatch.setenv("DJANGO_SECRET_KEY", " test-supplied-secret ")
+    secret = " test-supplied-secret "
+    if environment == "production":
+        secret = f" {'Ab3$xyZ!9Q@p' * 5} "
+    monkeypatch.setenv("DJANGO_SECRET_KEY", secret)
 
-    assert run_module("config.settings")["SECRET_KEY"] == " test-supplied-secret "
+    assert run_module("config.settings")["SECRET_KEY"] == secret
+
+
+def test_production_rejects_short_secret(monkeypatch):
+    monkeypatch.setenv("DJANGO_ENV", "production")
+    monkeypatch.setenv("DJANGO_SECRET_KEY", "too-short")
+    monkeypatch.setenv("DJANGO_ALLOWED_HOSTS", "support.example.test")
+    monkeypatch.setenv("DJANGO_FRONTEND_ORIGINS", "https://app.example.test")
+
+    with pytest.raises(ImproperlyConfigured, match="at least 50 characters"):
+        run_module("config.settings")
+
+
+def test_production_rejects_low_diversity_secret(monkeypatch):
+    monkeypatch.setenv("DJANGO_ENV", "production")
+    monkeypatch.setenv("DJANGO_SECRET_KEY", "s" * 60)
+    monkeypatch.setenv("DJANGO_ALLOWED_HOSTS", "support.example.test")
+    monkeypatch.setenv("DJANGO_FRONTEND_ORIGINS", "https://app.example.test")
+
+    with pytest.raises(ImproperlyConfigured, match="five distinct characters"):
+        run_module("config.settings")

@@ -2,18 +2,36 @@
 
 ## Overview
 
-- Overall progress is 23 of 40 tasks completed.
+- Overall progress is 24 of 40 tasks completed.
 - Current phase is Phase 5 — Quality and Security.
-- Latest completed task is TASK-027 — Adversarial Prompt and Unsupported-Claim Evaluation.
+- Latest completed task is TASK-028 — Rate Limiting and Cost Controls.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-003 through TASK-023, TASK-026, TASK-027 |
+| Completed | TASK-003 through TASK-023, TASK-026 through TASK-028 |
 | In progress | None |
 | Partially completed | TASK-001, TASK-002, TASK-024, and TASK-025 |
 | Blocked | TASK-002 Docker health and persistence verification, TASK-001 Node.js 24 verification and fresh registry audit |
+
+## TASK-028 verification
+
+Added PostgreSQL-backed admission quotas for new asynchronous analysis jobs. Admission reserves one request against the authenticated user's UTC-minute and UTC-day limits, the shared global UTC-day request limit, and a conservative output-token budget. Counters and job insertion share the existing transaction; global quota locks are acquired before per-user locks. Existing analyses, active-job deduplication, polling, and authorization checks remain ahead of quota reservation. Exhaustion returns a sanitized `429` with `Retry-After`; invalid retry/output settings fail closed with `503`. The budget uses the four workflow stage caps and maximum configured SDK attempts. It is not a monetary estimate and is not reconciled from incomplete provider usage. Reservations remain spent after acceptance, including failed workflows.
+
+The schema adds `AIAnalysisQuota` with partial unique constraints for global and per-user UTC-day rows and a constraint for minute-counter state. Defaults: 5 new jobs per user/minute, 20 per user/day, 100 globally/day, and 500,000 reserved output tokens/day. Configuration bounds and operations guidance are documented in [setup](../development/setup.md#analysis-rate-limits-and-output-budget), [AI pipeline architecture](../architecture/ai-pipeline.md#endpoint-and-persistence), [API contract](../api/endpoints.md#analyze-a-customer-message), and [TASK-028](TASK-028.md).
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Focused settings and reservation tests | `python -m pytest tests/test_analysis_limit_settings.py ai/tests/test_workflow_budget.py -q` | 12 passed. |
+| Quota PostgreSQL tests | `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_analysis_quotas.py -q -p no:cacheprovider` | 10 passed. |
+| Database-free regression | `python -m pytest -q --basetemp=.pytest-task028-dbfree -p no:cacheprovider` | 719 passed, 367 PostgreSQL tests skipped. |
+| PostgreSQL regression | `python -m pytest -m postgres --ds=config.postgres_test_settings -q --basetemp=.pytest-task028-pg -p no:cacheprovider` | 367 passed, 719 deselected. |
+| Django / database / migration checks | `python manage.py check`; `python manage.py check_database`; `python manage.py makemigrations --check --dry-run` | Passed; no system issues, database query succeeded, no migration drift. |
+| Ruff / dependency check | `ruff check .`; `ruff format --check .`; `python -m pip check` | Passed. |
+| Diff whitespace | `git diff --check` | Passed. |
+
+The first full-suite attempt ran both Pytest invocations concurrently and failed four test setups because they contended for the same Windows temporary directory. Sequential reruns with distinct `--basetemp` directories passed. Frontend checks were not applicable to this backend-only task. No live LLM calls were made. TASK-001, TASK-002, TASK-024, and TASK-025 remain partially completed as before. A same-session independent-style review found no remaining confirmed in-scope issue. The global quota row serializes new-job admission and may become a throughput bottleneck at greater scale; this is documented as an operational limit rather than addressed with new infrastructure.
 
 ## TASK-027 verification
 

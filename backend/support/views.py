@@ -8,7 +8,7 @@ from django.utils.decorators import method_decorator
 from django.utils.functional import cached_property
 from django.views.decorators.cache import never_cache
 from rest_framework import generics, status
-from rest_framework.exceptions import APIException, NotFound, ValidationError
+from rest_framework.exceptions import APIException, NotFound, Throttled, ValidationError
 from rest_framework.parsers import JSONParser
 from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
@@ -28,6 +28,10 @@ from config.api import api_exception_handler
 
 from .analysis import InvalidAnalysisTarget, MessageAnalysisResult
 from .analysis_jobs import enqueue_analysis
+from .analysis_limits import (
+    AnalysisLimitConfigurationError,
+    AnalysisLimitExceeded,
+)
 from .models import AnalysisJob, Conversation, DraftResponse, DraftStatus, Message
 from .pagination import SupportPagination
 from .permissions import HasSupportPermissions
@@ -136,6 +140,10 @@ class MessageAnalysisView(MessageTargetAPIView):
         message = self.get_target(conversation_id, message_id)
         try:
             result = enqueue_analysis(message, requested_by=request.user)
+        except AnalysisLimitExceeded as error:
+            raise AnalysisLimitThrottled(error) from None
+        except AnalysisLimitConfigurationError:
+            raise AnalysisLimitConfigurationUnavailable from None
         except InvalidAnalysisTarget:
             raise ValidationError(
                 {"non_field_errors": ["Provide a valid customer-authored message."]}
@@ -154,6 +162,28 @@ class MessageAnalysisView(MessageTargetAPIView):
             status=status.HTTP_202_ACCEPTED,
             headers={"Location": location},
         )
+
+
+class AnalysisLimitThrottled(Throttled):
+    def __init__(self, error: AnalysisLimitExceeded):
+        super().__init__(
+            wait=error.retry_after,
+            detail="Analysis capacity has been reached. Retry later.",
+            code=error.code,
+        )
+        self.detail = {
+            "code": error.code,
+            "detail": "Analysis capacity has been reached. Retry later.",
+        }
+
+
+class AnalysisLimitConfigurationUnavailable(APIException):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    default_detail = {
+        "code": "analysis_limits_unavailable",
+        "detail": "Analysis capacity is temporarily unavailable.",
+    }
+    default_code = "analysis_limits_unavailable"
 
 
 class AnalysisJobView(MessageTargetAPIView):

@@ -1,6 +1,36 @@
 """Framework configuration shared by Django and automated tests."""
 
+import os
+import re
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
+
+
+def _positive_limit(name: str, default: int, maximum: int) -> int:
+    value = os.getenv(name)
+    if value is None:
+        return default
+    if not re.fullmatch(r"[0-9]+", value):
+        raise ImproperlyConfigured(f"{name} must be a positive whole number.")
+    parsed = int(value)
+    if not 1 <= parsed <= maximum:
+        raise ImproperlyConfigured(f"{name} must be from 1 through {maximum}.")
+    return parsed
+
+
+AI_ANALYSIS_RATE_LIMIT_PER_MINUTE = _positive_limit(
+    "AI_ANALYSIS_RATE_LIMIT_PER_MINUTE", 5, 10_000
+)
+AI_ANALYSIS_MAX_REQUESTS_PER_USER_PER_DAY = _positive_limit(
+    "AI_ANALYSIS_MAX_REQUESTS_PER_USER_PER_DAY", 20, 100_000
+)
+AI_ANALYSIS_MAX_REQUESTS_PER_DAY = _positive_limit(
+    "AI_ANALYSIS_MAX_REQUESTS_PER_DAY", 100, 1_000_000
+)
+AI_ANALYSIS_MAX_OUTPUT_TOKENS_PER_DAY = _positive_limit(
+    "AI_ANALYSIS_MAX_OUTPUT_TOKENS_PER_DAY", 500_000, 1_000_000_000
+)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 

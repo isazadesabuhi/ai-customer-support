@@ -17,6 +17,7 @@ from .analysis import (
     save_message_analysis,
     validate_analysis_target,
 )
+from .analysis_limits import reserve_analysis_quota
 from .analysis_usage import record_stage_execution
 from .models import AIAnalysis, AnalysisJob, AnalysisJobStatus, Message, MessageSender
 
@@ -78,6 +79,7 @@ def enqueue_analysis(message, *, requested_by) -> AnalysisJob | MessageAnalysisR
     )
     if job is not None and not _expire_if_due(job, timezone.now()):
         return job
+    reserve_analysis_quota(requested_by, now=timezone.now())
     return AnalysisJob.objects.create(
         message=current,
         conversation_id=current.conversation_id,

@@ -8,7 +8,7 @@ from django.core.management.base import BaseCommand, CommandError
 from ai.client import get_llm_client
 from ai.configuration import LLMConfig
 from ai.errors import LLMConfigurationError
-from ai.evaluation.dataset import TASKS, load_evaluation_dataset
+from ai.evaluation.dataset import DATASET_VERSION, TASKS, load_evaluation_dataset
 from ai.evaluation.runner import run_evaluation
 from ai.schemas import valid_model
 
@@ -52,7 +52,7 @@ class Command(BaseCommand):
         if not options["live"]:
             report = {
                 "mode": "offline_validation",
-                "dataset_version": "1.0.0",
+                "dataset_version": DATASET_VERSION,
                 "case_count": len(cases),
                 "task_counts": {
                     task: sum(case.task == task for case in cases)

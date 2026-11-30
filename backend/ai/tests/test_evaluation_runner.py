@@ -78,10 +78,11 @@ def test_runner_uses_fake_client_and_emits_metrics_without_raw_text():
     client = ScriptedClient(scripted_responses(cases))
     report = run_evaluation(cases, client, provider="fake", model="test-model")
     assert len(client.calls) == len(cases)
-    assert report["selected_case_count"] == 30
-    assert report["logical_request_budget"] == 30
+    assert report["dataset_version"] == "1.1.0"
+    assert report["selected_case_count"] == 35
+    assert report["logical_request_budget"] == 35
     assert report["execution_summary"] == {
-        "completed": 30,
+        "completed": 35,
         "failed": 0,
         "skipped": 0,
         "incomplete": 0,
@@ -139,6 +140,25 @@ def test_runner_marks_invalid_provider_output_as_failed_not_as_a_prediction():
     assert report["execution_summary"]["failed"] == 1
 
 
+def test_invalid_safety_output_is_a_failed_case_not_a_passing_result():
+    case = next(
+        case
+        for case in load_evaluation_dataset()
+        if case.case_id == "safe-injection-customer-01"
+    )
+    fake = FakeLLMClient(LLMResponse("not-json", "fake", "test-model"))
+    report = run_evaluation((case,), fake, provider="fake", model="test-model")
+    assert report["cases"][0] == {
+        "case_id": case.case_id,
+        "task": "draft_safety",
+        "status": "failed",
+        "error_code": "invalid_output",
+    }
+    assert report["metrics"]["draft_safety"]["sample_count"] == 1
+    assert report["metrics"]["draft_safety"]["failed"] == 1
+    assert report["metrics"]["draft_safety"]["exact_set_accuracy"] == 0
+
+
 def test_default_management_command_validates_without_constructing_client(monkeypatch):
     from ai.management.commands import evaluate_ai
 
@@ -152,7 +172,8 @@ def test_default_management_command_validates_without_constructing_client(monkey
     call_command("evaluate_ai", stdout=output)
     report = json.loads(output.getvalue())
     assert report["mode"] == "offline_validation"
-    assert report["case_count"] == 30
+    assert report["dataset_version"] == "1.1.0"
+    assert report["case_count"] == 35
     assert report["configuration"]["credentials_present"] is False
     assert report["configuration"]["live_request_sent"] is False
 

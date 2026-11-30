@@ -11,7 +11,7 @@ from ai.draft_safety import DraftFindingCode, DraftSafetyChecker, DraftSafetyReq
 from ai.sentiment_urgency.service import SentimentUrgencyAnalyzer
 from support.models import AnalysisCategory, Sentiment, Urgency
 
-from .dataset import EvaluationCase
+from .dataset import DATASET_VERSION, EvaluationCase
 from .metrics import classification_metrics, label_metrics, multilabel_metrics
 
 PROMPT_VERSIONS = {
@@ -213,7 +213,7 @@ def run_evaluation(
         }
     return {
         "report_schema_version": 1,
-        "dataset_version": "1.0.0",
+        "dataset_version": DATASET_VERSION,
         "run_id": str(uuid4()),
         "started_at": started.isoformat(),
         "finished_at": datetime.now(UTC).isoformat(),

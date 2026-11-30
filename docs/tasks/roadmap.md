@@ -56,7 +56,7 @@ The [TASK-012 through TASK-018 audit](progress.md#task-012-through-task-018-audi
 | --- | --- | --- |
 | [TASK-025](TASK-025.md) | Create an AI evaluation dataset. | Partially Completed |
 | [TASK-026](TASK-026.md) | Implement automated AI evaluations. | Completed |
-| TASK-027 | Test prompt injection and unsupported responses. | Not Started |
+| [TASK-027](TASK-027.md) | Test prompt injection and unsupported responses. | Completed |
 | TASK-028 | Implement rate limiting and cost controls. | Not Started |
 | TASK-029 | Add application monitoring. | Not Started |
 

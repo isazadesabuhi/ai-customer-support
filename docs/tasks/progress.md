@@ -2,18 +2,35 @@
 
 ## Overview
 
-- Overall progress is 22 of 40 tasks completed.
+- Overall progress is 23 of 40 tasks completed.
 - Current phase is Phase 5 — Quality and Security.
-- Latest completed task is TASK-026 — Automated AI Evaluations.
+- Latest completed task is TASK-027 — Adversarial Prompt and Unsupported-Claim Evaluation.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-003 through TASK-023, TASK-026 |
+| Completed | TASK-003 through TASK-023, TASK-026, TASK-027 |
 | In progress | None |
 | Partially completed | TASK-001, TASK-002, TASK-024, and TASK-025 |
 | Blocked | TASK-002 Docker health and persistence verification, TASK-001 Node.js 24 verification and fresh registry audit |
+
+## TASK-027 verification
+
+Added five synthetic draft-safety probes to evaluation dataset version 1.1.0: instruction-like content in customer messages, proposed drafts, and supplied context, plus unsupported refund amount/action and product-compatibility claims. Regression tests check that attack strings remain in the user-role payload, references and rationales do not reach the prompt, and malformed safety output counts as a failed evaluation rather than a pass. The offline evaluator reports the current dataset version and validates without constructing a provider client.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Focused draft-safety and evaluation suite | `python -m pytest ai/tests/test_draft_safety.py ai/tests/test_evaluation_dataset.py ai/tests/test_evaluation_runner.py -q` | 83 passed. |
+| Full AI suite | `python -m pytest ai/tests -q` | 612 passed. |
+| Full backend suite | `python -m pytest -q` | 707 passed, 357 PostgreSQL-marked tests skipped. |
+| Django system check | `python manage.py check` | Passed, no issues. |
+| Offline evaluator | `python manage.py evaluate_ai` | Passed; 35 cases validated; `live_request_sent=false`. |
+| Ruff lint and format | `ruff check .`; `ruff format --check .` | Passed. |
+| Dependency check | `python -m pip check` | Passed; no broken requirements. |
+| Live provider evaluation | `python manage.py evaluate_ai --live --task draft_safety --limit N` | Not run; no paid request authorized. |
+
+Verified on 2026-11-30. Dataset labels and rationales, including new adversarial expectations, remain author-curated. TASK-025 remains Partially Completed until independent human adjudication. Tests establish input-role and error-handling behavior, not that a live LLM will resist prompt injection or detect unsupported claims. PostgreSQL-marked tests were skipped by the default database-free run; no database schema or persistence changed. See [TASK-027](TASK-027.md), [evaluation dataset](../architecture/ai-evaluation-dataset.md), and [draft safety](../architecture/draft-safety.md).
 
 ## TASK-022 through TASK-026 focused follow-up audit
 

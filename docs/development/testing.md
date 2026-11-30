@@ -127,7 +127,7 @@ Command tests exercise offline validation and the live path with a fake. Mocked 
 
 ## Draft safety tests
 
-From `backend/`, run `python -m pytest ai/tests/test_draft_safety.py` with the project virtual environment active. The suite uses fake provider results to check local validation, protected prompt roles, strict finding schemas, advisory outcomes, provider failures, and the human-review indicator. Cases include both a request for a password and a reminder to keep it private. These fixtures verify how the application handles findings. Semantic accuracy and prompt-injection resistance need separate evaluation. See the [draft safety architecture](../architecture/draft-safety.md).
+From `backend/`, run `python -m pytest ai/tests/test_draft_safety.py ai/tests/test_evaluation_dataset.py ai/tests/test_evaluation_runner.py -q` with the project virtual environment active. Tests use fake provider results to check local validation, prompt-role boundaries, strict finding schemas, advisory outcomes, provider failures, and malformed output accounting. The 1.1.0 corpus adds synthetic instruction-like inputs and unsupported refund/product claims; tests prove the content stays in user data and expected references stay out of prompts. The annotations remain provisional pending independent review. Mocked tests do not establish semantic accuracy or live prompt-injection resistance. An optional bounded provider evaluation uses `python manage.py evaluate_ai --live --task draft_safety --limit N`; it can incur charges and was not run as part of routine tests. See [draft safety architecture](../architecture/draft-safety.md), [evaluation architecture](../architecture/ai-evaluation.md), and [TASK-027](../tasks/TASK-027.md).
 
 ## AI workflow tests
 

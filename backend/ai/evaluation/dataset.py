@@ -16,7 +16,7 @@ from ai.structured_output.validators import (
 )
 from support.models import AnalysisCategory, Sentiment, Urgency
 
-DATASET_VERSION = "1.0.0"
+DATASET_VERSION = "1.1.0"
 DATASET_SCHEMA_VERSION = 1
 DATASET_PATH = Path(__file__).parent / "data" / "evaluation-v1.json"
 TASKS = frozenset(

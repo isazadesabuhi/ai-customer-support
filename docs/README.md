@@ -17,3 +17,4 @@
 - [Architecture decisions](decisions/README.md)
 - [Task specification and development workflow](tasks/README.md), [roadmap](tasks/roadmap.md), and [progress](tasks/progress.md)
 - [Production configuration and deployment boundary](deployment/README.md), [production environment reference](deployment/production.env.example), [example Compose topology](../deployment.compose.example.yaml), [TASK-030](tasks/TASK-030.md), [TASK-031](tasks/TASK-031.md), and [TASK-032](tasks/TASK-032.md)
+- [Safe public demonstration specification](tasks/TASK-033.md); the local `/demo` route is available only when the frontend is running and is not a hosted public site.

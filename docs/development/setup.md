@@ -41,6 +41,8 @@ Stop either server with `Ctrl+C` in its terminal.
 
 After signing in at `http://localhost:3000/`, select a conversation subject to open its detail page. A detail page can also be opened directly at `http://localhost:3000/conversations/<conversation-uuid>`; the existing Django session is checked on direct visits and refresh. The page uses the existing read-only conversation and message APIs and does not create or modify records.
 
+To explore the isolated demo without an account, open `http://localhost:3000/demo`. It displays fictional conversations and simulated AI labels; there is no backend or provider call, edits and review decisions remain in page memory, and reload restores the initial examples. This local route does not mean a public deployment is available.
+
 The frontend uses the public `NEXT_PUBLIC_API_BASE_URL` setting for Django browser requests. Its local default is `http://localhost:8000/api`. To override it, copy `frontend/.env.example` to `frontend/.env.local` and set the URL only. Never put passwords, tokens, or secrets in a `NEXT_PUBLIC_` variable. Django must allow the exact frontend origin in `DJANGO_FRONTEND_ORIGINS`.
 
 ## Windows PowerShell

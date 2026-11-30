@@ -1,6 +1,6 @@
 # Local development setup
 
-Run each app in its own terminal from the indicated directory. The commands below are developer setup and verification instructions. See the [progress tracker](../tasks/progress.md) for the commands actually executed and their results.
+Run each app in its own terminal from the indicated directory. The commands below are developer setup and verification instructions. See the [progress tracker](../tasks/progress.md) for actual results and the [CI guide](ci.md) for pull-request verification.
 
 ## Prerequisites
 

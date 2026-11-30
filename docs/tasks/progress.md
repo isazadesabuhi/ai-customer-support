@@ -11,7 +11,7 @@
 | Category | Tasks |
 | --- | --- |
 | Completed | TASK-003 through TASK-023, TASK-026 through TASK-030 |
-| In progress | None |
+| In progress | TASK-031 |
 | Partially completed | TASK-001, TASK-002, TASK-024, and TASK-025 |
 | Blocked | TASK-002 Docker stop/start persistence verification, TASK-001 Node.js 24 verification and frontend development-dependency remediation |
 
@@ -38,6 +38,12 @@ Production settings now fail closed for missing/weak secrets, missing or wildcar
 | Documentation links and diff | Repository-local Markdown-link validation excluding ignored caches; `git diff --check` | Passed; all local Markdown targets resolve and no whitespace errors detected. |
 
 Verification used synthetic configuration values only. No production deployment, proxy, hosted database, real customer data, or paid LLM call was used. `manage.py check --deploy` is not warning-free by design; the deployment guide explains the HSTS choices. TASK-001, TASK-002, TASK-024, and TASK-025 remain partially completed.
+
+## TASK-031 — Configure Continuous Integration
+
+Implementation is underway on `feature/task-031-ci-cd`, branched from synchronized `origin/main` after TASK-030 PR #3 merged. The repository had no GitHub Actions workflow at the branch base. The new CI workflow covers backend lint, formatting, Django checks, migration consistency, and database-free tests on Python 3.12–3.14; PostgreSQL integration; frontend quality checks on Node.js 24.22.3; Python and npm dependency audits; and a full-history secret scan. Jobs use read-only repository permissions, synthetic database credentials, and no LLM or deployment secrets.
+
+GitHub branch-protection enforcement must be checked separately because a workflow cannot make its own status checks required. Final verification evidence will be added after the pull request workflow completes. TASK-001's Node.js/dependency follow-up and the partially completed TASK-002, TASK-024, and TASK-025 remain open.
 
 ## TASK-029 verification
 

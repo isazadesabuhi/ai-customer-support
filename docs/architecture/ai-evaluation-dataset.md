@@ -13,7 +13,7 @@ Schema version `1`, dataset version `1.0.0`; 30 cases are included:
 | Draft safety | 7 | Each supported finding code and a no-finding case |
 | Draft generation | 4 | English/French, three tones represented, missing and verified context |
 
-Examples use fictional Ternwick Circuit Supply messages and invented order references. No actual customer records, credentials, payment details, or externally sourced customer text are included. Labels and short rationales are curated references, not calibrated probabilities or guarantees of a unique correct answer.
+Examples use fictional Ternwick Circuit Supply messages and invented order references. No actual customer records, credentials, payment details, or externally sourced customer text are included. Labels and short rationales are author-curated references, not calibrated probabilities or guarantees of a unique correct answer. Independent domain adjudication has not yet occurred; do not treat the corpus as a reviewed gold set.
 
 ## Record separation
 

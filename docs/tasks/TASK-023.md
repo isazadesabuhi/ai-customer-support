@@ -47,6 +47,8 @@ Let support agents inspect and edit pending AI drafts and let users with the rev
 | FR-07 | Handle loading, empty collection, unauthorized/session-expired, not-found, validation, service/network, malformed response, and conflict states with safe recovery actions. |
 | FR-08 | Prevent duplicate saves or review decisions while a request is pending. After an uncertain network result, reload server state before retrying a terminal decision. |
 | FR-09 | Render draft text as text only and never call a send-message endpoint. |
+| FR-10 | If a reviewer can also edit, disable approval and rejection while the editor differs from the persisted revision. Require an explicit Save or Discard action before review can proceed. |
+| FR-11 | On conversation-page load, retrieve existing drafts through the authorized read-only draft endpoint; do not require an analysis POST to rediscover a persisted draft. |
 
 ## Technical Requirements
 
@@ -69,6 +71,7 @@ Use the existing nested endpoints under `/api/conversations/{conversation_id}/me
 - On `409`, do not overwrite the editor with a guessed merge or silently repeat the write. Reload the current draft and show its current revision/state.
 - If the request times out after the server may have committed, GET the draft before enabling another decision; show the server state if it is terminal.
 - On navigation/unmount, ignore late responses and do not display data under another message.
+- Unsaved text is not the persisted revision. Review controls remain disabled until the editor is saved successfully or explicitly discarded.
 - Malformed API payloads and unexpected fields are not treated as successful writes.
 
 ## Acceptance Criteria
@@ -81,11 +84,14 @@ Use the existing nested endpoints under `/api/conversations/{conversation_id}/me
 - [ ] Existing backend CSRF, scope, permission, conflict, and concurrency contracts pass PostgreSQL regression tests; no backend API or migration change is introduced.
 - [ ] Frontend lint, typecheck, formatting, tests, and production build pass.
 - [ ] Frontend architecture, testing documentation, roadmap, and progress tracker reflect verified behavior.
+- [x] When edit and review permissions coexist, approval/rejection is blocked until the reviewer explicitly saves or discards unsaved text (FR-10).
+- [x] A page refresh discovers an existing authorized draft through read-only GET without submitting analysis (FR-11).
 
 ## Test Plan
 
 - API-client tests for cookie/CSRF behavior, payload schemas, permission/status mapping, exact timestamp round-tripping, and sanitized errors.
-- Component tests for pending/terminal drafts, edit/save, permission-sensitive review actions, success, validation, empty state, and accessible action labels.
+- Component tests for pending/terminal drafts, edit/save/discard, unsaved-edit review blocking, permission-sensitive review actions, success, validation, empty state, and accessible action labels.
+- Conversation-detail test verifies persisted drafts are loaded by GET after refresh without an analysis POST.
 - Test stale revision `409`, finalized drafts, concurrent/double clicks, timeout after possible commit, 403/session confirmation, 404 parent mismatch, network/5xx, malformed payloads, and late responses after navigation.
 - Verify the displayed text matches the server response after save and review, and no message-send API call occurs.
 - Run frontend regressions and PostgreSQL draft API/review integration tests.

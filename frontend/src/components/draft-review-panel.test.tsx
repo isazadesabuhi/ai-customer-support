@@ -70,6 +70,68 @@ test('shows review controls only with explicit permission and confirms no messag
   expect(screen.queryByRole('button', { name: 'Reject draft' })).not.toBeInTheDocument();
 });
 
+test('blocks review while edits are unsaved and permits explicit discard', async () => {
+  vi.spyOn(draftsApi, 'getMessageDrafts').mockResolvedValue([draft]);
+  const review = vi.spyOn(draftsApi, 'reviewDraft');
+  render(
+    <DraftReviewPanel
+      {...props}
+      permissions={['support.change_draftresponse', 'support.review_draftresponse']}
+    />,
+  );
+
+  const field = await screen.findByRole('textbox', { name: 'Draft text' });
+  fireEvent.change(field, { target: { value: 'Unsaved version' } });
+  expect(screen.getByRole('button', { name: 'Approve draft' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Reject draft' })).toBeDisabled();
+  expect(screen.getByRole('status')).toHaveTextContent('Save or discard your unsaved edits');
+  fireEvent.click(screen.getByRole('button', { name: 'Discard edits' }));
+  expect(field).toHaveValue(draft.text);
+  expect(screen.getByRole('button', { name: 'Approve draft' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Approve draft' }));
+  await waitFor(() => expect(review).toHaveBeenCalledOnce());
+});
+
+test('saving an edit is required before a reviewer can decide that revision', async () => {
+  vi.spyOn(draftsApi, 'getMessageDrafts').mockResolvedValue([draft]);
+  const update = vi.spyOn(draftsApi, 'updateDraft').mockResolvedValue({
+    ...draft,
+    text: 'Saved version',
+    updated_at: '2026-01-02T10:01:00Z',
+  });
+  const review = vi.spyOn(draftsApi, 'reviewDraft').mockResolvedValue({
+    ...draft,
+    text: 'Saved version',
+    updated_at: '2026-01-02T10:02:00Z',
+    status: 'approved',
+    requires_human_review: false,
+    reviewed_by_id: 3,
+    reviewed_at: '2026-01-02T10:02:00Z',
+  });
+  render(
+    <DraftReviewPanel
+      {...props}
+      permissions={['support.change_draftresponse', 'support.review_draftresponse']}
+    />,
+  );
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Draft text' }), {
+    target: { value: 'Saved version' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+  await waitFor(() => expect(update).toHaveBeenCalledOnce());
+  expect(screen.getByRole('button', { name: 'Approve draft' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Approve draft' }));
+  await waitFor(() =>
+    expect(review).toHaveBeenCalledWith(
+      props.conversationId,
+      messageId,
+      draft.id,
+      'approved',
+      '2026-01-02T10:01:00Z',
+    ),
+  );
+});
+
 test('reports an empty collection without fabricating a draft', async () => {
   vi.spyOn(draftsApi, 'getMessageDrafts').mockResolvedValue([]);
   render(<DraftReviewPanel {...props} permissions={['support.review_draftresponse']} />);

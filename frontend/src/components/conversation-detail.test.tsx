@@ -37,10 +37,14 @@ function messageResponse(
 ) {
   return json({ count, next, previous, results });
 }
-function renderDetail(conversationId = id, onSessionExpired = vi.fn()) {
+function renderDetail(conversationId = id, onSessionExpired = vi.fn(), permissions: string[] = []) {
   return {
     ...render(
-      <ConversationDetail conversationId={conversationId} onSessionExpired={onSessionExpired} />,
+      <ConversationDetail
+        conversationId={conversationId}
+        onSessionExpired={onSessionExpired}
+        permissions={permissions}
+      />,
     ),
     onSessionExpired,
   };
@@ -66,6 +70,41 @@ test('renders conversation metadata and message history safely', async () => {
     'href',
     '/',
   );
+});
+
+test('retrieves an existing persisted draft on refresh without submitting analysis', async () => {
+  const persistedDraft = {
+    id: '47a8754e-3156-46c9-b205-21e18fe8a42a',
+    message_id: message.id,
+    text: 'Saved draft from an earlier analysis.',
+    status: 'pending',
+    requires_human_review: true,
+    created_at: '2026-01-02T10:00:00Z',
+    updated_at: '2026-01-02T10:00:00Z',
+    reviewed_by_id: null,
+    reviewed_at: null,
+  };
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(summaryResponse())
+    .mockResolvedValueOnce(messageResponse())
+    .mockResolvedValueOnce(
+      json({ count: 1, next: null, previous: null, results: [persistedDraft] }),
+    );
+  vi.stubGlobal('fetch', fetchMock);
+  renderDetail(id, vi.fn(), ['support.view_draftresponse']);
+
+  expect(await screen.findByText(persistedDraft.text)).toBeInTheDocument();
+  expect(fetchMock).toHaveBeenNthCalledWith(
+    3,
+    `http://localhost:8000/api/conversations/${id}/messages/${message.id}/drafts/`,
+    expect.objectContaining({ credentials: 'include', cache: 'no-store' }),
+  );
+  expect(
+    fetchMock.mock.calls.some(
+      ([url, init]) => String(url).endsWith('/analysis/') || init?.method === 'POST',
+    ),
+  ).toBe(false);
 });
 
 test('shows an empty history and uses next/previous availability to paginate', async () => {

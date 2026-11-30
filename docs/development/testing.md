@@ -168,3 +168,7 @@ Run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tes
 Run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_analysis_review_flow.py` from `backend/`. The integration test uses authenticated API requests and the real worker with a fake LLM client. It covers queued submission, stage failure, safety withholding, rollback on a stage-recording failure, and a passing draft that an agent edits and a reviewer finalizes after refreshing a stale revision. Related API tests exercise late workers with and without an expiry sweep and prove that an expired stage records no usage or additional calls.
 
 Add Playwright for end-to-end flows once the frontend and API communicate.
+
+### Remaining manual accessibility checks
+
+TASK-024 remains partially completed because the browser bridge, accessibility scanner, and screen reader were unavailable during the recorded verification. To finish it, run the local frontend/backend, complete sign-in through draft review with keyboard only, inspect 320 CSS pixel and desktop layouts at normal and 200% zoom, measure rendered text/control contrast, and verify asynchronous announcements with NVDA plus Firefox or Chrome. Record the actual environment and findings in `docs/tasks/progress.md`; component tests do not establish WCAG conformance.

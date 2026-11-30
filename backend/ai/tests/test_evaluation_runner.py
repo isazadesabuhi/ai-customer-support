@@ -97,6 +97,14 @@ def test_runner_uses_fake_client_and_emits_metrics_without_raw_text():
     assert "Where is my parcel?" not in serialized
     assert "Your parcel will arrive tomorrow morning." not in serialized
     assert "reference" not in serialized
+    all_prompt_messages = json.dumps(
+        [
+            [{"role": message.role, "content": message.content} for message in call[0]]
+            for call in client.calls
+        ]
+    )
+    assert all(case.rationale not in all_prompt_messages for case in cases)
+    assert '"Expected category"' not in all_prompt_messages
 
 
 def test_runner_sanitizes_provider_exception_and_counts_failure():

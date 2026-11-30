@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { AiAnalysisPanel } from '@/components/ai-analysis-panel';
 import * as analysisApi from '@/lib/analysis-api';
+import * as authApi from '@/lib/auth-api';
 
 const messageId = '37a8754e-3156-46c9-b205-21e18fe8a42a';
 const analysis = {
@@ -116,4 +117,69 @@ test('polls one known job and renders its successful result', async () => {
     { timeout: 2500 },
   );
   expect(screen.queryByText('private draft text')).not.toBeInTheDocument();
+});
+
+test('ignores a submission that resolves after its message route changes', async () => {
+  let resolveSubmission: (
+    value: Awaited<ReturnType<typeof analysisApi.submitMessageAnalysis>>,
+  ) => void = () => undefined;
+  const submit = vi.spyOn(analysisApi, 'submitMessageAnalysis').mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        resolveSubmission = resolve;
+      }),
+  );
+  const onAnalysisReady = vi.fn();
+  const { rerender } = render(
+    <AiAnalysisPanel
+      key={`27a8754e-3156-46c9-b205-21e18fe8a42a:${messageId}`}
+      conversationId="27a8754e-3156-46c9-b205-21e18fe8a42a"
+      messageId={messageId}
+      onSessionExpired={vi.fn()}
+      onAnalysisReady={onAnalysisReady}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Analyze message' }));
+  await waitFor(() => expect(submit).toHaveBeenCalledOnce());
+  const signal = submit.mock.calls[0][2];
+  rerender(
+    <AiAnalysisPanel
+      key={`87a8754e-3156-46c9-b205-21e18fe8a42a:${messageId}`}
+      conversationId="87a8754e-3156-46c9-b205-21e18fe8a42a"
+      messageId={messageId}
+      onSessionExpired={vi.fn()}
+      onAnalysisReady={onAnalysisReady}
+    />,
+  );
+  expect(signal?.aborted).toBe(true);
+  resolveSubmission({ kind: 'existing', analysis, draft: null });
+  expect(await screen.findByRole('button', { name: 'Analyze message' })).toBeInTheDocument();
+  expect(onAnalysisReady).not.toHaveBeenCalled();
+  expect(screen.queryByText('Previously saved analysis. No new draft is available.')).toBeNull();
+});
+
+test('does not report session expiration after unmount during permission reconciliation', async () => {
+  let rejectCurrentUser: (error: Error) => void = () => undefined;
+  vi.spyOn(analysisApi, 'submitMessageAnalysis').mockRejectedValue(
+    new analysisApi.AnalysisApiError('forbidden', 'forbidden'),
+  );
+  vi.spyOn(authApi, 'getCurrentUser').mockImplementation(
+    () =>
+      new Promise((_, reject) => {
+        rejectCurrentUser = reject;
+      }),
+  );
+  const onSessionExpired = vi.fn();
+  const view = render(
+    <AiAnalysisPanel
+      conversationId="27a8754e-3156-46c9-b205-21e18fe8a42a"
+      messageId={messageId}
+      onSessionExpired={onSessionExpired}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Analyze message' }));
+  await waitFor(() => expect(authApi.getCurrentUser).toHaveBeenCalledOnce());
+  view.unmount();
+  rejectCurrentUser(new authApi.AuthenticationError('expired', 'unauthenticated'));
+  await waitFor(() => expect(onSessionExpired).not.toHaveBeenCalled());
 });

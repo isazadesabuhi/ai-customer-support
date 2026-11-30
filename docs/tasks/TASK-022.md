@@ -32,7 +32,7 @@ Let an authorized support user request analysis for a customer message and follo
 
 ## Out of Scope
 
-- Draft editing or approval (TASK-023), broad accessibility remediation (TASK-024), backend changes, real-time transport, cancellation, reanalysis policy changes, and provider/model selection.
+- Draft editing or approval (TASK-023), broad accessibility remediation (TASK-024), backend changes, real-time transport, server-side job cancellation, reanalysis policy changes, and provider/model selection.
 
 ## Functional Requirements
 
@@ -53,7 +53,7 @@ Let an authorized support user request analysis for a customer message and follo
 - Reuse `AuthPanel`, the conversation detail component, current auth/session helpers, and existing API routes. Preserve backend response and permission contracts.
 - Validate response status, UUIDs, required job fields, allowed status/error-code values, nested analysis labels, and draft/safety fields before rendering. Ignore unknown extra fields unless the existing contract explicitly allows them.
 - Use credentialed `cache: 'no-store'` fetches. Unsafe submission must use the existing CSRF bootstrap behavior. Polling is read-only and does not send a CSRF token.
-- Use an `AbortController` or active-request guard when the message, route, job, or component changes. Do not poll after terminal state or after unmount.
+- Use an `AbortController` or active-request guard for submission and polling when the message, route, job, or component changes. Ignore late responses, session-reconciliation outcomes, and callbacks after route changes or unmount. Do not poll after terminal state or after unmount.
 - Bound polling frequency and duration. On exhaustion, preserve a safe recoverable status and allow the user to retry polling; do not claim the backend job failed if its persisted state is unknown.
 - Keep customer text and raw provider/error details out of client logs and user-facing errors. No provider credentials or AI internals are exposed.
 - Follow the API's semantics: successful workflows persist analysis and a pending human-review draft atomically; failed or safety-withheld jobs have no published draft. A passing safety result does not constitute human approval.

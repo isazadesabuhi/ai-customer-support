@@ -94,6 +94,16 @@ No request, response, database, or API contract changes are in scope.
 | Reflow and zoom | Browser procedure | Inspect representative pages at narrow viewport and 200% zoom | Content remains operable without horizontal page scrolling |
 | Contrast and semantics | Browser/tool-assisted procedure | Check rendered contrast and representative accessible tree/scan | Targets pass or deviations are documented |
 
+### Manual procedure for the remaining verification
+
+The current environment did not provide a working browser-control bridge, a configured accessibility scanner, or a screen reader. Complete these checks in a local browser before changing this task to Completed:
+
+1. Start Django and Next.js using the local setup guide, sign in with a development support account, and use only Tab, Shift+Tab, Enter, and Space through sign-in, inbox filters/pagination, conversation navigation, analysis submission/retry, draft editing, save/discard, and review. Confirm visible focus, logical order, no traps, and useful focus after errors and route changes.
+2. Inspect the same flows at 320 CSS pixels wide, a desktop viewport, and 200% browser zoom. Confirm no page-level horizontal scrolling and that controls/content remain available, including long subjects and messages.
+3. Use browser devtools or an accessibility scanner to inspect rendered foreground/background contrast for normal and large text, buttons, borders/focus indicators, disabled controls, alerts, and status text. Record actual measured ratios and any exceptions.
+4. With a supported screen reader/browser pair such as NVDA with Firefox or Chrome, verify labels, field errors, loading/status announcements, analysis completion, save/review results, and session-expiry recovery.
+5. Record browser, operating system, viewport/zoom, scanner/screen-reader versions, findings, and unresolved exceptions in the progress tracker. Do not infer conformance from component tests alone.
+
 ## Documentation
 
 Update the frontend architecture and testing guide with accessibility patterns, automated coverage, manual verification environment, and known limitations. Record defects fixed and residual findings in the progress tracker.

@@ -15,6 +15,22 @@
 | Partially completed | TASK-001, TASK-002, TASK-024, and TASK-025 |
 | Blocked | TASK-002 Docker health and persistence verification, TASK-001 Node.js 24 verification and fresh registry audit |
 
+## TASK-022 through TASK-026 focused follow-up audit
+
+Verified on 2026-11-30. The audit reproduced and fixed two TASK-023 frontend issues: unsaved editor text could be bypassed by approving/rejecting the persisted revision, and a refresh did not rediscover a previously saved draft unless analysis was submitted again. Review decisions are now disabled while edits differ from the loaded revision, with explicit Save and Discard actions. Users with the explicit draft-view permission retrieve each visible customer message's draft collection by GET; no analysis POST is triggered. Empty collections are hidden in the conversation view. The tradeoff is one scoped read request per customer-authored message on the displayed page because the API has no conversation-level draft listing.
+
+TASK-022 submission requests now use an AbortController and ignore late submission, access-reconciliation, session-expiry, and callback outcomes after unmount. The detail view keys analysis panels by conversation and message identity. TASK-026 metric calculations, failed-case denominators, output redaction, default offline behavior, live limits, and separation of inputs from references were reviewed; a regression asserts dataset rationales are absent from provider messages. No TASK-026 implementation defect was confirmed. TASK-024 and TASK-025 remain **Partially Completed**: browser/accessibility checks and independent domain adjudication of evaluation references have not occurred. The exact manual accessibility procedure is in [TASK-024](TASK-024.md).
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Focused frontend regressions | `npm.cmd run test:run -- --run src/components/draft-review-panel.test.tsx src/components/conversation-detail.test.tsx src/components/ai-analysis-panel.test.tsx` | 21 passed across 3 files. |
+| Full frontend tests | `npm.cmd run test:run` | 87 passed across 11 files. |
+| Frontend lint, types, format, build | `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd run format:check`, `npm.cmd run build` | Passed. |
+| Evaluation dataset and runner | `python -m pytest ai/tests/test_evaluation_dataset.py ai/tests/test_evaluation_runner.py -q` | 10 passed. |
+| Draft API and review integration | `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_draft_api.py support/tests/test_analysis_review_flow.py -q` | 24 passed. |
+
+TASK-022/023 current frontend behavior is covered by component/API tests; no paid provider call or message delivery was performed. TASK-024 does not claim WCAG conformance. TASK-025 labels remain author-curated provisional references, not an independently reviewed gold set. TASK-026 scores on these references must therefore also be treated as provisional.
+
 ## TASK-022 verification
 
 Added the read-only AI analysis panel to customer-authored messages. It uses the existing CSRF bootstrap and session cookie, validates submission and job payloads, polls only the scoped job URL for a bounded period, distinguishes expired sessions from permission denial, and supports explicit recovery without automatic duplicate submission. Successful analysis labels and draft availability are shown; the candidate draft text and failed safety output are not rendered. No backend contract, model, or database behavior changed.
@@ -49,7 +65,7 @@ Added a versioned synthetic evaluation corpus with 30 cases: nine classification
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Dataset tests | `python -m pytest ai/tests/test_evaluation_dataset.py -q` | 4 passed at initial task verification; 5 dataset tests pass in the final combined regression. |
+| Dataset tests | `python -m pytest ai/tests/test_evaluation_dataset.py -q` | 4 passed. |
 | Database-free final regression | `python -m pytest -q` | 704 passed, 357 PostgreSQL tests skipped as expected. |
 | Ruff | `ruff check ai/evaluation ai/tests/test_evaluation_dataset.py`; `ruff format --check ai/evaluation ai/tests/test_evaluation_dataset.py` | Passed. |
 | Dependencies | `python -m pip check` | Passed; no broken requirements. |

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AuthenticationError, getCurrentUser } from '@/lib/auth-api';
 import { AiAnalysisPanel } from '@/components/ai-analysis-panel';
 import { DraftReviewPanel } from '@/components/draft-review-panel';
@@ -55,10 +55,6 @@ export function ConversationDetail({
   const [notFound, setNotFound] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
   const [stalePage, setStalePage] = useState(false);
-  const [draftReadyMessages, setDraftReadyMessages] = useState<Set<string>>(() => new Set());
-  const markDraftReady = useCallback((messageId: string) => {
-    setDraftReadyMessages((previous) => new Set(previous).add(messageId));
-  }, []);
 
   useEffect(() => {
     if (!isConversationId(conversationId)) {
@@ -272,19 +268,20 @@ export function ConversationDetail({
                       {message.sender === 'customer' && (
                         <>
                           <AiAnalysisPanel
+                            key={`${conversationId}:${message.id}`}
                             conversationId={conversationId}
                             messageId={message.id}
                             messageOrdinal={messageIndex + 1}
                             onSessionExpired={onSessionExpired}
-                            onAnalysisReady={() => markDraftReady(message.id)}
                           />
-                          {draftReadyMessages.has(message.id) && (
+                          {permissions.includes('support.view_draftresponse') && (
                             <DraftReviewPanel
                               conversationId={conversationId}
                               messageId={message.id}
                               messageOrdinal={messageIndex + 1}
                               onSessionExpired={onSessionExpired}
                               permissions={permissions}
+                              hideWhenEmpty
                             />
                           )}
                         </>

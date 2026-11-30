@@ -12,7 +12,7 @@
 
 ## Context
 
-AI services have deterministic unit and workflow tests, but these tests verify application contracts rather than model quality. TASK-025 supplies a versioned synthetic corpus with human-reviewed reference labels. This task adds a repeatable harness to execute supported AI services against that corpus and calculate transparent metrics without treating a small benchmark as a production guarantee.
+AI services have deterministic unit and workflow tests, but these tests verify application contracts rather than model quality. TASK-025 supplies a versioned synthetic corpus with author-curated reference labels; independent human adjudication is still pending. The harness can calculate transparent provisional metrics, but reports must not imply that those references or resulting scores have been independently validated.
 
 ## Objective
 

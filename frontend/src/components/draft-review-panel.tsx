@@ -16,6 +16,7 @@ type Props = {
   messageOrdinal?: number;
   permissions: string[];
   onSessionExpired: () => void;
+  hideWhenEmpty?: boolean;
 };
 const EDIT = 'support.change_draftresponse';
 const REVIEW = 'support.review_draftresponse';
@@ -30,6 +31,7 @@ export function DraftReviewPanel({
   messageOrdinal,
   permissions,
   onSessionExpired,
+  hideWhenEmpty = false,
 }: Props) {
   const [draft, setDraft] = useState<SupportDraft | null>(null);
   const [text, setText] = useState('');
@@ -103,6 +105,7 @@ export function DraftReviewPanel({
     }
   }
 
+  if (loading && hideWhenEmpty) return null;
   if (loading)
     return (
       <p role="status" className="mt-3 text-sm text-slate-600">
@@ -122,11 +125,13 @@ export function DraftReviewPanel({
         </button>
       </div>
     );
+  if (!draft && hideWhenEmpty) return null;
   if (!draft)
     return <p className="mt-3 text-sm text-slate-600">No draft available for this message.</p>;
   const pending = draft.status === 'pending';
+  const hasUnsavedEdits = text !== draft.text;
   const canSave =
-    pending && canEdit && text.trim().length > 0 && text.length <= 10000 && text !== draft.text;
+    pending && canEdit && text.trim().length > 0 && text.length <= 10000 && hasUnsavedEdits;
 
   return (
     <section
@@ -184,25 +189,42 @@ export function DraftReviewPanel({
         Last updated <time dateTime={draft.updated_at}>{formatDate(draft.updated_at)}</time>
       </p>
       {pending && canEdit && (
-        <button
-          type="button"
-          disabled={!canSave || busy}
-          onClick={() =>
-            void mutate(
-              () => updateDraft(conversationId, messageId, draft.id, text, draft.updated_at),
-              'Draft saved.',
-            )
-          }
-          className="mt-3 min-h-11 rounded-md bg-indigo-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-        >
-          {busy ? 'Saving…' : 'Save draft'}
-        </button>
-      )}
-      {pending && canReview && (
         <div className="mt-3 flex flex-wrap gap-2">
           <button
             type="button"
-            disabled={busy}
+            disabled={!canSave || busy}
+            onClick={() =>
+              void mutate(
+                () => updateDraft(conversationId, messageId, draft.id, text, draft.updated_at),
+                'Draft saved.',
+              )
+            }
+            className="min-h-11 rounded-md bg-indigo-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+          >
+            {busy ? 'Saving…' : 'Save draft'}
+          </button>
+          {hasUnsavedEdits && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setText(draft.text)}
+              className="min-h-11 rounded-md border border-indigo-900 px-3 py-2 text-sm font-medium text-indigo-950 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            >
+              Discard edits
+            </button>
+          )}
+        </div>
+      )}
+      {pending && canReview && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {canEdit && hasUnsavedEdits && (
+            <p className="basis-full text-sm text-amber-950" role="status">
+              Save or discard your unsaved edits before reviewing this draft.
+            </p>
+          )}
+          <button
+            type="button"
+            disabled={busy || (canEdit && hasUnsavedEdits)}
             onClick={() =>
               void mutate(
                 () =>
@@ -216,7 +238,7 @@ export function DraftReviewPanel({
           </button>
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || (canEdit && hasUnsavedEdits)}
             onClick={() =>
               void mutate(
                 () =>

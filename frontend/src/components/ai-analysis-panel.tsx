@@ -72,8 +72,17 @@ export function AiAnalysisPanel({
   const [error, setError] = useState('');
   const [pollAttempt, setPollAttempt] = useState(0);
   const requestLock = useRef(false);
+  const submissionController = useRef<AbortController | null>(null);
   const pollingJobId = job?.id;
   const pollingJobStatus = job?.status;
+
+  useEffect(() => {
+    return () => {
+      submissionController.current?.abort();
+      submissionController.current = null;
+      requestLock.current = false;
+    };
+  }, [conversationId, messageId]);
 
   useEffect(() => {
     if (
@@ -157,12 +166,15 @@ export function AiAnalysisPanel({
   async function startAnalysis() {
     if (requestLock.current) return;
     requestLock.current = true;
+    const controller = new AbortController();
+    submissionController.current = controller;
     setPhase('submitting');
     setError('');
     setJob(null);
     setExisting(null);
     try {
-      const result = await submitMessageAnalysis(conversationId, messageId);
+      const result = await submitMessageAnalysis(conversationId, messageId, controller.signal);
+      if (controller.signal.aborted) return;
       if (result.kind === 'existing') {
         setExisting(result.analysis);
         setPhase('existing');
@@ -179,11 +191,18 @@ export function AiAnalysisPanel({
         if (result.job.status === 'succeeded') onAnalysisReady?.();
       }
     } catch (cause) {
+      if (
+        controller.signal.aborted ||
+        (cause instanceof DOMException && cause.name === 'AbortError')
+      )
+        return;
       if (cause instanceof AnalysisApiError && cause.code === 'forbidden') {
         try {
           await getCurrentUser();
+          if (controller.signal.aborted) return;
           setPhase('denied');
         } catch (sessionError) {
+          if (controller.signal.aborted) return;
           if (
             sessionError instanceof AuthenticationError &&
             sessionError.code === 'unauthenticated'
@@ -204,7 +223,10 @@ export function AiAnalysisPanel({
         setPhase('error');
       }
     } finally {
-      requestLock.current = false;
+      if (submissionController.current === controller) {
+        submissionController.current = null;
+        requestLock.current = false;
+      }
     }
   }
 

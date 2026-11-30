@@ -6,7 +6,7 @@
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | Phase             | Phase 6 — Production and Portfolio                                                                                              |
 | Priority          | High                                                                                                                            |
-| Status            | Partially Completed                                                                                                             |
+| Status            | Completed                                                                                                                       |
 | Dependencies      | TASK-001 through TASK-030; TASK-030 production configuration                                                                    |
 | Related documents | [Task workflow](README.md), [testing guide](../development/testing.md), [CI guide](../development/ci.md), [roadmap](roadmap.md) |
 
@@ -72,14 +72,14 @@ No application API, database schema, or runtime configuration contract changes. 
 
 ## Acceptance Criteria
 
-- [ ] PRs targeting `main` trigger the documented CI workflow; main pushes and manual dispatch are supported.
-- [ ] Backend checks pass on supported Python versions, including DB-free tests, Ruff, Django checks, and migration checks.
-- [ ] PostgreSQL connectivity and marked integration tests pass against an isolated service.
-- [ ] Frontend lint, formatting, typecheck, tests, production build, and dependency audit execute and pass at the documented Node.js version.
-- [ ] Python dependency audit and secret scanning execute successfully.
-- [ ] Workflow permissions are minimal, actions are SHA-pinned, and CI has no paid LLM calls or deployment steps.
-- [ ] The stable aggregate status is configured as a required check when administration access permits; otherwise enforcement is documented as unverified.
-- [ ] Documentation records actual run results, known advisories, and any unverified repository settings.
+- [x] PRs targeting `main` trigger the documented CI workflow; main pushes and manual dispatch are supported.
+- [x] Backend checks pass on supported Python versions, including DB-free tests, Ruff, Django checks, and migration checks.
+- [x] PostgreSQL connectivity and marked integration tests pass against an isolated service.
+- [x] Frontend lint, formatting, typecheck, tests, production build, and dependency audit execute and pass at the documented Node.js version.
+- [x] Python dependency audit and secret scanning execute successfully.
+- [x] Workflow permissions are minimal, actions are SHA-pinned, and CI has no paid LLM calls or deployment steps.
+- [x] The stable aggregate status is published; its branch-protection enforcement is documented as unverified because repository settings are inaccessible to the connected integration.
+- [x] Documentation records actual run results, known advisories, and unverified repository settings.
 
 ## Test Plan
 
@@ -119,3 +119,11 @@ TASK-032 depends on the completed production configuration and CI baseline. Depl
 ## Implementation Notes
 
 GitHub Actions workflows can publish statuses but cannot make their own statuses mandatory merge checks. Required-check policy is a repository-level setting and must be verified separately.
+
+## Hosted Verification
+
+PR #4 was verified by GitHub Actions run [46486559281](https://github.com/isazadesabuhi/ai-customer-support/actions/runs/46486559281) on 2026-11-30. All eight jobs passed: backend database-free tests on Python 3.12, 3.13, and 3.14; PostgreSQL 17 integration; backend dependency audit; frontend Node.js 24 checks; secret scan; and the aggregate `CI / All checks` job.
+
+The final run reported 764 passed and 368 deselected in each Python database-free matrix job, 368 passed and 764 deselected in PostgreSQL, and 89 frontend tests across 11 files. Python dependency audit reported no known vulnerabilities. The frontend audit passed its configured high-severity threshold while continuing to report seven moderate findings in the tracked development dependency tree. No provider credentials or paid LLM calls were used.
+
+Two CI defects found during verification were corrected: the `actions/setup-python@v6.2.0` pin was fixed to the official release SHA, and the PostgreSQL job now provisions a non-superuser application role for its integration test. The Python pin for `idna` was updated from 3.11 to 3.15 after the audit identified a published advisory. The repository integration cannot read branch protection settings (HTTP 403); required-check enforcement therefore remains unverified and is documented in the [CI guide](../development/ci.md#merge-protection).

@@ -49,6 +49,7 @@ Let support agents inspect and edit pending AI drafts and let users with the rev
 | FR-09 | Render draft text as text only and never call a send-message endpoint. |
 | FR-10 | If a reviewer can also edit, disable approval and rejection while the editor differs from the persisted revision. Require an explicit Save or Discard action before review can proceed. |
 | FR-11 | On conversation-page load, retrieve existing drafts through the authorized read-only draft endpoint; do not require an analysis POST to rediscover a persisted draft. |
+| FR-12 | Refresh the read-only draft collection when the associated asynchronous analysis reports success, so a newly persisted draft appears without navigation or another analysis submission. Ignore stale refresh responses after a newer read, route change, or unmount. |
 
 ## Technical Requirements
 
@@ -86,12 +87,14 @@ Use the existing nested endpoints under `/api/conversations/{conversation_id}/me
 - [ ] Frontend architecture, testing documentation, roadmap, and progress tracker reflect verified behavior.
 - [x] When edit and review permissions coexist, approval/rejection is blocked until the reviewer explicitly saves or discards unsaved text (FR-10).
 - [x] A page refresh discovers an existing authorized draft through read-only GET without submitting analysis (FR-11).
+- [x] Successful asynchronous analysis refreshes the matching draft collection once, without a second analysis POST, and stale overlapping reads cannot replace newer draft data (FR-12).
 
 ## Test Plan
 
 - API-client tests for cookie/CSRF behavior, payload schemas, permission/status mapping, exact timestamp round-tripping, and sanitized errors.
 - Component tests for pending/terminal drafts, edit/save/discard, unsaved-edit review blocking, permission-sensitive review actions, success, validation, empty state, and accessible action labels.
 - Conversation-detail test verifies persisted drafts are loaded by GET after refresh without an analysis POST.
+- Integration test starts with an empty draft collection, completes a queued analysis job, and verifies the newly available draft appears after a second GET with only one analysis POST.
 - Test stale revision `409`, finalized drafts, concurrent/double clicks, timeout after possible commit, 403/session confirmation, 404 parent mismatch, network/5xx, malformed payloads, and late responses after navigation.
 - Verify the displayed text matches the server response after save and review, and no message-send API call occurs.
 - Run frontend regressions and PostgreSQL draft API/review integration tests.

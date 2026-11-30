@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AuthenticationError, getCurrentUser } from '@/lib/auth-api';
 import { AiAnalysisPanel } from '@/components/ai-analysis-panel';
 import { DraftReviewPanel } from '@/components/draft-review-panel';
@@ -55,6 +55,13 @@ export function ConversationDetail({
   const [notFound, setNotFound] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
   const [stalePage, setStalePage] = useState(false);
+  const [draftRefreshTokens, setDraftRefreshTokens] = useState<Record<string, number>>({});
+  const refreshDraft = useCallback((messageId: string) => {
+    setDraftRefreshTokens((previous) => ({
+      ...previous,
+      [messageId]: (previous[messageId] ?? 0) + 1,
+    }));
+  }, []);
 
   useEffect(() => {
     if (!isConversationId(conversationId)) {
@@ -273,6 +280,7 @@ export function ConversationDetail({
                             messageId={message.id}
                             messageOrdinal={messageIndex + 1}
                             onSessionExpired={onSessionExpired}
+                            onAnalysisReady={() => refreshDraft(message.id)}
                           />
                           {permissions.includes('support.view_draftresponse') && (
                             <DraftReviewPanel
@@ -281,6 +289,7 @@ export function ConversationDetail({
                               messageOrdinal={messageIndex + 1}
                               onSessionExpired={onSessionExpired}
                               permissions={permissions}
+                              refreshToken={draftRefreshTokens[message.id] ?? 0}
                               hideWhenEmpty
                             />
                           )}

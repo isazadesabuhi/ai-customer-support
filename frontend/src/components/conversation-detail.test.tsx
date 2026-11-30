@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { ConversationDetail } from '@/components/conversation-detail';
+import * as analysisApi from '@/lib/analysis-api';
+import * as draftsApi from '@/lib/drafts-api';
 
 const id = '27a8754e-3156-46c9-b205-21e18fe8a42a';
 const conversation = {
@@ -50,7 +52,10 @@ function renderDetail(conversationId = id, onSessionExpired = vi.fn(), permissio
   };
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 test('renders conversation metadata and message history safely', async () => {
   const fetchMock = vi
@@ -105,6 +110,76 @@ test('retrieves an existing persisted draft on refresh without submitting analys
       ([url, init]) => String(url).endsWith('/analysis/') || init?.method === 'POST',
     ),
   ).toBe(false);
+});
+
+test('refreshes an initially empty draft collection after asynchronous analysis succeeds', async () => {
+  const savedDraft = {
+    id: '47a8754e-3156-46c9-b205-21e18fe8a42a',
+    message_id: message.id,
+    text: 'Newly persisted analysis draft.',
+    status: 'pending' as const,
+    requires_human_review: true,
+    created_at: '2026-01-02T10:00:00Z',
+    updated_at: '2026-01-02T10:00:00Z',
+    reviewed_by_id: null,
+    reviewed_at: null,
+  };
+  const getDrafts = vi
+    .spyOn(draftsApi, 'getMessageDrafts')
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([savedDraft]);
+  const submit = vi.spyOn(analysisApi, 'submitMessageAnalysis').mockResolvedValue({
+    kind: 'job',
+    job: {
+      id: '57a8754e-3156-46c9-b205-21e18fe8a42a',
+      status: 'queued',
+      created_at: '2026-01-02T10:00:00Z',
+      started_at: null,
+      finished_at: null,
+      error_code: null,
+      analysis: null,
+      draft: null,
+    },
+  });
+  vi.spyOn(analysisApi, 'getAnalysisJob').mockResolvedValue({
+    id: '57a8754e-3156-46c9-b205-21e18fe8a42a',
+    status: 'succeeded',
+    created_at: '2026-01-02T10:00:00Z',
+    started_at: '2026-01-02T10:00:01Z',
+    finished_at: '2026-01-02T10:00:02Z',
+    error_code: null,
+    analysis: {
+      id: '67a8754e-3156-46c9-b205-21e18fe8a42a',
+      message_id: message.id,
+      category: 'shipping',
+      sentiment: 'neutral',
+      urgency: 'normal',
+      confidence: null,
+    },
+    draft: {
+      id: savedDraft.id,
+      text: savedDraft.text,
+      status: 'pending',
+      requires_human_review: true,
+    },
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValueOnce(summaryResponse()).mockResolvedValueOnce(messageResponse()),
+  );
+
+  renderDetail(id, vi.fn(), ['support.view_draftresponse']);
+  expect(await screen.findByText('Where is my order?')).toBeInTheDocument();
+  await waitFor(() => expect(getDrafts).toHaveBeenCalledOnce());
+  expect(screen.queryByText(savedDraft.text)).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Analyze customer message 1' }));
+  expect(await screen.findByText('Analysis is processing…')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByText(savedDraft.text)).toBeInTheDocument(), {
+    timeout: 3000,
+  });
+  expect(getDrafts).toHaveBeenCalledTimes(2);
+  expect(submit).toHaveBeenCalledOnce();
 });
 
 test('shows an empty history and uses next/previous availability to paginate', async () => {

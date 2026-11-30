@@ -138,6 +138,39 @@ test('reports an empty collection without fabricating a draft', async () => {
   expect(await screen.findByText('No draft available for this message.')).toBeInTheDocument();
 });
 
+test('ignores an older draft read after a refresh starts', async () => {
+  let resolveOlder: (value: Awaited<ReturnType<typeof draftsApi.getMessageDrafts>>) => void = () =>
+    undefined;
+  let resolveNewer: (value: Awaited<ReturnType<typeof draftsApi.getMessageDrafts>>) => void = () =>
+    undefined;
+  const get = vi.spyOn(draftsApi, 'getMessageDrafts');
+  get
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveOlder = resolve;
+        }),
+    )
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveNewer = resolve;
+        }),
+    );
+  const { rerender } = render(<DraftReviewPanel {...props} permissions={[]} refreshToken={0} />);
+  await waitFor(() => expect(get).toHaveBeenCalledOnce());
+  rerender(<DraftReviewPanel {...props} permissions={[]} refreshToken={1} />);
+  await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+
+  const newerDraft = { ...draft, text: 'Draft from the latest read.' };
+  const olderDraft = { ...draft, text: 'Stale draft from the earlier read.' };
+  resolveNewer([newerDraft]);
+  expect(await screen.findByText(newerDraft.text)).toBeInTheDocument();
+  resolveOlder([olderDraft]);
+  await waitFor(() => expect(screen.getByText(newerDraft.text)).toBeInTheDocument());
+  expect(screen.queryByText(olderDraft.text)).not.toBeInTheDocument();
+});
+
 test('conflict reloads latest server state before another decision', async () => {
   const get = vi
     .spyOn(draftsApi, 'getMessageDrafts')

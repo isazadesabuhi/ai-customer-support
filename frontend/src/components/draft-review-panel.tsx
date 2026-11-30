@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthenticationError, getCurrentUser } from '@/lib/auth-api';
 import {
   DraftApiError,
@@ -16,6 +16,7 @@ type Props = {
   messageOrdinal?: number;
   permissions: string[];
   onSessionExpired: () => void;
+  refreshToken?: number;
   hideWhenEmpty?: boolean;
 };
 const EDIT = 'support.change_draftresponse';
@@ -31,6 +32,7 @@ export function DraftReviewPanel({
   messageOrdinal,
   permissions,
   onSessionExpired,
+  refreshToken = 0,
   hideWhenEmpty = false,
 }: Props) {
   const [draft, setDraft] = useState<SupportDraft | null>(null);
@@ -40,23 +42,29 @@ export function DraftReviewPanel({
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [reload, setReload] = useState(0);
+  const loadVersion = useRef(0);
   const canEdit = permissions.includes(EDIT);
   const canReview = permissions.includes(REVIEW);
 
   const load = useCallback(async () => {
+    const version = ++loadVersion.current;
     setLoading(true);
     setError('');
     try {
       const results = await getMessageDrafts(conversationId, messageId);
+      if (version !== loadVersion.current) return;
       const next = results[0] ?? null;
       setDraft(next);
       setText(next?.text ?? '');
     } catch (cause) {
+      if (version !== loadVersion.current) return;
       if (cause instanceof DraftApiError && cause.code === 'forbidden') {
         try {
           await getCurrentUser();
+          if (version !== loadVersion.current) return;
           setError('Your account does not have access to this draft.');
         } catch (sessionError) {
+          if (version !== loadVersion.current) return;
           if (
             sessionError instanceof AuthenticationError &&
             sessionError.code === 'unauthenticated'
@@ -69,14 +77,17 @@ export function DraftReviewPanel({
           cause instanceof DraftApiError ? cause.message : 'Could not load this draft. Retry.',
         );
     } finally {
-      setLoading(false);
+      if (version === loadVersion.current) setLoading(false);
     }
   }, [conversationId, messageId, onSessionExpired]);
 
   useEffect(() => {
     const timer = setTimeout(() => void load(), 0);
-    return () => clearTimeout(timer);
-  }, [load, reload]);
+    return () => {
+      clearTimeout(timer);
+      loadVersion.current += 1;
+    };
+  }, [load, refreshToken, reload]);
 
   async function mutate(action: () => Promise<SupportDraft>, success: string) {
     if (busy) return;

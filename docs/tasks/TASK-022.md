@@ -47,6 +47,7 @@ Let an authorized support user request analysis for a customer message and follo
 | FR-07 | Expose retry for recoverable network/server/poll failures without silently submitting a second job; distinguish safe job failure codes and offer an explicit new attempt only when the backend permits it. |
 | FR-08 | Render sanitized loading, unauthorized/expired-session, invalid-response, not-found, provider/job failure, and retry states. A `403` is reconciled with `/api/auth/me/` before deciding whether the session expired or the account lacks access. |
 | FR-09 | Do not edit or send messages, edit or review drafts, approve a result, or persist frontend-only analysis state as authoritative. |
+| FR-10 | When an asynchronous job succeeds, notify the conversation view to refresh its scoped, read-only draft collection. Do not use another analysis POST to discover the persisted draft. |
 
 ## Technical Requirements
 
@@ -79,6 +80,7 @@ The submission and polling schemas are defined by the [analysis API reference](.
 - [ ] Existing-analysis and completed-job results display validated analysis and available safety information; withheld/failed results do not expose candidate text (FR-04, FR-05, FR-09).
 - [ ] Expired session, permission denial, not-found, malformed response, network/server failure, poll timeout, and retry states are distinct and sanitized (FR-08).
 - [ ] Duplicate submission and stale request behavior are tested; no automatic repeat POST occurs after an uncertain submission outcome.
+- [x] Successful asynchronous jobs notify the conversation view to reload the persisted draft collection with GET; no second analysis POST is made (FR-10).
 - [ ] No backend endpoint, model, migration, permission, message, or draft mutation is added.
 - [ ] Frontend lint, typecheck, formatting, tests, and production build pass; relevant PostgreSQL analysis endpoint tests pass.
 - [ ] Architecture, setup/testing documentation, roadmap, and progress tracker describe verified behavior.

@@ -178,7 +178,6 @@ export function AiAnalysisPanel({
       if (result.kind === 'existing') {
         setExisting(result.analysis);
         setPhase('existing');
-        onAnalysisReady?.();
       } else {
         setJob(result.job);
         setPhase(

@@ -8,7 +8,7 @@ Allowed statuses are Not Started, In Progress, Completed, Partially Completed, a
 
 | Task | Description | Status |
 | --- | --- | --- |
-| [TASK-001](TASK-001.md) | Initialize monorepo, toolchain, and documentation. | In Progress |
+| [TASK-001](TASK-001.md) | Initialize monorepo, toolchain, and documentation. | Completed |
 | TASK-002 | Configure Django and PostgreSQL. | Partially Completed |
 | TASK-003 | Design customer support data models. | Completed |
 | TASK-004 | Implement conversation REST APIs. | Completed |

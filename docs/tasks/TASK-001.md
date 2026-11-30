@@ -6,7 +6,7 @@
 | --- | --- |
 | Phase | Phase 1 — Foundation |
 | Priority | High |
-| Status | In Progress |
+| Status | Completed |
 | Dependencies | None |
 | Related documents | [Roadmap](roadmap.md), [local setup](../development/setup.md), [troubleshooting](../development/troubleshooting.md), [CI](../development/ci.md) |
 
@@ -72,7 +72,7 @@ No application API, database model, or persisted-data contract changes are in sc
 - [x] Backend dependency, lint, formatting, Django, migration, database-free, and PostgreSQL checks pass.
 - [x] Setup and troubleshooting documentation reflects supported runtimes and resolved dependency status.
 - [x] Task tracker and roadmap reflect the latest evidence without changing unrelated task statuses.
-- [ ] Required GitHub Actions checks pass for the TASK-001 pull request, and the authorized merge conditions are satisfied.
+- [x] Required GitHub Actions checks pass for the TASK-001 pull request, and the authorized merge conditions are satisfied.
 
 ## Test Plan
 

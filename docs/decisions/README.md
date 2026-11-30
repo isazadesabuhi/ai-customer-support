@@ -135,3 +135,12 @@ Use these fields for future records.
 - **Alternatives Considered** Process-local throttles, a distributed cache, provider-reported usage as the only control, monetary estimates, and limiting all authenticated API requests.
 - **Consequences** Admission limits are durable and consistent across backend processes. A shared global row serializes new-job admission, which is acceptable at the current project scale but may be a throughput bottleneck at higher volume. Failed jobs consume their reservation until the UTC period resets. The counters are not exact billing records, do not count input tokens, and do not limit separately invoked local live commands. Limits return a generic `429` with `Retry-After`; unsafe configuration fails closed. See the [AI workflow architecture](../architecture/ai-pipeline.md#endpoint-and-persistence) and [TASK-028](../tasks/TASK-028.md).
 - **Date** 2026-11-30
+
+## ADR-015 · Add privacy-filtered application observability
+
+- **Status** Accepted
+- **Context** The asynchronous support workflow needs operational visibility across HTTP requests, PostgreSQL-backed jobs, AI stages, provider retries, and quota decisions. No external monitoring service is currently required by the project.
+- **Decision** Use standard-library JSON logging with a strict field allowlist, generate server-side request IDs, carry persisted job identifiers only in logs, provide minimal public liveness and database readiness endpoints, and expose aggregate persisted operational state through a local management command. Reuse job, stage, and quota records instead of adding a metrics database.
+- **Alternatives Considered** Process-local counters, raw request/exception logging, a public detailed metrics endpoint, and mandatory hosted monitoring SDKs. Process-local counts are inconsistent across workers; raw data risks customer privacy; exposed detailed metrics can disclose operations; hosted systems add cost and configuration beyond the current deployment scope.
+- **Consequences** Operators can correlate safe events and inspect current job and quota aggregates. Missing token counts remain unknown and monetary spend is not estimated. The project still needs deployment log retention/access controls, external time-series aggregation/alerts, and a worker heartbeat for full production operations. Health endpoints do not check the AI provider or worker process. See the [observability architecture](../architecture/observability.md).
+- **Date** 2026-11-30

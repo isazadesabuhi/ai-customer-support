@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Callable, Sequence
 from email.utils import parsedate_to_datetime
 from time import sleep, time
@@ -11,6 +12,8 @@ from openai import (
     OpenAI,
 )
 from openai.types.responses import EasyInputMessageParam, Response, ResponseUsage
+
+from config.observability import emit_event
 
 from ..configuration import OPENAI_PROVIDER, LLMConfig
 from ..errors import (
@@ -27,6 +30,7 @@ from ..errors import (
 from ..schemas import LLMMessage, LLMResponse, LLMUsage, validate_request
 
 MAX_RETRY_DELAY_SECONDS = 10.0
+logger = logging.getLogger(__name__)
 
 
 class OpenAILLMClient:
@@ -96,10 +100,28 @@ class OpenAILLMClient:
                     else None
                 )
             else:
-                return _normalize(response)
+                try:
+                    return _normalize(response)
+                except LLMError as error:
+                    _log_provider_failure(
+                        error, model or self._config.model, attempt + 1
+                    )
+                    raise
 
             if delay is None:
+                _log_provider_failure(error, model or self._config.model, attempt + 1)
                 raise error
+            emit_event(
+                logger,
+                "llm.provider.retry",
+                level=logging.WARNING,
+                provider=OPENAI_PROVIDER,
+                model=model or self._config.model,
+                attempt=attempt + 1,
+                retry_after_seconds=delay,
+                error_code=type(error).__name__,
+                retryable=True,
+            )
             self._sleep(delay)
         raise AssertionError("LLM retry loop exhausted without a result or error.")
 
@@ -134,6 +156,19 @@ def _translate_error(exc: Exception) -> LLMError:
                     "OpenAI reported a temporary server error.", retryable=True
                 )
     return LLMProviderError("The OpenAI request failed unexpectedly.")
+
+
+def _log_provider_failure(error: LLMError, model_name: str, attempt: int) -> None:
+    emit_event(
+        logger,
+        "llm.provider.failed",
+        level=logging.ERROR,
+        provider=OPENAI_PROVIDER,
+        model=model_name,
+        attempt=attempt,
+        error_code=type(error).__name__,
+        retryable=error.retryable,
+    )
 
 
 def _retry_delay(exc: Exception, attempt: int) -> float | None:

@@ -60,6 +60,10 @@ New AI jobs reserve per-user and global daily request capacity and a conservativ
 
 `ai.structured_output` centralizes bounded JSON parsing and shared field, enum, and text checks. Each AI service defines its own schema and maps validation failures to its own output error. See the [structured-output validation architecture](structured-output-validation.md).
 
+## Application monitoring
+
+The backend emits privacy-filtered JSON events for HTTP requests, AI job and stage lifecycles, provider retries/failures, and quota rejections. Request IDs are server-generated and returned in `X-Request-ID`. Public liveness and database readiness checks are mounted under `/api/health/`; an operator-only management command summarizes persisted jobs, stages, usage, and quotas. This layer does not provide a worker heartbeat, alerting, or an external metrics service. See the [observability architecture](observability.md).
+
 ## Migrations
 
 `makemigrations` generates versioned migration files from model changes. `migrate` applies existing migration operations and tracks them in the target database's `django_migrations` table. `showmigrations` displays that history. Review and version migration files because schema changes can lock tables or require compatible application deployments. The support app's initial migration adds its tables alongside the existing Django framework tables.

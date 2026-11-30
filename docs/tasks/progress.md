@@ -2,18 +2,37 @@
 
 ## Overview
 
-- Overall progress is 24 of 40 tasks completed.
+- Overall progress is 25 of 40 tasks completed.
 - Current phase is Phase 5 — Quality and Security.
-- Latest completed task is TASK-028 — Rate Limiting and Cost Controls.
+- Latest completed task is TASK-029 — Application Monitoring.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-003 through TASK-023, TASK-026 through TASK-028 |
+| Completed | TASK-003 through TASK-023, TASK-026 through TASK-029 |
 | In progress | None |
 | Partially completed | TASK-001, TASK-002, TASK-024, and TASK-025 |
 | Blocked | TASK-002 Docker health and persistence verification, TASK-001 Node.js 24 verification and fresh registry audit |
+
+## TASK-029 verification
+
+Added privacy-filtered structured JSON events, a server-generated `X-Request-ID`, public liveness and database readiness routes, and an operator-only `monitoring_snapshot` command. Request, job, stage, provider retry/failure, and quota-rejection events carry only allowlisted operational fields. Request IDs are generated for each request and incoming values are ignored. Asynchronous lifecycle events can be joined by persisted job ID in restricted logs; provider retry logs inherit the worker's job context and that context is reset after execution. The snapshot aggregates fixed job statuses/stages, queue and stale-job information, stage duration and reported/unknown token usage, and global quota reservations/configured limits. It contains no per-user/message/job identifiers and estimates no monetary spend. No provider request or schema change was introduced.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Focused monitoring tests | `python -m pytest tests/test_observability.py tests/test_health_checks.py tests/test_monitoring_command.py ai/tests/test_openai_provider.py tests/test_browser_security.py -q -p no:cacheprovider` | 66 passed, including log-level validation, API request IDs, health behavior, provider/job correlation, and CORS header exposure. |
+| Focused PostgreSQL monitoring snapshot | `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_monitoring_snapshot.py -q -p no:cacheprovider` | 1 passed. |
+| Database-free regression | `python -m pytest -q --basetemp=.pytest-task029-dbfree-final -p no:cacheprovider` | 736 passed, 368 PostgreSQL cases skipped. |
+| PostgreSQL regression | `python -m pytest -m postgres --ds=config.postgres_test_settings -q --basetemp=.pytest-task029-pg-final -p no:cacheprovider` | 368 passed, 736 deselected. |
+| Django system check | `python manage.py check` | Passed; no issues. |
+| Database check | `python manage.py check_database` | Passed; connection and query succeeded. |
+| Migration synchronization | `python manage.py makemigrations --check --dry-run` | Passed; no changes detected. |
+| Ruff and dependency check | `ruff check .`; `ruff format --check .`; `python -m pip check` | Passed. |
+| Documentation links | Repository-local Markdown target scan | Passed; local file links resolve. |
+| Frontend regression | Not run | No frontend source or behavior changes; request correlation is exposed via the existing API CORS response. |
+
+The full database-free run includes the final log-level and HTTP method cardinality tests. PostgreSQL tests verify the final quota/job logging assertions. The documented snapshot command initially found the local development database had the pre-existing TASK-028 quota migration unapplied. After reviewing `migrate --plan` (one additive quota table), `support.0005_aianalysisquota` was applied to the local development database; the command then returned schema version 1 with a queue depth and explicitly reported worker liveness as `not_measured`. No migration file was added or changed for TASK-029. Health readiness uses the existing five-second PostgreSQL connection timeout; it does not contact the worker or provider. The snapshot is a point-in-time operator command, not a time-series store. Worker heartbeat, external retention, aggregation, and alerting remain deployment follow-ups. TASK-001, TASK-002, TASK-024, and TASK-025 remain partially completed.
 
 ## TASK-028 verification
 
@@ -523,4 +542,4 @@ Minimatch `11.0.1` is the first patched release. TypeScript ESLint `8.73.0` adop
 
 ## Next planned task
 
-TASK-021 — Build the conversation detail page is the next planned frontend task. See the [canonical roadmap](roadmap.md).
+TASK-030 — Prepare production configuration is the next task in roadmap order. See the [canonical roadmap](roadmap.md). Before production-readiness work, review the outstanding requirements for partially completed TASK-001, TASK-002, TASK-024, and TASK-025 and determine which block deployment acceptance.

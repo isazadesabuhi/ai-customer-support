@@ -166,6 +166,17 @@ Run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tes
 
 The conversation-detail component test also starts with an empty read-only draft result, simulates a queued analysis completing successfully, and verifies that a second draft GET displays the new persisted draft. It asserts that the analysis submission was made only once.
 
+## Application observability tests
+
+From `backend/`, run the observability tests and the PostgreSQL snapshot aggregation test:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests/test_observability.py tests/test_health_checks.py tests/test_monitoring_command.py ai/tests/test_openai_provider.py
+.\.venv\Scripts\python.exe -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_monitoring_snapshot.py
+```
+
+These tests cover JSON event allowlisting, request ID generation and propagation, safe health responses, the operator snapshot, and provider retry/failure events. The PostgreSQL test verifies aggregate job/stage/quota values and that token usage reported as zero is distinct from missing usage. Tests make no provider calls. The `monitoring_snapshot` command itself requires an available database.
+
 ## Analysis-to-review integration
 
 Run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_analysis_review_flow.py` from `backend/`. The integration test uses authenticated API requests and the real worker with a fake LLM client. It covers queued submission, stage failure, safety withholding, rollback on a stage-recording failure, and a passing draft that an agent edits and a reviewer finalizes after refreshing a stale revision. Related API tests exercise late workers with and without an expiry sweep and prove that an expired stage records no usage or additional calls.

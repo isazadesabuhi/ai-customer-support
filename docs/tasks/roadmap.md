@@ -58,7 +58,7 @@ The [TASK-012 through TASK-018 audit](progress.md#task-012-through-task-018-audi
 | [TASK-026](TASK-026.md) | Implement automated AI evaluations. | Completed |
 | [TASK-027](TASK-027.md) | Test prompt injection and unsupported responses. | Completed |
 | [TASK-028](TASK-028.md) | Implement rate limiting and cost controls. | Completed |
-| TASK-029 | Add application monitoring. | Not Started |
+| [TASK-029](TASK-029.md) | Add application monitoring. | Completed |
 
 ## Phase 6 — Production and Portfolio
 

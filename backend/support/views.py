@@ -1,3 +1,4 @@
+import logging
 from datetime import timedelta
 
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -25,6 +26,7 @@ from accounts.roles import (
     VIEW_MESSAGE_DRAFT_PERMISSIONS,
 )
 from config.api import api_exception_handler
+from config.observability import emit_event
 
 from .analysis import InvalidAnalysisTarget, MessageAnalysisResult
 from .analysis_jobs import enqueue_analysis
@@ -47,6 +49,8 @@ from .serializers import (
     MessageCreateSerializer,
     MessageSerializer,
 )
+
+logger = logging.getLogger(__name__)
 
 
 @method_decorator(never_cache, name="dispatch")
@@ -141,8 +145,20 @@ class MessageAnalysisView(MessageTargetAPIView):
         try:
             result = enqueue_analysis(message, requested_by=request.user)
         except AnalysisLimitExceeded as error:
+            emit_event(
+                logger,
+                "analysis.admission.rejected",
+                level=logging.WARNING,
+                quota_type=error.code,
+                retry_after_seconds=error.retry_after,
+            )
             raise AnalysisLimitThrottled(error) from None
         except AnalysisLimitConfigurationError:
+            emit_event(
+                logger,
+                "analysis.admission.configuration_unavailable",
+                level=logging.ERROR,
+            )
             raise AnalysisLimitConfigurationUnavailable from None
         except InvalidAnalysisTarget:
             raise ValidationError(
@@ -151,7 +167,19 @@ class MessageAnalysisView(MessageTargetAPIView):
         except Message.DoesNotExist:
             raise NotFound from None
         if isinstance(result, MessageAnalysisResult):
+            emit_event(
+                logger,
+                "analysis.submission.replayed",
+                outcome="completed",
+            )
             return Response(MessageAnalysisSerializer(result).data)
+
+        emit_event(
+            logger,
+            "analysis.submission.accepted",
+            job_id=str(result.pk),
+            outcome=result.status,
+        )
 
         location = reverse(
             "support:analysis-job",

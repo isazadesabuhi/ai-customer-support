@@ -77,6 +77,19 @@ See the [history contract](../architecture/ai-pipeline.md#conversation-history).
 
 Reproduce output failures with fictional fixtures. Check the [draft schema and limits](../architecture/draft-generation.md#output) and [local command](setup.md#exercise-draft-generation).
 
+## Application monitoring
+
+| Symptom | What to check |
+| --- | --- |
+| No request ID in the browser | Inspect the response headers for `X-Request-ID`; cross-origin JavaScript can read it because it is exposed by CORS. The server generates the value; client-provided IDs are ignored. |
+| Readiness returns 503 | Check `python manage.py check_database` and PostgreSQL availability. The response intentionally omits internal connection details. Liveness can still return 200 when the database is unavailable. |
+| No health route match | Confirm the URL begins `/api/health/` and the backend is running with the current URL configuration. |
+| Snapshot command fails | Run from `backend/` with database environment configured and verify with `python manage.py check_database`. The command returns a sanitized error rather than database details. |
+| Events are missing or too noisy | Check `APP_LOG_LEVEL` (`DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL`) and restart the process. The default is `INFO`. |
+| Need to trace an AI job | Search restricted backend logs by the persisted job ID. Job IDs are log correlation fields only and do not appear in aggregate metric dimensions. No worker heartbeat or external alerting is implemented. |
+
+See the [observability architecture](../architecture/observability.md) and [monitoring setup](setup.md#application-monitoring).
+
 ## Local tooling
 
 | Symptom | Action |

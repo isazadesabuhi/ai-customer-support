@@ -7,6 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from ai.workflow import AIWorkflowError, StageExecution
+from config.observability import emit_event, reset_job_id, set_job_id
 
 from .analysis import (
     AnalysisDraftWithheld,
@@ -31,6 +32,18 @@ def _fail_job(job: AnalysisJob, code: str, now: datetime) -> None:
     job.error_code = code
     job.finished_at = now
     job.save(update_fields=["status", "error_code", "finished_at"])
+    event = (
+        "analysis.job.expired" if code == "worker_timeout" else "analysis.job.failed"
+    )
+    transaction.on_commit(
+        lambda job_id=str(job.pk), error_code=code, event_name=event: emit_event(
+            logger,
+            event_name,
+            level=logging.WARNING,
+            job_id=job_id,
+            error_code=error_code,
+        )
+    )
 
 
 def _expire_if_due(job: AnalysisJob, now: datetime) -> bool:
@@ -78,13 +91,24 @@ def enqueue_analysis(message, *, requested_by) -> AnalysisJob | MessageAnalysisR
         .first()
     )
     if job is not None and not _expire_if_due(job, timezone.now()):
+        transaction.on_commit(
+            lambda job_id=str(job.pk): emit_event(
+                logger, "analysis.job.reused", job_id=job_id
+            )
+        )
         return job
     reserve_analysis_quota(requested_by, now=timezone.now())
-    return AnalysisJob.objects.create(
+    job = AnalysisJob.objects.create(
         message=current,
         conversation_id=current.conversation_id,
         requested_by=requested_by,
     )
+    transaction.on_commit(
+        lambda job_id=str(job.pk): emit_event(
+            logger, "analysis.job.queued", job_id=job_id
+        )
+    )
+    return job
 
 
 @transaction.atomic
@@ -97,6 +121,15 @@ def _claim_next_job() -> AnalysisJob | None:
     AnalysisJob.objects.filter(pk__in=expired_ids).update(
         status=AnalysisJobStatus.FAILED, error_code="worker_timeout", finished_at=now
     )
+    if expired_ids:
+        transaction.on_commit(
+            lambda count=len(expired_ids): emit_event(
+                logger,
+                "analysis.jobs.expired_sweep",
+                level=logging.WARNING,
+                expired_count=count,
+            )
+        )
     job = (
         AnalysisJob.objects.select_for_update(skip_locked=True)
         .filter(status=AnalysisJobStatus.QUEUED)
@@ -115,6 +148,16 @@ def process_next_analysis_job() -> bool:
     job = _claim_next_job()
     if job is None:
         return False
+
+    token = set_job_id(job.pk)
+    try:
+        return _process_claimed_job(job)
+    finally:
+        reset_job_id(token)
+
+
+def _process_claimed_job(job: AnalysisJob) -> bool:
+    emit_event(logger, "analysis.job.started", job_id=str(job.pk))
 
     try:
         snapshot = job.message
@@ -136,6 +179,7 @@ def process_next_analysis_job() -> bool:
             running.status = AnalysisJobStatus.SUCCEEDED
             running.finished_at = timezone.now()
             running.save(update_fields=["analysis", "draft", "status", "finished_at"])
+        emit_event(logger, "analysis.job.succeeded", job_id=str(job.pk))
         return True
     except AIWorkflowError as exc:
         error_code = exc.failure.value
@@ -146,7 +190,13 @@ def process_next_analysis_job() -> bool:
     except AnalysisDraftWithheld:
         error_code = "draft_withheld"
     except Exception as exc:
-        logger.error("Analysis job failed (%s).", type(exc).__name__)
+        emit_event(
+            logger,
+            "analysis.job.unexpected_error",
+            level=logging.ERROR,
+            job_id=str(job.pk),
+            error_type=type(exc).__name__,
+        )
         error_code = "internal"
 
     with transaction.atomic():

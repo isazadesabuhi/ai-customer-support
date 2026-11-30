@@ -358,6 +358,20 @@ For an explicitly authorized live request, load [LLM configuration](#configure-t
 
 Use fictional text and facts for manual testing. Command-line arguments can appear in process inspection and shell history. Live mode prints a human-review notice and a JSON result with the draft, missing details, and available provider metadata. Treat the result as a draft that an agent must verify. See the [draft generation architecture](../architecture/draft-generation.md).
 
+## Application monitoring
+
+The backend writes JSON-formatted operational events to the console. `APP_LOG_LEVEL` controls the minimum level and accepts `DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL`; the default is `INFO`. Add it to the backend process environment or local configuration, then restart Django. Never add secrets to the example file.
+
+Liveness is available at `http://localhost:8000/api/health/live/` and does not access the database. Readiness is at `http://localhost:8000/api/health/ready/` and checks PostgreSQL with one simple query. Both responses are intentionally generic. API responses include a server-generated `X-Request-ID` header; use it to find the matching request log. An incoming request ID is not trusted or reused.
+
+From `backend/`, operators can inspect an aggregate point-in-time snapshot with:
+
+```powershell
+.\.venv\Scripts\python.exe manage.py monitoring_snapshot
+```
+
+This command requires database access. It reports fixed job/stage aggregates, queued/stale job counts, stage timing and reported/unknown token coverage, and global quota totals/limits. It does not make provider calls or include user, conversation, message, draft, request, or job identifiers. It does not estimate money. For local investigation, correlate API request IDs and persisted job IDs in backend logs; keep access to logs restricted and apply retention at the runtime or deployment log sink. No external log collector, alert service, or durable time-series metrics backend is included.
+
 ## Verify the setup
 
 In `frontend/`, run `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run test:run`, and `npm run build`. Use `npm.cmd` in Windows PowerShell. Use `npm run format` when you intend to rewrite files.

@@ -1,9 +1,15 @@
+import logging
 from uuid import UUID
+
+from django.db import transaction
 
 from ai.schemas import valid_model
 from ai.workflow import StageExecution
+from config.observability import emit_event
 
 from .models import AIStageExecution
+
+logger = logging.getLogger(__name__)
 
 
 def _identifier(value: str | None, max_length: int) -> str | None:
@@ -30,4 +36,30 @@ def record_stage_execution(job_id: UUID, event: StageExecution) -> None:
         total_tokens=usage.total_tokens if usage is not None else None,
         error_code=event.failure.value if event.failure is not None else None,
         retryable=event.retryable,
+    )
+    fields = {
+        "job_id": str(job_id),
+        "stage": event.stage.value,
+        "duration_ms": event.duration_ms,
+        "provider": event.provider,
+        "model": event.model,
+        "error_code": event.failure.value if event.failure is not None else None,
+        "retryable": event.retryable,
+        "token_usage_reported": usage is not None,
+    }
+    if usage is not None:
+        fields.update(
+            input_tokens=usage.input_tokens,
+            output_tokens=usage.output_tokens,
+            total_tokens=usage.total_tokens,
+        )
+    transaction.on_commit(
+        lambda: emit_event(
+            logger,
+            "ai.workflow.stage.failed"
+            if event.failure is not None
+            else "ai.workflow.stage.completed",
+            level=logging.WARNING if event.failure is not None else logging.INFO,
+            **fields,
+        )
     )

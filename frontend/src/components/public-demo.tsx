@@ -149,7 +149,7 @@ export function PublicDemo() {
               <li key={scenario.id}>
                 <button
                   aria-current={scenario.id === selected.id ? 'true' : undefined}
-                  className="w-full rounded-lg border border-slate-300 p-3 text-left hover:border-teal-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 aria-current:border-teal-800 aria-current:bg-teal-50"
+                  className="w-full rounded-lg border border-slate-500 p-3 text-left hover:border-teal-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 aria-current:border-teal-800 aria-current:bg-teal-50"
                   onClick={() => chooseScenario(scenario)}
                   type="button"
                 >
@@ -226,7 +226,7 @@ export function PublicDemo() {
               Edit the fictional draft
             </label>
             <textarea
-              className="mt-1 min-h-32 w-full rounded-lg border border-slate-300 px-3 py-2 leading-relaxed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:bg-slate-100"
+              className="mt-1 min-h-32 w-full rounded-lg border border-slate-500 px-3 py-2 leading-relaxed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:bg-slate-100"
               disabled={draft.review !== 'pending'}
               id="demo-draft"
               onChange={(event) =>
@@ -244,7 +244,7 @@ export function PublicDemo() {
                 Save demo edit
               </button>
               <button
-                className="rounded-lg border border-slate-400 px-4 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-lg border border-slate-500 px-4 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={!dirty || draft.review !== 'pending'}
                 onClick={discardDraft}
                 type="button"

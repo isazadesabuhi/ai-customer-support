@@ -72,9 +72,14 @@ export function AiAnalysisPanel({
   const [error, setError] = useState('');
   const [pollAttempt, setPollAttempt] = useState(0);
   const requestLock = useRef(false);
+  const completionStatusRef = useRef<HTMLParagraphElement>(null);
   const submissionController = useRef<AbortController | null>(null);
   const pollingJobId = job?.id;
   const pollingJobStatus = job?.status;
+
+  useEffect(() => {
+    if (phase === 'complete' || phase === 'existing') completionStatusRef.current?.focus();
+  }, [phase]);
 
   useEffect(() => {
     return () => {
@@ -252,9 +257,7 @@ export function AiAnalysisPanel({
         <button
           type="button"
           onClick={startAnalysis}
-          aria-label={
-            messageOrdinal ? `Analyze customer message ${messageOrdinal}` : 'Analyze message'
-          }
+          aria-label={messageOrdinal ? `Analyze message ${messageOrdinal}` : 'Analyze message'}
           className="mt-2 min-h-11 rounded-md bg-teal-800 px-3 py-2 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
         >
           Analyze message
@@ -267,7 +270,12 @@ export function AiAnalysisPanel({
       )}
       {phase === 'complete' && job?.analysis && (
         <>
-          <p role="status" className="mt-2 text-sm">
+          <p
+            ref={completionStatusRef}
+            role="status"
+            className="mt-2 rounded-sm text-sm focus:outline-2 focus:outline-offset-2 focus:outline-teal-700"
+            tabIndex={-1}
+          >
             Analysis complete.{' '}
             {job.draft ? 'A draft is available for human review.' : 'No draft is available.'}
           </p>
@@ -276,7 +284,12 @@ export function AiAnalysisPanel({
       )}
       {phase === 'existing' && existing && (
         <>
-          <p role="status" className="mt-2 text-sm">
+          <p
+            ref={completionStatusRef}
+            role="status"
+            className="mt-2 rounded-sm text-sm focus:outline-2 focus:outline-offset-2 focus:outline-teal-700"
+            tabIndex={-1}
+          >
             Previously saved analysis. No new draft is available.
           </p>
           <Labels analysis={existing} />

@@ -171,7 +171,7 @@ export function DraftReviewPanel({
             aria-describedby={`draft-help-${draft.id}`}
             aria-invalid={text.length > 0 && !text.trim()}
             required
-            className="mt-1 min-h-32 w-full rounded-md border border-slate-400 bg-white p-3 font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            className="mt-1 min-h-32 w-full rounded-md border border-slate-500 bg-white p-3 font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
             maxLength={10000}
             value={text}
             onChange={(event) => setText(event.target.value)}

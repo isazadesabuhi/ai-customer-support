@@ -68,14 +68,14 @@ No request, response, database, or API contract changes are in scope.
 
 ## Acceptance Criteria
 
-- [ ] The end-to-end sign-in, inbox, detail, analysis, and draft review workflow can be completed with keyboard alone (FR-01, FR-02, FR-06).
-- [ ] Automated accessibility checks for representative pages/states report no unresolved critical/serious findings; any excluded findings are documented with rationale (FR-01 through FR-07).
+- [x] The end-to-end sign-in, inbox, detail, analysis, and draft review workflow can be completed with keyboard alone using a real Chromium browser and deterministic synthetic API fixtures (FR-01, FR-02, FR-06).
+- [x] Automated accessibility checks for representative pages/states report no unresolved critical/serious findings; no findings were excluded (FR-01 through FR-07).
 - [ ] Manual checks cover keyboard flow, focus visibility/order, narrow viewport reflow, 200% zoom, and at least one supported screen reader/browser combination when available.
-- [ ] Loading, polling, errors, form validation, and review result announcements are useful and not excessively repetitive (FR-03, FR-06).
-- [ ] Contrast is checked for normal text, large text, controls, focus indicators, and status colors against WCAG 2.2 AA targets (FR-04).
-- [ ] Existing frontend behavior, session/authentication tests, backend contracts, and API permissions remain unchanged (FR-08).
-- [ ] Frontend lint, types, formatting, tests, and production build pass; meaningful accessibility regression tests are included.
-- [ ] Accessibility findings, verification environment, and any unavailable manual checks are recorded in documentation and progress tracking.
+- [ ] Loading, polling, errors, form validation, and review result announcements are useful and not excessively repetitive; assistive-technology announcement behavior remains unverified (FR-03, FR-06).
+- [x] Rendered text is scanned by axe and active control boundaries/focus indicators are measured against WCAG 2.2 AA targets; numeric measurements are recorded below (FR-04).
+- [x] Existing frontend behavior, session/authentication tests, backend contracts, and API permissions remain unchanged; no backend/API files changed (FR-08).
+- [x] Frontend lint, types, formatting, tests, and production build pass; browser accessibility regression tests are included.
+- [x] Accessibility findings, verification environment, and unavailable manual checks are recorded in documentation and progress tracking.
 
 ## Test Plan
 
@@ -94,15 +94,31 @@ No request, response, database, or API contract changes are in scope.
 | Reflow and zoom | Browser procedure | Inspect representative pages at narrow viewport and 200% zoom | Content remains operable without horizontal page scrolling |
 | Contrast and semantics | Browser/tool-assisted procedure | Check rendered contrast and representative accessible tree/scan | Targets pass or deviations are documented |
 
-### Manual procedure for the remaining verification
+### Verification update (2026-12-01)
 
-The current environment did not provide a working browser-control bridge, a configured accessibility scanner, or a screen reader. Complete these checks in a local browser before changing this task to Completed:
+The browser and automated checks below are engineering evidence, not a WCAG conformance claim. The browser test uses deterministic API fixtures; it does not authenticate against Django or call an LLM.
 
-1. Start Django and Next.js using the local setup guide, sign in with a development support account, and use only Tab, Shift+Tab, Enter, and Space through sign-in, inbox filters/pagination, conversation navigation, analysis submission/retry, draft editing, save/discard, and review. Confirm visible focus, logical order, no traps, and useful focus after errors and route changes.
-2. Inspect the same flows at 320 CSS pixels wide, a desktop viewport, and 200% browser zoom. Confirm no page-level horizontal scrolling and that controls/content remain available, including long subjects and messages.
-3. Use browser devtools or an accessibility scanner to inspect rendered foreground/background contrast for normal and large text, buttons, borders/focus indicators, disabled controls, alerts, and status text. Record actual measured ratios and any exceptions.
-4. With a supported screen reader/browser pair such as NVDA with Firefox or Chrome, verify labels, field errors, loading/status announcements, analysis completion, save/review results, and session-expiry recovery.
-5. Record browser, operating system, viewport/zoom, scanner/screen-reader versions, findings, and unresolved exceptions in the progress tracker. Do not infer conformance from component tests alone.
+| Area | Evidence |
+| --- | --- |
+| Browser automation | Playwright 1.65.1 with Chromium, run on Node.js 24.22.3/npm 11.19.1 in the official Playwright-compatible Linux container; application served from the production standalone build. |
+| Keyboard workflow | Browser test completes synthetic sign-in, filter selection, pagination, conversation navigation, analysis submission and polling, draft editing, save/discard, approval, and sign-out. It asserts focus on the inbox and detail headings, analysis completion status, pagination recovery, and username after sign-out. |
+| Axe scans | Sign-in, sign-in error, inbox, conversation detail, analysis/draft review, conversation-load error, and /demo; 0 axe violations in each scanned state, including 0 critical/serious findings. |
+| Reflow | Browser tests at 320, 375, 768, and 1280 CSS pixels on conversation detail and /demo; no document/body horizontal overflow. |
+| Browser zoom | Manually used Chrome 158.0.8127.37 at the actual 200% browser zoom setting on /demo. The single-column content and controls remained readable and no horizontal scrollbar was visible. The 200% check was not applied to the authenticated flow. |
+| Contrast | Rendered active control-boundary minimum was 4.76:1. Focused textarea outline was 5.36:1 at 2px. Axe found no text-contrast violations in the scanned states. Inactive controls are excluded from WCAG 1.4.11's non-text contrast requirement; not every hover/disabled combination was manually sampled. |
+| Browser accessibility tree | Native Chrome exposed the page title, main and navigation landmarks, headings, named controls, and status content. This inspection is not a screen-reader test. |
+| Screen reader | Not verified. NVDA was not installed/configured and this environment cannot observe spoken output. Complete the procedure below before marking TASK-024 Completed. |
+| Backend integration | Playwright intercepted API calls with synthetic responses. Django session cookies, real backend authorization, and database-persisted approval were not exercised in this browser session; their existing backend tests remain separate evidence. |
+
+### Remaining manual verification
+
+TASK-024 remains **Partially Completed** until a supported screen reader/browser pairing is tested. Using a Windows workstation with NVDA and Chrome or Firefox:
+
+1. Start the frontend and backend using the setup guide; use only a synthetic support account and isolated test data.
+2. With NVDA active, verify page titles and landmark/heading navigation on sign-in, inbox, detail, and /demo.
+3. Verify username/password labels and associated sign-in errors; test session-expiry recovery.
+4. Verify loading, analysis polling/completion/failure, draft save/discard, and review announcements; confirm polling does not repeatedly announce unchanged states.
+5. Record NVDA/browser/OS versions and findings in docs/tasks/progress.md. Do not claim WCAG conformance from axe or browser tests alone.
 
 ## Documentation
 

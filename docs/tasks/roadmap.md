@@ -50,6 +50,8 @@ The [TASK-012 through TASK-018 audit](progress.md#task-012-through-task-018-audi
 | [TASK-023](TASK-023.md) | Build the AI draft editor. | Completed |
 | [TASK-024](TASK-024.md) | Improve accessibility and usability. | Partially Completed |
 
+TASK-024 has browser/axe, keyboard-flow, responsive, and 200% demo zoom evidence recorded. Screen-reader announcement verification remains outstanding; see [progress](progress.md#task-024-follow-up-accessibility-verification).
+
 ## Phase 5 — Quality and Security
 
 | Task | Description | Status |

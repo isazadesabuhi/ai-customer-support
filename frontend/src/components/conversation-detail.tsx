@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthenticationError, getCurrentUser } from '@/lib/auth-api';
 import { AiAnalysisPanel } from '@/components/ai-analysis-panel';
 import { DraftReviewPanel } from '@/components/draft-review-panel';
@@ -46,6 +46,7 @@ export function ConversationDetail({
   onSessionExpired,
   permissions = [],
 }: ConversationDetailProps) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const [conversation, setConversation] = useState<ConversationSummary | null>(null);
   const [messages, setMessages] = useState<MessagePage | null>(null);
   const [page, setPage] = useState(1);
@@ -55,6 +56,10 @@ export function ConversationDetail({
   const [notFound, setNotFound] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
   const [stalePage, setStalePage] = useState(false);
+
+  useEffect(() => {
+    if (conversation) headingRef.current?.focus();
+  }, [conversation]);
   const [draftRefreshTokens, setDraftRefreshTokens] = useState<Record<string, number>>({});
   const refreshDraft = useCallback((messageId: string) => {
     setDraftRefreshTokens((previous) => ({
@@ -208,8 +213,10 @@ export function ConversationDetail({
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
                 <h2
+                  ref={headingRef}
                   id="conversation-detail-heading"
-                  className="break-words text-2xl font-semibold tracking-tight"
+                  className="break-words rounded-sm text-2xl font-semibold tracking-tight focus:outline-2 focus:outline-offset-2 focus:outline-teal-700"
+                  tabIndex={-1}
                 >
                   {conversation.subject}
                 </h2>
@@ -310,7 +317,7 @@ export function ConversationDetail({
               <div className="flex items-center gap-2">
                 <button
                   aria-label="Previous message page"
-                  className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-md border border-slate-500 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
                   disabled={loading || !messages.previous}
                   onClick={() => {
                     setLoading(true);
@@ -325,7 +332,7 @@ export function ConversationDetail({
                 </span>
                 <button
                   aria-label="Next message page"
-                  className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-md border border-slate-500 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
                   disabled={loading || !messages.next}
                   onClick={() => {
                     setLoading(true);

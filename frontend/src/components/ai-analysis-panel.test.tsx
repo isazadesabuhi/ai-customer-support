@@ -54,7 +54,7 @@ test('gives repeated analysis controls message-specific names and visible keyboa
       onSessionExpired={vi.fn()}
     />,
   );
-  const button = screen.getByRole('button', { name: 'Analyze customer message 4' });
+  const button = screen.getByRole('button', { name: 'Analyze message 4' });
   button.focus();
   expect(button).toHaveFocus();
   expect(button.className).toContain('focus-visible:outline');

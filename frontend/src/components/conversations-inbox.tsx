@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AuthenticationError, getCurrentUser } from '@/lib/auth-api';
 import {
@@ -14,6 +14,7 @@ import {
 
 type ConversationsInboxProps = {
   onSessionExpired: () => void;
+  focusHeadingOnMount?: boolean;
 };
 
 const STATUS_LABELS: Record<ConversationStatusFilter, string> = {
@@ -31,7 +32,13 @@ function formatCreatedAt(value: string): string {
   }).format(new Date(value));
 }
 
-export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps) {
+export function ConversationsInbox({
+  onSessionExpired,
+  focusHeadingOnMount = false,
+}: ConversationsInboxProps) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const pageStatusRef = useRef<HTMLParagraphElement>(null);
+  const pageFocusPending = useRef(false);
   const [status, setStatus] = useState<ConversationStatusFilter>('all');
   const [page, setPage] = useState(1);
   const [retry, setRetry] = useState(0);
@@ -40,6 +47,17 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
   const [errorMessage, setErrorMessage] = useState('');
   const [accessDenied, setAccessDenied] = useState(false);
   const [stalePage, setStalePage] = useState(false);
+
+  useEffect(() => {
+    if (focusHeadingOnMount) headingRef.current?.focus();
+  }, [focusHeadingOnMount]);
+
+  useEffect(() => {
+    if (!loading && data && pageFocusPending.current) {
+      pageStatusRef.current?.focus();
+      pageFocusPending.current = false;
+    }
+  }, [data, loading]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -106,7 +124,12 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 id="conversations-heading" className="text-2xl font-semibold tracking-tight">
+          <h2
+            ref={headingRef}
+            id="conversations-heading"
+            className="rounded-sm text-2xl font-semibold tracking-tight focus:outline-2 focus:outline-offset-2 focus:outline-teal-700"
+            tabIndex={-1}
+          >
             Conversations
           </h2>
           <p className="mt-1 text-sm text-slate-600">
@@ -116,7 +139,7 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
         <label className="flex flex-col gap-1 text-sm font-medium text-slate-800 sm:min-w-48">
           Filter by status
           <select
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            className="rounded-lg border border-slate-500 bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
             onChange={(event) => changeStatus(event.target.value as ConversationStatusFilter)}
             value={status}
           >
@@ -216,15 +239,23 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
             aria-label="Conversation pagination"
             className="mt-6 flex flex-col gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between"
           >
-            <p aria-live="polite" className="text-sm text-slate-600">
+            <p
+              ref={pageStatusRef}
+              aria-live="polite"
+              className="rounded-sm text-sm text-slate-600 focus:outline-2 focus:outline-offset-2 focus:outline-teal-700"
+              tabIndex={-1}
+            >
               Showing {firstResult}–{lastResult} of {count}
             </p>
             <div className="flex gap-2">
               <button
                 aria-label="Previous page"
-                className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-md border border-slate-500 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={loading || !data.previous}
-                onClick={() => setPage((value) => Math.max(1, value - 1))}
+                onClick={() => {
+                  pageFocusPending.current = true;
+                  setPage((value) => Math.max(1, value - 1));
+                }}
                 type="button"
               >
                 Previous
@@ -234,9 +265,12 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
               </span>
               <button
                 aria-label="Next page"
-                className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-md border border-slate-500 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={loading || !data.next}
-                onClick={() => setPage((value) => value + 1)}
+                onClick={() => {
+                  pageFocusPending.current = true;
+                  setPage((value) => value + 1);
+                }}
                 type="button"
               >
                 Next

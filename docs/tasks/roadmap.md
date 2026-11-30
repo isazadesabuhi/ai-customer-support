@@ -65,7 +65,7 @@ The [TASK-012 through TASK-018 audit](progress.md#task-012-through-task-018-audi
 | Task | Description | Status |
 | --- | --- | --- |
 | [TASK-030](TASK-030.md) | Prepare production configuration. | Completed |
-| [TASK-031](TASK-031.md) | Configure CI/CD. | In Progress |
+| [TASK-031](TASK-031.md) | Configure CI/CD. | Partially Completed |
 | TASK-032 | Deploy the application. | Not Started |
 | TASK-033 | Create a safe public demonstration. | Not Started |
 | TASK-034 | Create portfolio documentation. | Not Started |

@@ -6,7 +6,7 @@
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | Phase             | Phase 6 — Production and Portfolio                                                                                              |
 | Priority          | High                                                                                                                            |
-| Status            | In Progress                                                                                                                     |
+| Status            | Partially Completed                                                                                                             |
 | Dependencies      | TASK-001 through TASK-030; TASK-030 production configuration                                                                    |
 | Related documents | [Task workflow](README.md), [testing guide](../development/testing.md), [CI guide](../development/ci.md), [roadmap](roadmap.md) |
 
@@ -47,7 +47,7 @@ Run reproducible backend and frontend checks on pull requests targeting `main` a
 | FR-05 | CI performs a Python dependency audit and secret scan. A finding or failed required check produces a failing job.                                                                              |
 | FR-06 | CI uses fake LLMs and synthetic database credentials. No provider secret is required, and no paid provider request or deployment is performed.                                                 |
 | FR-07 | CI cancellation and permissions are scoped so stale runs may be cancelled and workflows receive read-only repository access except where a specific action requires less or additional access. |
-| FR-08 | An aggregate `CI / All checks` status fails unless every backend, frontend, dependency-audit, and secret-scan job succeeds, allowing one stable branch-protection check. |
+| FR-08 | An aggregate `CI / All checks` status fails unless every backend, frontend, dependency-audit, and secret-scan job succeeds, allowing one stable branch-protection check.                       |
 
 ## Technical Requirements
 

@@ -36,6 +36,6 @@ The frontend npm audit currently fails on high-severity or greater advisories. L
 
 ## Merge protection
 
-The workflow publishes a stable `CI / All checks` status, but marking it as required is a repository-level branch-protection or ruleset setting. Verify the `main` ruleset in GitHub before claiming that checks are mandatory for merge. If repository administration settings are unavailable, CI still runs on pull requests, but merge enforcement must be reported as unverified.
+The workflow publishes a stable `CI / All checks` status, but marking it as required is a repository-level branch-protection or ruleset setting. The connected GitHub integration currently returns 403 when reading `main` branch protection, so enforcement is unverified. Verify the `main` ruleset in GitHub before claiming that checks are mandatory for merge.
 
 Current GitHub Actions results and the branch-protection verification status are recorded in [task progress](../tasks/progress.md#task-031-configure-continuous-integration).

@@ -11,9 +11,9 @@
 | Category | Tasks |
 | --- | --- |
 | Completed | TASK-003 through TASK-023, TASK-026 through TASK-030 |
-| In progress | TASK-031 |
-| Partially completed | TASK-001, TASK-002, TASK-024, and TASK-025 |
-| Blocked | TASK-002 Docker stop/start persistence verification, TASK-001 Node.js 24 verification and frontend development-dependency remediation |
+| In progress | None |
+| Partially completed | TASK-001, TASK-002, TASK-024, TASK-025, and TASK-031 |
+| Blocked | TASK-002 Docker stop/start persistence verification, TASK-001 Node.js 24 verification and frontend development-dependency remediation, TASK-031 hosted workflow verification pending PR creation |
 
 ## TASK-030 implementation
 
@@ -41,9 +41,11 @@ Verification used synthetic configuration values only. No production deployment,
 
 ## TASK-031 — Configure Continuous Integration
 
-Implementation is underway on `feature/task-031-ci-cd`, branched from synchronized `origin/main` after TASK-030 PR #3 merged. The repository had no GitHub Actions workflow at the branch base. The new CI workflow covers backend lint, formatting, Django checks, migration consistency, and database-free tests on Python 3.12–3.14; PostgreSQL integration; frontend quality checks on Node.js 24.22.3; Python and npm dependency audits; and a full-history secret scan. Jobs use read-only repository permissions, synthetic database credentials, and no LLM or deployment secrets.
+Implemented on `feature/task-031-ci-cd`, branched from synchronized `origin/main` after TASK-030 PR #3 merged. Commit `1928ad9` adds `.github/workflows/ci.yml`, the TASK-031 specification, and CI development documentation. The workflow defines backend checks on Python 3.12–3.14, a PostgreSQL 17 integration job, frontend checks on Node.js 24.22.3, Python/npm dependency audits, a full-history Gitleaks scan, and the aggregate `CI / All checks` status. Jobs use read-only repository permissions, synthetic database credentials, and no LLM or deployment secrets.
 
-GitHub branch-protection enforcement must be checked separately because a workflow cannot make its own status checks required. Final verification evidence will be added after the pull request workflow completes. TASK-001's Node.js/dependency follow-up and the partially completed TASK-002, TASK-024, and TASK-025 remain open.
+Local verification: backend Django check, Ruff lint/format, and pip consistency passed; the database-free suite passed with 764 tests and 368 PostgreSQL tests deselected. Frontend `npm ci`, lint, formatting, typecheck, production build, and the high-severity npm audit threshold passed; Vitest passed 89 tests in 11 files. npm reports seven moderate entries for the already-tracked minimatch development dependency advisory. The local frontend runtime was Node 25.2.1, not the documented Node 24 baseline. Prettier parsed and checked the new workflow and new CI documents; documentation path links and `git diff --check` passed.
+
+Required hosted verification is pending: the local PostgreSQL suite could not run because this session has no configured application database credentials, and GitHub integration PR creation returned HTTP 403 (`Resource not accessible by integration`). The branch is pushed, but there is no pull request and therefore no GitHub Actions run. The integration also returned 403 when reading branch protection, so required-check enforcement is unverified. TASK-031 remains Partially Completed. Open the [branch PR creation page](https://github.com/isazadesabuhi/ai-customer-support/pull/new/feature/task-031-ci-cd) to create the PR; then the hosted workflow can be verified. No paid LLM calls were made.
 
 ## TASK-029 verification
 

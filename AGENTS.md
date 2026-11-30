@@ -9,3 +9,11 @@
 - Run applicable [tests and quality checks](docs/development/testing.md). Record actual evidence, limitations, and unverified conditions. Mark work Completed only after required acceptance criteria and verification gates pass. Tests alone do not establish production readiness.
 - Prefer a fresh, independent review context. Review the specification, actual diff, implementation, and tests directly; reproduce suspected defects where practical. Fix confirmed in-scope issues and record unresolved findings. Optional production hardening does not block a correctly scoped task.
 - Implement the selected task and stop after reporting it. Start follow-up work, commit, or push only when explicitly requested.
+
+## Selecting the next task
+
+- Follow roadmap order among tasks marked Not Started and work on one eligible task at a time.
+- Before starting, check the selected task's actual dependencies. A partially completed task may remain open if its outstanding work does not block implementation or verification of the selected task.
+- Never mark a partially completed task Completed until its remaining acceptance criteria are satisfied. Preserve outstanding work and blockers in the progress tracker.
+- Before deployment or production-readiness work, review all partially completed tasks and identify which unresolved criteria must be completed first.
+- Do not silently skip required verification or claim production readiness while mandatory acceptance criteria remain unresolved.

@@ -56,6 +56,8 @@ The `ai` package provides a typed synchronous client, an OpenAI Responses adapte
 
 `AIWorkflow` invokes all four stages in order, stops on a typed failure, and withholds flagged drafts. The authenticated message analysis endpoint queues a job or returns an existing analysis. The PostgreSQL worker loads provider configuration and bounded history, invokes the workflow outside transactions, and atomically associates successful results with the job. See the [AI workflow](ai-pipeline.md) and [endpoint contract](../api/endpoints.md#analyze-a-customer-message).
 
+New AI jobs reserve per-user and global daily request capacity and a conservative output-token ceiling in PostgreSQL before job insertion. Row locks make admission control consistent across application workers; replay and polling remain unaffected. See [analysis quotas](ai-pipeline.md#endpoint-and-persistence) and [configuration](../development/setup.md#analysis-rate-limits-and-output-budget).
+
 `ai.structured_output` centralizes bounded JSON parsing and shared field, enum, and text checks. Each AI service defines its own schema and maps validation failures to its own output error. See the [structured-output validation architecture](structured-output-validation.md).
 
 ## Migrations

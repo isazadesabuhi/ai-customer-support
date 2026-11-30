@@ -128,6 +128,8 @@ draft.save()
 
 `AIStageExecution` uses an internal integer ID and a unique job-and-stage key. It stores elapsed milliseconds, a recording timestamp, optionally available provider identifiers and token counts, and safe failure information. Job deletion cascades to the execution rows. Prompts, message contents, candidate drafts, and exception text are kept outside these rows. See the [execution tracking contract](ai-pipeline.md#execution-and-usage-records).
 
+`AIAnalysisQuota` keeps one counter row per authenticated requester and UTC day, plus one shared global row per UTC day. The requester row also stores the current UTC minute window and its request count. A nullable user identifies the unique global row; partial unique constraints enforce one global row and one user row per period. `request_count` counts newly accepted workflows, while `output_tokens_reserved` records the conservative maximum output tokens reserved for those workflows. Reservations share the transaction that creates a new `AnalysisJob` and are intentionally retained after provider or worker failure. Counters are operational controls, not a usage ledger or billing estimate. See the [AI workflow quota policy](ai-pipeline.md#endpoint-and-persistence).
+
 ## Indexes and integrity
 
 | Query | PostgreSQL index |

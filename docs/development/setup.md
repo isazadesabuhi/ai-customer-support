@@ -262,6 +262,30 @@ Update backend dependencies from `backend/` using `python -m pip install -r requ
 | `LLM_MAX_RETRIES` | Defaults to `2`. Accepts 0 through 3 additional attempts on eligible failures. |
 | `LLM_MAX_OUTPUT_TOKENS` | Defaults to `500`. Sets the default and ceiling for requests. Accepts 16 through 4096. |
 
+### Analysis rate limits and output budget
+
+New asynchronous analysis jobs use shared PostgreSQL counters, so limits apply across backend workers and survive process restarts. Defaults are:
+
+| Variable | Default | Maximum | Purpose |
+| --- | ---: | ---: | --- |
+| `AI_ANALYSIS_RATE_LIMIT_PER_MINUTE` | 5 | 10,000 | New analyses per authenticated user in a UTC minute. |
+| `AI_ANALYSIS_MAX_REQUESTS_PER_USER_PER_DAY` | 20 | 100,000 | New analyses per authenticated user in a UTC day. |
+| `AI_ANALYSIS_MAX_REQUESTS_PER_DAY` | 100 | 1,000,000 | New analyses across the application in a UTC day. |
+| `AI_ANALYSIS_MAX_OUTPUT_TOKENS_PER_DAY` | 500,000 | 1,000,000,000 | Reserved maximum output tokens across new workflows per UTC day. |
+
+Set these variables in the backend process environment. For example, in PowerShell:
+
+```powershell
+$env:AI_ANALYSIS_RATE_LIMIT_PER_MINUTE = '5'
+$env:AI_ANALYSIS_MAX_REQUESTS_PER_USER_PER_DAY = '20'
+$env:AI_ANALYSIS_MAX_REQUESTS_PER_DAY = '100'
+$env:AI_ANALYSIS_MAX_OUTPUT_TOKENS_PER_DAY = '500000'
+```
+
+All values must be positive whole numbers within their documented maximum. The output budget reserves the sum of the four configured stage ceilings for every possible SDK attempt (`LLM_MAX_RETRIES + 1`); it is not a billing estimate. Reservations are conservative and are not refunded for failed jobs or missing usage metadata. Consequently, a low daily output budget can reject work before any provider request is made. Limit exhaustion returns `429`; request admission recovers at the next UTC minute/day boundary. Saved-analysis replays, active-job deduplication, and job polling do not use additional quota. Misconfigured LLM retry/output settings fail closed with `503`. These limits protect the asynchronous analysis endpoint; locally invoked, explicitly live developer commands remain separate opt-in operations.
+
+The starting values are development defaults. Operators should set values for their expected volume before deployment and monitor the reserved-token budget alongside actual nullable provider usage. The budget does not count input tokens or estimate monetary cost.
+
 Load the usual Django development environment first. From `backend/` in PowerShell, enter your development API key at the masked prompt. The example model is GPT-6 Luna. Confirm access in your API project or set `OPENAI_MODEL` to another supported text model. Keep the key out of shell history and frontend configuration. [OpenAI quickstart](https://developers.openai.com/api/docs/quickstart) · [GPT-6 Luna model documentation](https://developers.openai.com/api/docs/models/gpt-6-luna)
 
 ```powershell

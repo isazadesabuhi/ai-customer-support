@@ -126,3 +126,12 @@ Use these fields for future records.
 - **Alternatives Considered** Free-form output, unrestricted style instructions, automatic policy retrieval, persisting every generated draft, and additional model-based evaluation in the same request.
 - **Consequences** Callers can test drafting independently and reviewers decide whether a reply is fit for delivery. This generation step has no persistence or delivery integration. The initial English and French settings and three tones keep the supported contract small. TASK-012 will add explicit safety and quality evaluation. See the [draft generation architecture](../architecture/draft-generation.md).
 - **Date** 2026-11-28
+
+## ADR-014 · Reserve shared quotas before accepting AI analysis jobs
+
+- **Status** Accepted
+- **Context** New analysis jobs can make four provider calls, each with a bounded output size and retry policy. Returned token usage can be missing, and process-local counters would not protect a multi-worker deployment.
+- **Decision** Store per-user UTC minute/day counters and shared UTC-day request/output-token reservations in PostgreSQL. Lock the global row before the user row and reserve quota in the same transaction that inserts a new job. Replays and polling do not consume capacity. Reserve the sum of the four stage output caps for every configured provider attempt; do not reconcile reservations from incomplete usage or convert tokens to money.
+- **Alternatives Considered** Process-local throttles, a distributed cache, provider-reported usage as the only control, monetary estimates, and limiting all authenticated API requests.
+- **Consequences** Admission limits are durable and consistent across backend processes. A shared global row serializes new-job admission, which is acceptable at the current project scale but may be a throughput bottleneck at higher volume. Failed jobs consume their reservation until the UTC period resets. The counters are not exact billing records, do not count input tokens, and do not limit separately invoked local live commands. Limits return a generic `429` with `Retry-After`; unsafe configuration fails closed. See the [AI workflow architecture](../architecture/ai-pipeline.md#endpoint-and-persistence) and [TASK-028](../tasks/TASK-028.md).
+- **Date** 2026-11-30

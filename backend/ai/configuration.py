@@ -53,16 +53,28 @@ class LLMConfig:
 
     @classmethod
     def from_environment(cls) -> "LLMConfig":
+        max_retries, max_output_tokens = output_budget_configuration()
         return cls(
             provider=os.getenv("LLM_PROVIDER", OPENAI_PROVIDER),
             model=os.getenv("OPENAI_MODEL", ""),
             api_key=os.getenv("OPENAI_API_KEY", ""),
             timeout_seconds=_number("LLM_TIMEOUT_SECONDS", DEFAULT_TIMEOUT, float),
-            max_retries=_number("LLM_MAX_RETRIES", DEFAULT_RETRIES, int),
-            max_output_tokens=_number(
-                "LLM_MAX_OUTPUT_TOKENS", DEFAULT_OUTPUT_TOKENS, int
-            ),
+            max_retries=max_retries,
+            max_output_tokens=max_output_tokens,
         )
+
+
+def output_budget_configuration() -> tuple[int, int]:
+    """Return validated retry and output ceilings without requiring credentials."""
+    max_retries = _number("LLM_MAX_RETRIES", DEFAULT_RETRIES, int)
+    max_output_tokens = _number("LLM_MAX_OUTPUT_TOKENS", DEFAULT_OUTPUT_TOKENS, int)
+    if not 0 <= max_retries <= 3:
+        raise LLMConfigurationError("LLM_MAX_RETRIES must be an integer from 0 to 3.")
+    if not MIN_OUTPUT_TOKENS <= max_output_tokens <= MAX_OUTPUT_TOKENS:
+        raise LLMConfigurationError(
+            f"LLM_MAX_OUTPUT_TOKENS must be an integer from {MIN_OUTPUT_TOKENS} to {MAX_OUTPUT_TOKENS}."
+        )
+    return max_retries, max_output_tokens
 
 
 def _number[T: (int, float)](name: str, default: T, parse: type[T]) -> T:

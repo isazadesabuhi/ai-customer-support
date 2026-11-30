@@ -184,6 +184,8 @@ Content-Type: application/json
 
 An accepted submission returns `202` with a job object and a relative `Location` header. An active job for the same message is reused. After analysis has been saved, the same POST returns `200` with the existing `analysis` and `"draft": null`. Poll the original job to retrieve its own result.
 
+New jobs are subject to shared PostgreSQL-backed per-user and application-wide request and output-token budgets. A limit response is `429` with a sanitized `code` (`analysis_rate_limit_exceeded` or `analysis_budget_exhausted`) and a `Retry-After` header. The retry time refers to the next UTC minute for a per-minute limit or the next UTC day for daily budgets. Invalid LLM retry/output configuration fails closed with `503` and code `analysis_limits_unavailable`. Reusing an existing job, returning a saved analysis, and polling an accepted job do not consume new quota. See the [AI workflow limit policy](../architecture/ai-pipeline.md#endpoint-and-persistence).
+
 `GET /api/conversations/{conversation_id}/messages/{message_id}/analysis/jobs/{job_id}/` returns `200` and the current job. It checks that the conversation, message, and job match. On success the worker saves the analysis and pending draft atomically and associates them with the job. For example:
 
 ```json

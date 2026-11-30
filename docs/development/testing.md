@@ -7,6 +7,7 @@ Small automated checks catch configuration and rendering regressions before a de
 | Frontend | `npm run test:run` | Vitest covers session API requests, CSRF headers, authentication states, safe errors, and logout with mocked fetch. |
 | Backend database-free | `python -m pytest -m "not postgres"` | Tests environment parsing, signing keys, CSRF bootstrap, CORS, the connectivity command with a mocked cursor, and Django smoke checks. |
 | PostgreSQL integration | `python -m pytest -m postgres --ds=config.postgres_test_settings` | Runs model and constraint tests, conversation and message APIs, and authentication, roles, and session security checks. |
+| Analysis quotas | `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_analysis_quotas.py` | Verifies shared transactional request/token reservations, user rate limits, replays, polling, authorization, UTC rollover, and concurrent admission using real isolated PostgreSQL. |
 
 Run each command from its app directory. Use `npm.cmd` and `.\.venv\Scripts\python.exe` in Windows PowerShell. Use `npm run test` for interactive frontend watch mode.
 

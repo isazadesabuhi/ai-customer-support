@@ -379,6 +379,44 @@ class AnalysisJob(models.Model):
         ]
 
 
+class AIAnalysisQuota(models.Model):
+    """Per-UTC-day request counters, with a single global row and one per user."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="ai_analysis_quotas",
+    )
+    period_start = models.DateField()
+    request_count = models.PositiveIntegerField(default=0)
+    output_tokens_reserved = models.PositiveBigIntegerField(default=0)
+    minute_window = models.DateTimeField(null=True, blank=True)
+    minute_request_count = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["period_start"],
+                condition=models.Q(user__isnull=True),
+                name="support_global_analysis_quota_day",
+            ),
+            models.UniqueConstraint(
+                fields=["user", "period_start"],
+                condition=models.Q(user__isnull=False),
+                name="support_user_analysis_quota_day",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(minute_window__isnull=True, minute_request_count=0)
+                    | models.Q(minute_window__isnull=False, minute_request_count__gt=0)
+                ),
+                name="support_analysis_quota_minute_state",
+            ),
+        ]
+
+
 class AIStageExecution(models.Model):
     job = models.ForeignKey(
         AnalysisJob, on_delete=models.CASCADE, related_name="executions"

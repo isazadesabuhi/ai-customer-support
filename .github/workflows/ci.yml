@@ -70,12 +70,12 @@ jobs:
         image: postgres:17.12
         env:
           POSTGRES_DB: ai_customer_support_ci
-          POSTGRES_USER: ci_support
-          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_USER: ci_admin
+          POSTGRES_PASSWORD: ci-only-admin-password
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U ci_support -d ai_customer_support_ci"
+          --health-cmd "pg_isready -U ci_admin -d ai_customer_support_ci"
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
@@ -87,6 +87,8 @@ jobs:
       POSTGRES_DB: ai_customer_support_ci
       POSTGRES_USER: ci_support
       POSTGRES_PASSWORD: ci-only-password
+      POSTGRES_ADMIN_USER: ci_admin
+      POSTGRES_ADMIN_PASSWORD: ci-only-admin-password
       DB_HOST: 127.0.0.1
       DB_PORT: "5432"
     steps:
@@ -102,6 +104,24 @@ jobs:
 
       - name: Install pinned backend dependencies
         run: python -m pip install -r requirements/dev.txt
+
+      - name: Provision least-privilege PostgreSQL test role
+        shell: bash
+        run: |
+          PGPASSWORD="$POSTGRES_ADMIN_PASSWORD" psql \
+            --host 127.0.0.1 \
+            --username "$POSTGRES_ADMIN_USER" \
+            --dbname postgres \
+            --set ON_ERROR_STOP=1 \
+            --set app_user="$POSTGRES_USER" \
+            --command 'CREATE ROLE :"app_user" LOGIN NOSUPERUSER CREATEDB NOCREATEROLE NOREPLICATION;'
+          printf '%s\n%s\n' "$POSTGRES_PASSWORD" "$POSTGRES_PASSWORD" |
+            PGPASSWORD="$POSTGRES_ADMIN_PASSWORD" psql \
+              --host 127.0.0.1 \
+              --username "$POSTGRES_ADMIN_USER" \
+              --dbname postgres \
+              --set ON_ERROR_STOP=1 \
+              --command="\\password $POSTGRES_USER"
 
       - name: Verify installed dependency consistency
         run: python -m pip check

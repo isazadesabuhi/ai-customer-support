@@ -27,6 +27,7 @@ flowchart TD
     Generate["Opt-in draft management command"]
     Review["In-memory draft for human review"]
     Validation["Shared structured-output validation"]
+    Monitoring["Structured logs, request IDs, health and aggregate snapshot"]
     LLM["LLM client and OpenAI adapter"]
     Check["Opt-in LLM management command"]
     Provider["OpenAI Responses API"]
@@ -68,8 +69,12 @@ flowchart TD
     Safety --> Validation
     Check --> LLM
     LLM --> Provider
+    Backend --> Monitoring
+    Worker --> Monitoring
 ```
 
 Keeping the two applications in one Git repository lets a future change to an API contract include the server, client, tests, and documentation in one review. See the [initial architecture decisions](../decisions/README.md).
 
 Classification, sentiment and urgency analysis, draft generation, and draft safety checks use the same LLM client and validation layer. A synchronous workflow runs these services in sequence and returns a draft for human review only when the safety check passes. See the [AI workflow](ai-pipeline.md), [LLM integration architecture](llm-integration.md), and [structured-output validation](structured-output-validation.md).
+
+The backend also provides lightweight application observability through safe JSON events, request correlation, health/readiness routes, and a database-backed operator snapshot. See the [observability architecture](observability.md).

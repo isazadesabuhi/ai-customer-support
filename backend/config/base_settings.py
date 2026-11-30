@@ -19,6 +19,15 @@ def _positive_limit(name: str, default: int, maximum: int) -> int:
     return parsed
 
 
+def _log_level(value: str | None) -> str:
+    level = (value or "INFO").strip().upper()
+    if level not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
+        raise ImproperlyConfigured(
+            "APP_LOG_LEVEL must be DEBUG, INFO, WARNING, ERROR, or CRITICAL."
+        )
+    return level
+
+
 AI_ANALYSIS_RATE_LIMIT_PER_MINUTE = _positive_limit(
     "AI_ANALYSIS_RATE_LIMIT_PER_MINUTE", 5, 10_000
 )
@@ -31,6 +40,7 @@ AI_ANALYSIS_MAX_REQUESTS_PER_DAY = _positive_limit(
 AI_ANALYSIS_MAX_OUTPUT_TOKENS_PER_DAY = _positive_limit(
     "AI_ANALYSIS_MAX_OUTPUT_TOKENS_PER_DAY", 500_000, 1_000_000_000
 )
+APP_LOG_LEVEL = _log_level(os.getenv("APP_LOG_LEVEL"))
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -48,6 +58,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    "config.middleware.RequestMonitoringMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -76,7 +87,36 @@ CORS_ALLOW_ALL_ORIGINS = False
 CORS_URLS_REGEX = r"^/api/"
 CORS_ALLOW_METHODS = ("GET", "HEAD", "POST", "PATCH", "OPTIONS")
 CORS_ALLOW_HEADERS = ("content-type", "x-csrftoken")
-CORS_EXPOSE_HEADERS = ("location", "retry-after")
+CORS_EXPOSE_HEADERS = ("location", "retry-after", "x-request-id")
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"json_event": {"()": "config.observability.JSONEventFormatter"}},
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "json_event",
+        }
+    },
+    "root": {"handlers": ["console"], "level": APP_LOG_LEVEL},
+    "loggers": {
+        name: {
+            "handlers": ["console"],
+            "level": APP_LOG_LEVEL,
+            "propagate": False,
+        }
+        for name in (
+            "django",
+            "django.request",
+            "django.server",
+            "config",
+            "ai",
+            "support",
+            "accounts",
+        )
+    },
+}
 
 CACHES = {
     "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},

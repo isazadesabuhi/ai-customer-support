@@ -1,5 +1,7 @@
 import json
 from email.utils import formatdate
+from logging import Handler, getLogger
+from uuid import UUID
 
 import httpx
 import pytest
@@ -17,6 +19,7 @@ from ai.errors import (
 )
 from ai.providers.openai import OpenAILLMClient
 from ai.schemas import LLMMessage, LLMResponse, LLMUsage
+from config.observability import JSONEventFormatter, reset_job_id, set_job_id
 
 MESSAGES = [LLMMessage("user", "  Fictional sample prompt.  ")]
 
@@ -234,6 +237,65 @@ def test_retry_hints_are_validated_and_honored(sdk_client, monkeypatch, headers,
     client, requests, delays = sdk_client([failure(429, headers), reply()])
     client.generate(MESSAGES)
     assert len(requests) == 2 and delays == [delay]
+
+
+def test_retry_and_final_failure_events_are_sanitized(sdk_client, monkeypatch):
+    events = []
+    monkeypatch.setattr(
+        "ai.providers.openai.emit_event",
+        lambda logger, event, **fields: events.append((event, fields)),
+    )
+    client, requests, delays = sdk_client([failure(503), reply()], max_retries=1)
+    assert client.generate(MESSAGES).text == "  READY  "
+    assert events[0][0] == "llm.provider.retry"
+    assert events[0][1]["attempt"] == 1
+    assert events[0][1]["error_code"] == "LLMProviderError"
+    assert len(requests) == 2 and delays == [0.5]
+
+    events.clear()
+    client, requests, delays = sdk_client([failure(401)])
+    with pytest.raises(LLMAuthenticationError):
+        client.generate(MESSAGES)
+    assert events == [
+        (
+            "llm.provider.failed",
+            {
+                "provider": "openai",
+                "model": "configured-model",
+                "attempt": 1,
+                "error_code": "LLMAuthenticationError",
+                "retryable": False,
+                "level": 40,
+            },
+        )
+    ]
+    assert len(requests) == 1 and delays == []
+
+
+def test_provider_retry_log_inherits_asynchronous_job_correlation(sdk_client):
+    class CaptureHandler(Handler):
+        def emit(self, record):
+            self.formatted = JSONEventFormatter().format(record)
+
+    logger = getLogger("ai.providers.openai")
+    handler = CaptureHandler()
+    logger.addHandler(handler)
+    previous_level = logger.level
+    logger.setLevel("WARNING")
+    client, requests, _delays = sdk_client([failure(503), reply()], max_retries=1)
+    job_id = UUID("d33b74f2-12c2-4e3a-b4a2-46fc6e2e1379")
+    token = set_job_id(job_id)
+    try:
+        client.generate(MESSAGES)
+    finally:
+        reset_job_id(token)
+        logger.removeHandler(handler)
+        logger.setLevel(previous_level)
+
+    assert len(requests) == 2
+    record = json.loads(handler.formatted)
+    assert record["event"] == "llm.provider.retry"
+    assert record["job_id"] == str(job_id)
 
 
 @pytest.mark.parametrize(

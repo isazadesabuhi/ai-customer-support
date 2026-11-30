@@ -64,8 +64,17 @@ def _reservation():
     AI_ANALYSIS_MAX_OUTPUT_TOKENS_PER_DAY=100_000,
 )
 def test_per_user_rate_limit_blocks_new_job_but_allows_dedup_and_polling(
-    message, agent_user, inference_mock
+    message, agent_user, inference_mock, monkeypatch
 ):
+    events = []
+    monkeypatch.setattr(
+        "support.views.emit_event",
+        lambda logger, event, **fields: events.append((event, fields)),
+    )
+    monkeypatch.setattr(
+        "support.analysis_jobs.emit_event",
+        lambda logger, event, **fields: events.append((event, fields)),
+    )
     client, headers = _csrf_client(agent_user)
     first = client.post(_analysis_url(message), **headers)
     duplicate = client.post(_analysis_url(message), **headers)
@@ -74,7 +83,11 @@ def test_per_user_rate_limit_blocks_new_job_but_allows_dedup_and_polling(
 
     assert first.status_code == duplicate.status_code == 202
     assert first["Location"] == duplicate["Location"]
+    assert any(event == "analysis.job.reused" for event, _fields in events)
     assert rejected.status_code == 429
+    assert events[-1][0] == "analysis.admission.rejected"
+    assert events[-1][1]["quota_type"] == "analysis_rate_limit_exceeded"
+    assert events[-1][1]["retry_after_seconds"] == int(rejected["Retry-After"])
     assert rejected.json() == {
         "code": "analysis_rate_limit_exceeded",
         "detail": "Analysis capacity has been reached. Retry later.",

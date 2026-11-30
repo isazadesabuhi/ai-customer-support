@@ -777,8 +777,23 @@ def test_expired_stage_cannot_record_usage_or_start_another_stage(
 
 @pytest.mark.parametrize("fail_after_first", [False, True])
 def test_worker_records_completed_and_failed_execution_metadata(
-    message, agent_user, fake_workflow, fail_after_first
+    message,
+    agent_user,
+    fake_workflow,
+    fail_after_first,
+    monkeypatch,
+    django_capture_on_commit_callbacks,
 ):
+    events = []
+    monkeypatch.setattr(
+        "support.analysis_jobs.emit_event",
+        lambda logger, event, **fields: events.append((event, fields)),
+    )
+    monkeypatch.setattr(
+        "support.analysis_usage.emit_event",
+        lambda logger, event, **fields: events.append((event, fields)),
+    )
+
     def provider_response(payload, *, usage=None, request_id=None):
         return LLMResponse(
             json.dumps(payload),
@@ -815,9 +830,20 @@ def test_worker_records_completed_and_failed_execution_metadata(
     ]
     fake_workflow[0].return_value = AIWorkflow.from_client(client_double)
     client, headers = signed_session(agent_user)
-    queued = client.post(analysis_url(message), **headers)
-    assert not AIStageExecution.objects.exists()
-    result = process_job_response(client, queued)
+    with django_capture_on_commit_callbacks(execute=True):
+        queued = client.post(analysis_url(message), **headers)
+        assert not AIStageExecution.objects.exists()
+        result = process_job_response(client, queued)
+
+    event_names = [event for event, _fields in events]
+    assert "analysis.job.queued" in event_names
+    assert "analysis.job.started" in event_names
+    assert (
+        "analysis.job.failed" if fail_after_first else "analysis.job.succeeded"
+    ) in event_names
+    assert "ai.workflow.stage.completed" in event_names
+    assert ("ai.workflow.stage.failed" in event_names) is fail_after_first
+    assert PRIVATE not in repr(events)
 
     executions = list(
         AIStageExecution.objects.filter(job_id=queued.json()["id"]).order_by("id")

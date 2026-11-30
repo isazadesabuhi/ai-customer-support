@@ -1,3 +1,4 @@
+import re
 from runpy import run_module
 
 import pytest
@@ -37,7 +38,9 @@ def test_explicit_local_origin_is_allowed_on_api_preflight():
     assert set(response.headers["Access-Control-Expose-Headers"].split(", ")) == {
         "location",
         "retry-after",
+        "x-request-id",
     }
+    assert re.fullmatch(r"[0-9a-f]{32}", response["X-Request-ID"])
     assert "origin" in response.headers["Vary"].lower()
 
 

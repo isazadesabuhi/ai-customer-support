@@ -80,6 +80,10 @@ Each support operation requires an active user in a support group or an active s
 - Validation responses map public field names to arrays of messages, for example `{"page_size":["Provide one integer from 1 to 100."]}`. A body that is valid JSON but has the wrong shape uses `non_field_errors`. Malformed JSON and other HTTP errors use `detail`.
 - Missing or malformed conversation UUIDs receive 404 with `{"detail":"Not found."}` for authorized users. Unsupported methods receive 405 and unsupported request media types receive 415. Unexpected API errors receive 500 with a generic `detail` message.
 
+## Health checks
+
+`GET /api/health/live/` is public and returns `200 {"status":"ok"}` without checking the database. `GET /api/health/ready/` is public and runs a read-only database query; it returns `200 {"status":"ready","checks":{"database":"ok"}}` or a generic `503 {"status":"not_ready","checks":{"database":"unavailable"}}`. These checks do not contact an LLM provider or establish worker process liveness. API responses include a server-generated `X-Request-ID` header; incoming request ID headers are ignored. See [application observability](../architecture/observability.md).
+
 ## List conversations
 
 `GET /api/conversations/` returns 200 with a paginated list. `status` is optional and accepts one of `open`, `pending`, `resolved`, or `closed`. Invalid or repeated values receive 400. Ordering is newest first by `created_at`, then descending by `id`. There is no request body.

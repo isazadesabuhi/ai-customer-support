@@ -245,6 +245,12 @@ Set Django configuration in the shell that starts Django. Opt in to local develo
 | `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1,[::1]` | Comma-separated hostnames or IPs without ports. |
 | `DJANGO_FRONTEND_ORIGINS` | `http://localhost:3000` in development, empty otherwise | Comma-separated exact origins for credentialed API CORS and trusted CSRF origins. Use HTTPS outside local development. An explicit empty value disables cross-origin access. |
 
+### Production configuration
+
+Production settings are documented separately in the [deployment configuration guide](../deployment/README.md). Set `DJANGO_ENV=production`; production startup requires a signing key with at least 50 characters and five distinct characters, explicit `DJANGO_ALLOWED_HOSTS`, explicit HTTPS `DJANGO_FRONTEND_ORIGINS`, and valid LLM provider credentials/model/budget settings. The application validates the LLM configuration without creating an SDK client or making a provider call. It rejects debug mode and weak PostgreSQL TLS modes. Use [production.env.example](../deployment/production.env.example) only as a variable-name reference and inject actual secrets from the platform secret manager. Never put credentials in `NEXT_PUBLIC_` variables.
+
+These settings do not mean the application has been deployed. Hosting, TLS termination, browser cookie behavior, persistence/recovery, and worker operation require verification on a selected provider under TASK-032. The login attempt limiter is currently process-local; until a shared atomic limiter exists, run one Django API process or use a separately verified shared edge limiter.
+
 The [root environment example](../../.env.example) lists database variables. The [backend environment example](../../backend/.env.example) covers Django-specific settings. Django reads the process environment. The frontend sign-in and inbox pages use defaults for local development. Use `NEXT_PUBLIC_` only for values intended to be visible in the browser.
 
 Pytest defaults to database-free test settings with a test-only signing key. With PostgreSQL ready and the database variables loaded, run `python -m pytest -m postgres --ds=config.postgres_test_settings` from `backend/` to verify the isolated test database. Use the virtual environment's executable on Windows. See the [testing guide](testing.md).

@@ -31,6 +31,46 @@ def postgres_database() -> dict:
     if not re.fullmatch(r"[0-9]{1,5}", port) or not 1 <= int(port) <= 65535:
         raise ImproperlyConfigured("DB_PORT must be a whole number from 1 to 65535.")
 
+    connection_age = os.getenv(
+        "DB_CONN_MAX_AGE", "60" if os.getenv("DJANGO_ENV") == "production" else "0"
+    ).strip()
+    if not re.fullmatch(r"[0-9]{1,4}", connection_age) or int(connection_age) > 3600:
+        raise ImproperlyConfigured("DB_CONN_MAX_AGE must be from 0 through 3600.")
+
+    options = {"connect_timeout": 5}
+    production = os.getenv("DJANGO_ENV") == "production"
+    raw_sslmode = os.getenv("DB_SSLMODE")
+    if production and raw_sslmode is not None and not raw_sslmode.strip():
+        raise ImproperlyConfigured("Production DB_SSLMODE must be verify-full.")
+    sslmode = (
+        raw_sslmode.strip().lower()
+        if raw_sslmode is not None
+        else "verify-full"
+        if production
+        else ""
+    )
+    if sslmode:
+        if sslmode not in {
+            "disable",
+            "allow",
+            "prefer",
+            "require",
+            "verify-ca",
+            "verify-full",
+        }:
+            raise ImproperlyConfigured(
+                "DB_SSLMODE is not a supported PostgreSQL TLS mode."
+            )
+        if production and sslmode != "verify-full":
+            raise ImproperlyConfigured(
+                "Production DB_SSLMODE must be verify-full to validate the server "
+                "certificate and hostname."
+            )
+        options["sslmode"] = sslmode
+    sslrootcert = os.getenv("DB_SSLROOTCERT", "").strip()
+    if sslrootcert:
+        options["sslrootcert"] = sslrootcert
+
     return {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": database_name,
@@ -38,5 +78,7 @@ def postgres_database() -> dict:
         "PASSWORD": values["POSTGRES_PASSWORD"],
         "HOST": host,
         "PORT": int(port),
-        "OPTIONS": {"connect_timeout": 5},
+        "OPTIONS": options,
+        "CONN_MAX_AGE": int(connection_age),
+        "CONN_HEALTH_CHECKS": int(connection_age) > 0,
     }

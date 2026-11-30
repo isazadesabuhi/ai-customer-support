@@ -35,6 +35,8 @@ The [sentiment and urgency command](docs/development/setup.md#exercise-sentiment
 
 The [draft generation command](docs/development/setup.md#exercise-draft-generation) validates a fictional request offline and supports explicitly opted-in live generation for human review. All three services apply the [shared structured-output rules](docs/architecture/structured-output-validation.md) before returning typed results.
 
+Production-oriented Django configuration is in progress. The [deployment guide](docs/deployment/README.md) describes the validated settings and the remaining requirements for a real hosted deployment; no public deployment is currently claimed.
+
 ## Roadmap and documentation
 
 See the [canonical roadmap](docs/tasks/roadmap.md), [task specification and development workflow](docs/tasks/README.md), and [documentation index](docs/README.md).

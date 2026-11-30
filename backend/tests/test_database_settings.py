@@ -24,6 +24,8 @@ def test_postgres_configuration_parses_environment_and_defaults():
         "HOST": "127.0.0.1",
         "PORT": 5432,
         "OPTIONS": {"connect_timeout": 5},
+        "CONN_MAX_AGE": 0,
+        "CONN_HEALTH_CHECKS": False,
     }
 
 
@@ -39,6 +41,37 @@ def test_runtime_uses_postgres_with_a_custom_port(monkeypatch):
     assert database["NAME"] == "support_example"
     assert database["HOST"] == "localhost"
     assert database["PORT"] == 55432
+
+
+def test_production_database_uses_verified_tls_and_persistent_connections(monkeypatch):
+    monkeypatch.setenv("DJANGO_ENV", "production")
+
+    database = postgres_database()
+
+    assert database["OPTIONS"] == {"connect_timeout": 5, "sslmode": "verify-full"}
+    assert database["CONN_MAX_AGE"] == 60
+    assert database["CONN_HEALTH_CHECKS"] is True
+
+
+@pytest.mark.parametrize(
+    "sslmode", ["", "disable", "allow", "prefer", "require", "verify-ca"]
+)
+def test_production_rejects_postgres_tls_modes_without_certificate_verification(
+    monkeypatch, sslmode
+):
+    monkeypatch.setenv("DJANGO_ENV", "production")
+    monkeypatch.setenv("DB_SSLMODE", sslmode)
+
+    with pytest.raises(ImproperlyConfigured, match="must be verify-full"):
+        postgres_database()
+
+
+@pytest.mark.parametrize("age", ["-1", "3601", "not-a-number"])
+def test_postgres_rejects_invalid_connection_age(monkeypatch, age):
+    monkeypatch.setenv("DB_CONN_MAX_AGE", age)
+
+    with pytest.raises(ImproperlyConfigured, match="DB_CONN_MAX_AGE"):
+        postgres_database()
 
 
 @pytest.mark.parametrize("name", ["POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD"])

@@ -113,8 +113,7 @@ jobs:
             --username "$POSTGRES_ADMIN_USER" \
             --dbname postgres \
             --set ON_ERROR_STOP=1 \
-            --set app_user="$POSTGRES_USER" \
-            --command 'CREATE ROLE :"app_user" LOGIN NOSUPERUSER CREATEDB NOCREATEROLE NOREPLICATION;'
+            --command 'CREATE ROLE ci_support LOGIN NOSUPERUSER CREATEDB NOCREATEROLE NOREPLICATION;'
           printf '%s\n%s\n' "$POSTGRES_PASSWORD" "$POSTGRES_PASSWORD" |
             PGPASSWORD="$POSTGRES_ADMIN_PASSWORD" psql \
               --host 127.0.0.1 \

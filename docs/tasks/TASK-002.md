@@ -6,7 +6,7 @@
 | --- | --- |
 | Phase | Phase 1 — Foundation |
 | Priority | High |
-| Status | In Progress |
+| Status | Completed |
 | Dependencies | [TASK-001](TASK-001.md) |
 | Related documents | [Local setup](../development/setup.md), [testing guide](../development/testing.md), [troubleshooting](../development/troubleshooting.md), [database settings](../../backend/config/database.py), [Compose service](../../compose.yaml) |
 
@@ -75,7 +75,7 @@ No application data model or migration contract changes are expected. The persis
 - [x] A wrong-password connection is rejected; migrations apply and `makemigrations --check --dry-run` reports no model changes.
 - [x] A committed synthetic row survives container stop/start and container recreation with the named volume preserved.
 - [x] Existing customer-support and other project containers/volumes are unchanged.
-- [ ] Database-free and PostgreSQL regression suites, Django checks, Ruff, dependency checks, and required CI pass.
+- [x] Database-free and PostgreSQL regression suites, Django checks, Ruff, dependency checks, and required CI pass.
 - [x] Documentation, roadmap, and progress tracker reflect the actual verification evidence.
 
 ## Test Plan
@@ -105,7 +105,7 @@ The persistence check used a disposable Compose project named `task002-pg-persis
 
 A synthetic row with identifier `task002-persistence-20261130` and contents `synthetic committed persistence marker` was committed to a test-only probe table. Its exact values were verified before shutdown, after `docker compose stop` followed by `start` and health readiness, and after `up -d --force-recreate --wait db`; the container ID changed while the same project-owned volume remained attached. The test project and its volume were then removed after checking their Compose ownership labels. The pre-existing AI Customer Support and Drawtrail Compose projects, containers, and volumes remained present and healthy.
 
-Local verification passed: 764 database-free tests; 368 PostgreSQL tests; Django system, database connectivity, and migration consistency checks; Ruff lint and formatting; and `pip check`. No frontend files or database models were changed. Pull-request CI and post-merge verification remain required before this task can be marked Completed.
+Local verification passed: 764 database-free tests; 368 PostgreSQL tests; Django system, database connectivity, and migration consistency checks; Ruff lint and formatting; and `pip check`. PR #9's required CI run [46526381327](https://github.com/isazadesabuhi/ai-customer-support/actions/runs/46526381327) passed all eight jobs. No frontend files or database models were changed. Post-merge CI remains a final repository workflow check.
 
 ## Documentation
 

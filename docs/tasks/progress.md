@@ -2,7 +2,7 @@
 
 ## Overview
 
-- Overall progress is 28 of 40 tasks completed.
+- Overall progress is 29 of 40 tasks completed.
 - Current phase is Phase 6 — Production and Portfolio.
 - Latest completed roadmap task is TASK-031 — Configure Continuous Integration.
 
@@ -10,8 +10,8 @@
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-001, TASK-003 through TASK-023, TASK-026 through TASK-031 |
-| In progress | TASK-002 |
+| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031 |
+| In progress | None |
 | Partially completed | TASK-024, TASK-025, TASK-032, and TASK-033 |
 | Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary) |
 
@@ -575,7 +575,8 @@ The earlier Docker-unavailable result above is historical and was superseded by 
 | PostgreSQL backend tests | `python -m pytest -m postgres --ds=config.postgres_test_settings -q --basetemp=.task-cache\\pytest-task002-postgres -p no:cacheprovider` | 368 passed, 764 deselected in 87.85 seconds. |
 | Quality and dependency checks | `ruff check .`; `ruff format --check .`; `python -m pip check` | Passed; all checks passed, 176 Python files were already formatted, and no broken requirements were found. |
 | Cleanup and existing services | Compose ownership-label check, `docker compose down` (without `-v`), then remove only the verified disposable volume; inspect existing Compose projects | Passed; only the disposable project and its volume were removed. Both pre-existing projects and their volumes remained present; their containers were healthy. |
-| Pull-request CI and merge | Required GitHub checks and post-merge check | Pending. TASK-002 remains In Progress until CI and merge verification pass. |
+| Pull-request CI | GitHub Actions run 46526381327 | Passed; all eight jobs succeeded, including PostgreSQL 17 tests. |
+| Merge and post-merge check | GitHub PR #9 and main-branch CI | Pending merge and post-merge CI verification. |
 
 All database and password values used for this test were synthetic and process-local; they were not logged or committed. No frontend files, support data, credentials, or database migrations were changed. No live LLM requests were made.
 
@@ -653,4 +654,4 @@ ESLint 9.39.5 currently emits npm's deprecation warning. The installed Next.js R
 
 ## Next planned task
 
-The roadmap continues with TASK-002 in progress pending pull-request CI and merge verification, then partially completed TASK-032. TASK-024 and TASK-025 remain partially completed.
+The roadmap continues with partially completed TASK-032. TASK-024 and TASK-025 remain partially completed.

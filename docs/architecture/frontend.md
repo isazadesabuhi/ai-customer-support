@@ -1,6 +1,6 @@
 # Frontend architecture
 
-Next.js owns the support-agent interface. The App Router maps `src/app/page.tsx` to `/` and `src/app/conversations/[conversationId]/page.tsx` to a direct conversation-detail route. Both route entries remain Server Components. The shared client-side authentication panel owns session state and mounts the inbox or selected detail view after Django confirms the support user. The root layout sets document metadata and imports the Tailwind stylesheet. TypeScript checks component props and module contracts before runtime.
+Next.js owns the support-agent interface. The App Router maps `src/app/page.tsx` to `/`, `src/app/demo/page.tsx` to an unauthenticated deterministic demonstration, and `src/app/conversations/[conversationId]/page.tsx` to a direct conversation-detail route. Route entries remain Server Components; focused client components own interactive state. The shared client-side authentication panel owns session state and mounts the inbox or selected detail view after Django confirms the support user. The root layout sets document metadata and imports the Tailwind stylesheet. TypeScript checks component props and module contracts before runtime.
 
 | Path | Purpose |
 | --- | --- |
@@ -14,6 +14,8 @@ Next.js owns the support-agent interface. The App Router maps `src/app/page.tsx`
 | `src/components/ai-analysis-panel.tsx` | Customer-message analysis submission, bounded job polling, and label display |
 | `src/lib/drafts-api.ts` | Validated, scoped draft reads and CSRF-protected optimistic-concurrency writes |
 | `src/components/draft-review-panel.tsx` | Permission-gated draft editing and human review controls |
+| `src/app/demo/page.tsx` | Server Component entry point for the public-safe simulated demo |
+| `src/components/public-demo.tsx` | Client-local synthetic conversations and non-persistent demo review interactions |
 | `src/test/` | Component tests and test setup |
 | `public/` | Static assets when the UI needs them |
 
@@ -40,3 +42,7 @@ A list `403` is followed by `/api/auth/me/`: an anonymous result returns the use
 The inbox links each subject to `/conversations/{conversationId}`. The direct detail route reuses `AuthPanel` as the session owner, then requests the summary before the nested paginated messages. A `403` is reconciled through `/api/auth/me/`; no conversation or message data is rendered when access is denied. API payloads are validated, message content is rendered as text, and stale requests are ignored. `next` and `previous` are availability indicators only; client requests use page numbers. Customer messages expose a read-only AI analysis action using the existing CSRF-protected submission and scoped asynchronous job endpoints. Polling is bounded and abortable; persisted labels and draft availability are displayed without rendering draft content, which remains in TASK-023.
 
 For users with `support.view_draftresponse`, the page loads each visible customer message's nested draft collection with a read-only GET. This makes previously persisted drafts available after refresh without an analysis POST; messages without drafts render no draft panel. When an analysis job succeeds, its existing `onAnalysisReady` notification increments that message's draft refresh token and triggers another scoped GET, so a newly persisted draft appears without a page reload or second analysis submission. Older overlapping draft reads are ignored. This currently means one scoped draft-list request per customer message on the visible page, plus a refresh after analysis success, because the API has no conversation-wide draft list. Draft edits and decisions use explicit permissions from the current session profile and the exact server `updated_at` value as the revision. Unsaved edits block review until explicitly saved or discarded. Conflicts and uncertain writes reload authoritative server state. Review changes only the draft state; it never sends a customer message.
+
+## Simulated public demo
+
+`/demo` is a separate, unauthenticated route for portfolio visitors. It uses three fixed fictional scenarios and code-authored illustrative labels and drafts. It does not import the API clients, authenticate, contact Django or an LLM, read database seed data, or persist visitor input. Scenario selection, editing, saving, discarding, and simulated review status are held in React memory and reset on reload. The UI prominently states that the AI-like labels are simulated and no message is sent. This local route is not evidence of a hosted public deployment; hosting remains part of TASK-032.

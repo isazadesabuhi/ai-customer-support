@@ -67,7 +67,7 @@ The [TASK-012 through TASK-018 audit](progress.md#task-012-through-task-018-audi
 | [TASK-030](TASK-030.md) | Prepare production configuration. | Completed |
 | [TASK-031](TASK-031.md) | Configure CI/CD. | Completed |
 | [TASK-032](TASK-032.md) | Deploy the application. | Partially Completed |
-| TASK-033 | Create a safe public demonstration. | Not Started |
+| [TASK-033](TASK-033.md) | Create a safe public demonstration. | Partially Completed |
 | TASK-034 | Create portfolio documentation. | Not Started |
 
 ## Phase 7 — Advanced Features

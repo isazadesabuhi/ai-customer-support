@@ -1,4 +1,5 @@
 import { AuthPanel } from '@/components/auth-panel';
+import Link from 'next/link';
 
 export default function HomePage() {
   return (
@@ -13,6 +14,15 @@ export default function HomePage() {
         </p>
       </header>
       <AuthPanel />
+      <p className="text-sm text-slate-700">
+        Want to explore without signing in?{' '}
+        <Link
+          className="font-medium text-teal-900 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+          href="/demo"
+        >
+          Open the simulated demo
+        </Link>
+      </p>
     </main>
   );
 }

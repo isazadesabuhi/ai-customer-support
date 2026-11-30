@@ -12,8 +12,8 @@
 | --- | --- |
 | Completed | TASK-003 through TASK-023, TASK-026 through TASK-031 |
 | In progress | None |
-| Partially completed | TASK-001, TASK-002, TASK-024, TASK-025, and TASK-032 |
-| Blocked | TASK-032 real deployment (no authorized host, domain, credentials, or cost boundary); TASK-002 Docker stop/start persistence verification; TASK-001 development dependency advisory remediation |
+| Partially completed | TASK-001, TASK-002, TASK-024, TASK-025, TASK-032, and TASK-033 |
+| Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary); TASK-002 Docker stop/start persistence verification; TASK-001 development dependency advisory remediation |
 
 ## TASK-030 implementation
 
@@ -67,6 +67,14 @@ Verified 2026-11-30. TASK-032 is **Partially Completed**. Added non-root API/wor
 | Real hosted deployment | Provider console/browser/operations | Not run: no provider, domain, credentials, or cost authorization is present. |
 
 An initial API image probe exposed an unwritable Gunicorn control-socket directory, fixed by assigning `/app` to the unprivileged user. The first HTTP health probe was unsuitable behind HTTPS redirection and host validation; it was replaced with image-level TCP liveness, while Compose checks database readiness directly. Review also caught that the backend image's TCP health probe would incorrectly apply to the worker and one-shot release command; Compose now disables it for those services because no worker heartbeat exists. The real provider key is restricted to the worker, with a non-secret placeholder used by API/release processes to satisfy existing startup validation. Compose configuration assertions verify this boundary. This is a same-session critical review, not an isolated external review. The [deployment guide](../deployment/README.md) contains the operator checklist; TASK-032 must not be marked Completed until a real authorized deployment and its operational gates are verified. No task after TASK-032 was started.
+
+## TASK-033 — Safe public demonstration
+
+Implemented a standalone Next.js `/demo` route with three developer-authored fictional scenarios, illustrative category/sentiment/urgency values, and canned response drafts. Visitors can switch scenarios, edit/save/discard a draft, and simulate approve/reject actions. Unsaved or blank drafts cannot be reviewed; terminal demo decisions disable editing. A prominent notice explains that the labels are simulated, nothing is persisted, and no customer message is sent. The demo has no imports from the authentication, support API, analysis, draft API, or LLM client modules. The root page links to the demo while remaining a Server Component.
+
+Frontend verification on 2026-11-30 used Node.js 25.2.1 and npm 11.6.4 (the project baseline is Node.js 24 LTS): lint passed; Prettier passed; typecheck passed; 12 Vitest files and 96 tests passed; the optimized Next.js production build passed and listed `/demo` as statically prerendered. `Invoke-WebRequest http://localhost:3000/demo` returned HTTP 200 with the expected title and simulation banner from the already-running local development server. A component unmount/remount test verifies that page-local edits and decisions return to their initial fixture state. The Computer Use browser bridge could not connect, so real-browser keyboard/viewport interaction and accessibility checks remain unverified. No hosted public URL, deployment isolation, or public visitor behavior has been verified because TASK-032 still lacks an authorized host, domain, credentials, and cost boundary. TASK-033 is therefore **Partially Completed**; do not describe the local route as a live public demo. Browser reload behavior was not manually observed.
+
+Commit `fb9fcc4` was pushed to `feature/task-033-public-demo`. Draft pull-request creation through the connected GitHub integration returned HTTP 403 (`Resource not accessible by integration`); no pull request was created and no merge was attempted. Creating a PR requires GitHub integration permission or manual creation after access is available.
 
 ## TASK-029 verification
 

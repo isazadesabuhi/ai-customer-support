@@ -7,6 +7,7 @@ Solid edges show implemented connections. Dashed edges show planned request flow
 ```mermaid
 flowchart TD
     Frontend["Next.js frontend"]
+    Demo["Unauthenticated simulated demo"]
     Inbox["Authenticated conversations inbox"]
     Detail["Authenticated conversation detail"]
     Backend["Django REST Framework"]
@@ -32,6 +33,7 @@ flowchart TD
     Check["Opt-in LLM management command"]
     Provider["OpenAI Responses API"]
     Frontend -.-> Backend
+    Frontend --> Demo
     Frontend --> Inbox
     Inbox -->|"Session cookie, status filter, pagination"| API
     Inbox --> Detail
@@ -80,3 +82,5 @@ Classification, sentiment and urgency analysis, draft generation, and draft safe
 The backend also provides lightweight application observability through safe JSON events, request correlation, health/readiness routes, and a database-backed operator snapshot. See the [observability architecture](observability.md).
 
 Provider-neutral production container images and a single-host Compose example separate the Next.js server, Django API, database-backed worker, and explicit release operation. The example expects an external PostgreSQL service, a trusted TLS proxy, and secret injection from the deployment environment. It has been built and smoke-tested locally but is not a public deployment. See the [deployment guide](../deployment/README.md).
+
+The `/demo` route is independent from the authenticated APIs and uses fixed fictional fixtures with simulated outputs and in-memory review actions. It makes no provider or backend requests and is not currently hosted publicly. See the [safe demo specification](../tasks/TASK-033.md).

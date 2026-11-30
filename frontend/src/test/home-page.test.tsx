@@ -8,4 +8,8 @@ test('renders the application heading', () => {
   expect(
     screen.getByRole('heading', { level: 1, name: 'Customer support workspace' }),
   ).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Open the simulated demo' })).toHaveAttribute(
+    'href',
+    '/demo',
+  );
 });

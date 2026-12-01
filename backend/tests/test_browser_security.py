@@ -181,6 +181,35 @@ def test_production_can_trust_only_the_documented_forwarded_https_header(
     assert config["SECURE_PROXY_SSL_HEADER"] == ("HTTP_X_FORWARDED_PROTO", "https")
 
 
+@pytest.mark.parametrize("trust_forwarded_proto", [False, True])
+def test_proxy_https_redirect_and_secure_cookie_behavior(
+    runtime_environment, settings, trust_forwarded_proto
+):
+    if trust_forwarded_proto:
+        runtime_environment.setenv("DJANGO_TRUST_X_FORWARDED_PROTO", "true")
+    config = run_module("config.settings")
+    for name in (
+        "ALLOWED_HOSTS",
+        "CSRF_COOKIE_SECURE",
+        "SECURE_HSTS_SECONDS",
+        "SECURE_SSL_REDIRECT",
+    ):
+        setattr(settings, name, config[name])
+    settings.SECURE_PROXY_SSL_HEADER = config.get("SECURE_PROXY_SSL_HEADER")
+    client = APIClient()
+    headers = {"HTTP_HOST": "support.example.test"}
+
+    assert client.get(CSRF_URL, **headers).status_code == 301
+    assert client.get(CSRF_URL, HTTP_X_FORWARDED_SSL="on", **headers).status_code == 301
+    response = client.get(CSRF_URL, HTTP_X_FORWARDED_PROTO="https", **headers)
+    if trust_forwarded_proto:
+        assert response.status_code == 200
+        assert response.cookies["csrftoken"]["secure"]
+        assert response["Strict-Transport-Security"] == "max-age=31536000"
+    else:
+        assert response.status_code == 301
+
+
 @pytest.mark.parametrize("value", ["oops", "-1", "31536001"])
 def test_invalid_hsts_configuration_fails_closed(runtime_environment, value):
     runtime_environment.setenv("DJANGO_HSTS_SECONDS", value)

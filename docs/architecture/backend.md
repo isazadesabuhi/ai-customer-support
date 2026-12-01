@@ -2,7 +2,7 @@
 
 `manage.py` runs Django commands. The `config/` package holds settings, URL configuration, and ASGI and WSGI entry points. Django REST Framework handles HTTP requests under `/api/`. The backend root returns 404.
 
-Runtime settings read process environment variables. Debug output defaults to off. Setting `DJANGO_ENV=development` allows a per-process signing key and loopback host/origin defaults. `DJANGO_ENV=production` requires a signing key with at least 50 characters and five distinct characters, explicit host and HTTPS-origin allowlists, and debug off; it enables HTTPS redirect, secure cookies, HSTS, security headers, PostgreSQL TLS verification, and validated persistent connections. Production settings are documented in the [deployment guide](../deployment/README.md); they do not imply that a hosting provider or deployment has been configured.
+Runtime settings read process environment variables. Debug output defaults to off. Setting `DJANGO_ENV=development` allows a per-process signing key and loopback host/origin defaults. `DJANGO_ENV=production` requires a signing key with at least 50 characters and five distinct characters, explicit host and HTTPS-origin allowlists, and debug off. It enables HTTPS redirect, secure cookies, HSTS, security headers, and validated database connection reuse. PostgreSQL uses `verify-full` by default. An explicit [Render internal profile](../deployment/render.md#postgresql-tls) permits encrypted connections to Render's private primary endpoint using `require`. See the [deployment guide](../deployment/README.md) for the verification required before hosting.
 
 ## Local database
 

@@ -1,119 +1,64 @@
 # AI Customer Support Assistant
 
-A full-stack portfolio project exploring how a support team can use language models to understand customer inquiries and prepare responses while keeping a human in control. The system combines a Next.js workspace, a Django REST API, PostgreSQL-backed asynchronous processing, and provider-independent AI services.
+AI Customer Support Assistant helps support teams triage customer messages and prepare replies for review. Agents use a Next.js workspace to browse conversations, identify urgent issues, and edit AI-generated drafts. Model drafts can contain unsupported claims, so an authorized reviewer makes the final decision. Approval records that decision in the workspace. Customer delivery is outside this workflow.
 
-This repository is a development and portfolio project. It is **not currently deployed to a public production environment**. The local demo uses simulated results and is not a live model demonstration.
+**Try the local demo** with fictional conversations and simulated results. [Quick start](#quick-start) · [Engineering overview](docs/portfolio/README.md)
 
-## The problem
+## What the app does
 
-Support teams need to understand incoming requests, prioritize time-sensitive issues, and write consistent replies. AI can assist with that work, but model output may be wrong or unsupported by verified business facts. This project explores an advisory workflow: analyze a message, create a candidate reply, check it, then leave editing and review to authorized support staff. Approval does not send a customer message.
+- Uses Django sessions, CSRF protection, and role permissions to protect conversations, analysis, and draft review.
+- Shows a paginated, filterable inbox and conversation history. The [seed command](docs/development/sample-data.md) creates fictional local records for exploration.
+- Queues analysis in PostgreSQL. A separate worker classifies the request, assesses sentiment and urgency, generates a candidate reply, and checks it for issues such as unsupported claims.
+- Publishes a pending draft only when automated checks pass. Authorized users can edit, approve, or reject it. Revision checks and row locks protect against stale and conflicting updates.
+- Applies shared request quotas and output-token reservations to new analysis jobs. Structured logs, request and job IDs, health endpoints, and an operator command help diagnose failures.
 
-## What is implemented
-
-- Session-based Django authentication, CSRF protection, and role-based permissions.
-- A paginated support inbox and conversation history in the Next.js frontend.
-- Asynchronous analysis jobs persisted in PostgreSQL and processed by a separate worker.
-- AI classification into seven support categories, sentiment and urgency labels, and draft response generation.
-- Shared strict JSON parsing and service-specific validation for model outputs.
-- Draft safety findings, human editing and review, optimistic revision checks, and explicit no-send behavior.
-- Per-user and shared request quotas plus reserved output-token budgets for analysis jobs.
-- Privacy-filtered structured logs, request/job correlation, health checks, and aggregate operational snapshots.
-- A deterministic local demo route with synthetic scenarios and simulated AI labels; it makes no backend or provider requests and stores no visitor changes.
-
-## Architecture
-
-```mermaid
-flowchart LR
-    Agent["Support agent"] --> UI["Next.js workspace"]
-    Visitor["Portfolio visitor"] --> Demo["Local simulated demo"]
-    UI -->|"Session cookie + CSRF"| API["Django REST API"]
-    API --> Auth["Django sessions and role grants"]
-    API --> DB[("PostgreSQL")]
-    API -->|"Create or reuse job"| Jobs["Analysis jobs"]
-    Jobs --> Worker["Separate AI worker"]
-    Worker --> Workflow["Classify → sentiment/urgency → draft → safety check"]
-    Workflow --> LLM["Provider-independent LLM client"]
-    LLM --> Provider["OpenAI Responses API"]
-    Worker -->|"Persist safe analysis and pending draft"| DB
-    UI -->|"Edit/review; never sends"| API
-```
-
-The demo is deliberately isolated from the authenticated API and model provider. In the authenticated path, the browser submits an analysis request and polls persisted job state; the request handler does not run inference. See the [architecture overview](docs/architecture/overview.md) and [AI workflow](docs/architecture/ai-pipeline.md).
+The [engineering overview](docs/portfolio/README.md#architecture) shows how the browser, API, worker, PostgreSQL, and model provider fit together. For implementation details, see the [API reference](docs/api/endpoints.md), [data model](docs/architecture/data-model.md), and [AI workflow](docs/architecture/ai-pipeline.md).
 
 ## Technology stack
 
-| Area                             | Technologies                                                              |
-| -------------------------------- | ------------------------------------------------------------------------- |
-| Frontend                         | Next.js App Router, React, TypeScript, Tailwind CSS                       |
-| Backend                          | Python, Django, Django REST Framework                                     |
-| Persistence and job coordination | PostgreSQL, Django migrations, row-level locking                          |
-| AI integration                   | Official OpenAI Python SDK behind a provider-independent client interface |
-| Quality                          | Pytest, Vitest, React Testing Library, Ruff, ESLint, Prettier, TypeScript |
-| Local infrastructure             | Docker Compose                                                            |
+| Area               | Technologies                                                                                                     |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| Web                | Next.js App Router, React, TypeScript, Tailwind CSS                                                              |
+| API                | Python, Django, Django REST Framework                                                                            |
+| Data and jobs      | PostgreSQL, Django migrations, row-level locking                                                                 |
+| AI                 | OpenAI Responses API through a provider-independent Python client, versioned prompts, and validated JSON outputs |
+| Development and CI | Docker Compose, GitHub Actions, Pytest, Vitest, React Testing Library, Ruff, ESLint, Prettier, and Gitleaks      |
 
-Pinned versions and supported runtimes are documented in the [development setup guide](docs/development/setup.md) and package manifests.
+## Quick start
 
-## Data and access boundaries
+Use Node.js 24 LTS and npm 11 for the frontend. The full workspace also needs Python 3.12–3.14 and Docker with Compose. The [setup guide](docs/development/setup.md#prerequisites) lists the supported versions.
 
-The support data model includes customers, conversations, messages, AI analyses, draft responses, analysis jobs, and stage-execution metadata. A local seed command supplies fictional Ternwick Circuit Supply examples; the sample records are for development and are not real customer data. See the [data model](docs/architecture/data-model.md) and [sample data guide](docs/development/sample-data.md).
+### Try the simulated demo
 
-The frontend uses Django sessions with HttpOnly cookies and CSRF-protected writes. API access is protected by explicit role permissions and scoped to conversations and messages. Draft changes use revision checks; approval and rejection update review state but do not deliver a reply. See [authentication and authorization](docs/architecture/authentication.md) and the [API reference](docs/api/endpoints.md).
+From the repository root, install the frontend and start Next.js. In Windows PowerShell, use `npm.cmd` if `npm` is blocked by the execution policy.
 
-## AI workflow and safeguards
-
-The asynchronous workflow processes a customer message through four services:
-
-1. **Classification** chooses one support category.
-2. **Sentiment and urgency** independently describe expressed tone and time sensitivity.
-3. **Draft generation** prepares a candidate reply from the supplied message and bounded context.
-4. **Draft safety checks** identify configured response risks before a candidate can be offered for review.
-
-Customer text is treated as untrusted content, separate from application instructions. Model output is parsed and validated against strict schemas. A passing automated check is not human approval, and no stage sends a message. Prompt rules and validators reduce integration risks but do not guarantee factual accuracy or immunity to prompt injection. See [LLM integration](docs/architecture/llm-integration.md), [structured output validation](docs/architecture/structured-output-validation.md), [draft safety](docs/architecture/draft-safety.md), and the [evaluation approach](docs/architecture/ai-evaluation.md).
-
-## Cost controls and monitoring
-
-New analysis jobs reserve against configurable per-user and shared request quotas and a shared daily output-token ceiling. The current documented defaults are 5 new submissions per user per minute, 20 per user per day, 100 total per day, and 500,000 reserved output tokens per day. Reservations are conservative request ceilings, not measured usage or monetary cost estimates. See [rate-limit configuration](docs/development/setup.md#analysis-rate-limits-and-output-budget).
-
-Operational visibility includes allowlisted structured events, server-generated request IDs, job correlation, health/readiness routes, and a restricted aggregate monitoring snapshot. Logs intentionally exclude raw message text, prompts, draft contents, credentials, and high-cardinality customer identifiers. See [observability architecture](docs/architecture/observability.md).
-
-## Explore the local demo
-
-Start only the frontend to use the deterministic demo; no Django server, database, account, or LLM key is required:
-
-```powershell
+```sh
 cd frontend
 npm ci
-npm run dev
+npm run dev -- --hostname localhost
 ```
 
-Open `http://localhost:3000/demo`. The three fictional examples show simulated labels and canned drafts. Editing and review actions exist only in the current page; reload resets them. No customer message is sent. **There is no verified public demo URL yet.** The route is implemented on this task branch and is not evidence that the site has been hosted.
+Open [the local demo](http://localhost:3000/demo). It uses fictional conversations, developer-authored drafts, and simulated AI labels. Try editing, saving, or reviewing a draft. Actions stay in page memory, and reloading restores the original examples. The demo needs no backend, account, database, or API key. It sends no messages and makes no live model calls.
 
-## Run the application locally
+### Run the support workspace
 
-Follow the [local setup guide](docs/development/setup.md) for supported runtimes, Docker/PostgreSQL initialization, Django migration and role provisioning, and both app processes. The guide uses `localhost` browser URLs and keeps secrets in ignored local configuration. The [testing guide](docs/development/testing.md) documents database-free, PostgreSQL, frontend, and AI test commands. Automated AI tests use fakes and do not make paid provider requests.
+1. Copy the root `.env.example` to `.env`, set the local database passwords, and start PostgreSQL with `docker compose up -d --wait db`.
+2. Load the Django environment, create the Python virtual environment, and install `backend/requirements/dev.txt`. From `backend/`, run `python manage.py migrate`, `python manage.py provision_support_roles`, and `python manage.py runserver localhost:8000`.
+3. [Seed fictional conversations](docs/development/setup.md#populate-the-development-database), [create a support account](docs/development/setup.md#inspect-the-api-locally), and start Next.js as above. Sign in at [the local workspace](http://localhost:3000/).
+4. To run live analysis, [configure the provider](docs/development/setup.md#configure-the-optional-llm-client) and [start the analysis worker](docs/development/setup.md#verify-message-analysis-locally). Live requests may incur charges.
 
-The task tracker records the exact verification results and their scope. The latest demo-specific frontend verification is recorded under [TASK-033 progress](docs/tasks/progress.md); earlier backend and CI evidence is attached to its respective tasks and should not be read as a test of every current branch change.
+Follow the full [Windows](docs/development/setup.md#windows-powershell) or [macOS and Linux](docs/development/setup.md#macos-and-linux) setup instructions for environment loading, credentials, and exact commands.
 
-## Deployment status
+## Verification
 
-The repository includes production-aware Django settings, provider-neutral API/worker/frontend container images, and an example single-host Compose topology using an external PostgreSQL service. The example has been built and locally smoke-tested. A hosting provider, domain, production database, deployment credentials, and cost boundary are not configured. TLS/session behavior, worker operations, durability and recovery, quota behavior in a hosted environment, rollback, and public reachability therefore remain unverified. See the [deployment guide](docs/deployment/README.md) and [TASK-032 progress](docs/tasks/progress.md).
+Run the [testing guide](docs/development/testing.md) commands from the relevant app directory. Pytest covers database-free logic and PostgreSQL integration, including authorization, job concurrency, and draft review. Vitest and React Testing Library cover components and API client behavior. Automated AI tests use fakes or mocked transports. GitHub Actions runs lint, formatting, type checks, production builds, migration checks, dependency audits, and secret scanning. [CI guide](docs/development/ci.md) · [Recorded results](docs/tasks/progress.md)
 
-## Current limitations and roadmap
+## Current status
 
-- The application has not been deployed publicly; the local demo is deterministic and simulated.
-- Full manual keyboard, viewport, zoom, and screen-reader accessibility verification remains outstanding.
-- The evaluation reference labels still require independent human review; mocked evaluations do not establish model accuracy.
-- Live model accuracy, model variability, and prompt-injection resistance have not been established by the automated fake-client tests.
-- The current data model is single-company; multi-tenant SaaS behavior is not implemented.
+- **Deployment and demo hosting.** Production configuration and container examples are available. A hosted application and public demo URL remain unverified. Hosted HTTPS, session behavior, worker recovery, and database backup and restore checks are open. [Deployment guide](docs/deployment/README.md)
+- **Accessibility.** Component checks are in `main`. [PR #10](https://github.com/isazadesabuhi/ai-customer-support/pull/10) contains additional Chromium keyboard and axe coverage. Manual assistive-technology verification remains open. [TASK-024](docs/tasks/TASK-024.md)
+- **AI evaluation.** Dataset `1.2.0` includes 38 synthetic cases. The reference annotations still need independent human adjudication. Live-model accuracy and resilience to prompt injection remain unverified. [Dataset and review process](docs/architecture/ai-evaluation-dataset.md)
 
-The [roadmap](docs/tasks/roadmap.md) is canonical. TASK-032 and TASK-033 remain partially complete; TASK-034 documents the project but does not close their deployment and public-verification requirements. Later roadmap work includes document ingestion, retrieval-augmented responses, authorized lookup tools, quality reporting, and multi-company support.
+The [roadmap](docs/tasks/roadmap.md) tracks document ingestion, vector search, retrieval-augmented generation, authorized customer and order lookups, an AI quality dashboard, and multi-company support as future work.
 
-## Documentation
-
-- [Portfolio engineering overview](docs/portfolio/README.md)
-- [Architecture overview](docs/architecture/overview.md) and [support data model](docs/architecture/data-model.md)
-- [API endpoints](docs/api/endpoints.md) and [authentication](docs/architecture/authentication.md)
-- [AI workflow](docs/architecture/ai-pipeline.md), [LLM integration](docs/architecture/llm-integration.md), and [AI evaluation](docs/architecture/ai-evaluation.md)
-- [Setup](docs/development/setup.md), [testing](docs/development/testing.md), and [troubleshooting](docs/development/troubleshooting.md)
-- [Deployment preparation](docs/deployment/README.md)
-- [Task roadmap](docs/tasks/roadmap.md) and [verified progress](docs/tasks/progress.md)
+[Documentation index](docs/README.md) · [Engineering overview](docs/portfolio/README.md) · [Setup](docs/development/setup.md) · [Progress tracker](docs/tasks/progress.md)

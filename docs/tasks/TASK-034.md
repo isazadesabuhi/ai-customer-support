@@ -12,7 +12,7 @@
 
 ## Context
 
-The repository contains detailed engineering records, but the root README is the entry point for portfolio reviewers and should provide a concise, accurate overview before linking to those references. TASK-032 has not produced a hosted deployment, and TASK-033's demo is local and unmerged; these limitations must remain explicit.
+The root README is the entry point for portfolio reviewers. The local TASK-033 demo is available on `main` through [PR #6](https://github.com/isazadesabuhi/ai-customer-support/pull/6). TASK-032 deployment and TASK-033 public hosting remain pending. The portfolio should link to the current engineering records for verification details.
 
 ## Objective
 
@@ -75,26 +75,35 @@ No software data contract changes. The documentation must describe existing cont
 - [x] A portfolio engineering document provides a concise architecture diagram and explains major engineering choices with links to source documentation.
 - [x] Descriptions match the current implementation and preserve the human approval/no-send boundary.
 - [x] No public deployment/demo URL, live accuracy, performance result, user count, certification, or production usage is invented.
-- [x] TASK-001, TASK-002, TASK-024, TASK-025, TASK-032, and TASK-033 outstanding statuses remain accurately represented.
+- [x] TASK-001 and TASK-002 local verification, TASK-024 browser work in review, and TASK-025, TASK-032, and TASK-033 limitations are accurately represented.
 - [x] All local Markdown links resolve and changed Markdown passes whitespace checks.
 - [x] Task-specific frontend or backend behavior is not changed.
-- [ ] The TASK-034 work is integrated through a separate authorized review request; TASK-033 is not yet merged and the connected GitHub integration denied pull-request creation.
+- [ ] Required GitHub Actions checks pass, and the existing [PR #7](https://github.com/isazadesabuhi/ai-customer-support/pull/7) is merged into `main` and verified there.
 
 ## Test Plan
 
 - Review every README and portfolio statement against the current architecture and tracker.
-- Run a local Markdown link-target validation over changed documentation.
+- Validate local Markdown link paths and anchors in the changed documents and parse the Mermaid diagram.
 - Inspect for accidentally included credentials, private values, broken local links, localhost links presented as public, and unsupported claims.
 - Run `git diff --check`.
 - Application test suites are not required because runtime code is unchanged; do not claim new behavior verification from a documentation-only change.
 
 ## Verification
 
-| Check                    | Working directory | Command or procedure                                          | Expected result                                                   |
-| ------------------------ | ----------------- | ------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Documentation links      | Repository root   | Resolve each local Markdown link target in the changed files  | Every local target exists                                         |
-| Claim and privacy review | Repository root   | Review README and portfolio overview against code and tracker | Claims have traceable references; no secrets or unverified claims |
-| Diff whitespace          | Repository root   | `git diff --check`                                            | No whitespace errors                                              |
+| Check                    | Working directory  | Command or procedure                                          | Expected result                                                   |
+| ------------------------ | ------------------ | ------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Documentation links      | Repository root    | Resolve local link paths and GitHub heading anchors           | Every local target and anchor exists                              |
+| Architecture diagram     | Portfolio overview | Parse and render the Mermaid flowchart                        | The effect of each component and connection is readable           |
+| Claim and privacy review | Repository root    | Review README and portfolio overview against code and tracker | Claims have traceable references; no secrets or unverified claims |
+| Diff whitespace          | Repository root    | `git diff --check`                                            | No whitespace errors                                              |
+
+## Verification results
+
+- A Markdown-it and GitHub Slugger check resolved 169 local links, including 37 anchor links, across the six changed Markdown files.
+- Mermaid CLI 11.17.1 rendered the portfolio flowchart to an SVG using Chromium.
+- Prettier checked the root README, the engineering overview, and this specification. `git diff --check` passed, and the proposed diff against `origin/main` contains six Markdown files.
+- An independent technical review verified the demo, authorization, AI workflow, quotas, and draft review against the current code. The resulting edits clarify which app enforces support permissions, how verified facts can reach the AI services, and the merge history for TASK-033.
+- Local application test suites were not rerun for this documentation change. The existing pull request remains subject to required hosted CI checks.
 
 ## Documentation
 
@@ -104,8 +113,8 @@ No software data contract changes. The documentation must describe existing cont
 
 ## Dependencies and Follow-up Tasks
 
-TASK-033 is partially complete and its branch is not merged because the GitHub integration denied PR creation. TASK-032 remains partially complete without an authorized host or public deployment. This documentation can describe existing local work and outstanding deployment status, but a live demo URL and public deployment evidence must be added only after those tasks are completed and verified. Do not change their statuses in this task.
+TASK-033's local implementation is merged. Its hosted demo URL depends on separate public release verification. TASK-032 has production container and release configuration, with an authorized host and platform verification still pending. TASK-024 and TASK-025 may remain partially complete while the portfolio accurately describes their evidence and limitations.
 
 ## Implementation Notes
 
-No real-browser screenshots are available in the current environment. The portfolio pages should use diagrams and links to the verified implementation records instead of fabricated product imagery.
+The portfolio uses a text-based architecture diagram and links to dated implementation evidence. Screenshots are optional and can be added after capture against the running application.

@@ -1,74 +1,75 @@
 # Engineering overview
 
-This note gives reviewers a guided tour of the design decisions behind the AI Customer Support Assistant. The [root README](../../README.md) is the project introduction; detailed contracts live in the linked architecture and API references.
+This guide describes the main engineering decisions behind the [AI Customer Support Assistant](../../README.md). The [architecture index](../architecture/overview.md) and [API reference](../api/endpoints.md) document the implementation in more detail.
 
-## System boundary
-
-The frontend is a Next.js App Router application. The Django REST API owns session authentication, authorization, validation, and support data access. PostgreSQL stores conversations, messages, AI analyses, drafts, jobs, and execution metadata. An independent worker claims and processes analysis jobs. The local `/demo` route is separate: it uses fixed fictional fixtures and simulated results without API, provider, or persistence access.
+## Architecture
 
 ```mermaid
 flowchart TD
-    Agent["Support agent"] --> Browser["Next.js workspace"]
-    Visitor["Portfolio visitor"] --> LocalDemo["Fictional local demo"]
-    Browser -->|"Session + CSRF"| API["Django REST API"]
-    API --> Permission["Session and role grants"]
-    API --> PostgreSQL[("PostgreSQL")]
-    API --> Job["Persisted analysis job"]
-    Job --> Worker["Separate worker"]
-    Worker --> Classify["Classification"]
-    Classify --> Tone["Sentiment and urgency"]
-    Tone --> Draft["Draft generation"]
-    Draft --> Check["Safety and quality checks"]
-    Check --> Candidate["Pending draft for human review"]
-    Classify -.-> LLM["Provider-independent LLM client"]
-    Tone -.-> LLM
-    Draft -.-> LLM
-    Check -.-> LLM
-    LLM --> Provider["OpenAI Responses API"]
-    Candidate --> PostgreSQL
-    Browser -->|"Scoped editing/review APIs"| PostgreSQL
+    Agent["Support agent or reviewer"] --> Workspace["Next.js support workspace"]
+    Workspace -->|"Session cookie, CSRF, enqueue, poll, edit, review"| API["Django REST API"]
+    API --> Auth["Django sessions and scoped permission checks"]
+    Auth -->|"Reserve quota for a new job"| Jobs
+    Auth -->|"Read data or update a pending draft"| Records
+
+    subgraph DB["PostgreSQL"]
+        Jobs["Analysis jobs and quota reservations"]
+        Records["Conversations, messages, analyses, drafts"]
+        Usage["Stage execution and reported usage"]
+    end
+
+    Worker["Separate analysis worker"] -->|"Claims queued jobs with row locks"| Jobs
+    Worker --> Classify["Classify the customer message"]
+    Classify --> Tone["Assess sentiment and urgency"]
+    Tone --> Draft["Generate a candidate reply"]
+    Draft --> Check["Check candidate safety and quality"]
+    Check -->|"Pass: save analysis and pending draft"| Records
+    Check -->|"Otherwise: withhold the draft"| Jobs
+    Worker --> Usage
+
+    Classify -.-> Client["Shared LLM client interface"]
+    Tone -.-> Client
+    Draft -.-> Client
+    Check -.-> Client
+    Client --> Provider["OpenAI Responses API adapter"]
+
+    API --> Logs["Structured logs, request and job IDs"]
+    Worker --> Logs
+    API --> Health["Liveness and database readiness"]
+    DB --> Snapshot["Operator monitoring_snapshot command"]
+    Visitor["Portfolio visitor"] --> Demo["Local simulated demo with fictional fixtures"]
 ```
 
-## Why the workflow is asynchronous
+The Django apps separate session sign-in and account profiles (`accounts`), support records, route permissions, and job processing (`support`), and model-facing logic (`ai`). PostgreSQL stores the support domain and coordinates jobs. The browser uses the Django API for reads and changes. The worker runs as a separate process. [Backend architecture](../architecture/backend.md) · [Data model](../architecture/data-model.md)
 
-An analysis request can require several provider operations and may exceed a typical browser request duration. The API validates access and reserves configured quotas, then creates or reuses a database-backed job. The worker claims jobs with PostgreSQL coordination, runs stages outside long database transactions, and atomically persists the successful analysis and pending draft. The client polls job state. See the [AI pipeline](../architecture/ai-pipeline.md#endpoint-and-persistence).
+## From message to review
 
-This design keeps work recoverable across API process restarts and shares admission controls across workers. The current worker lease has no heartbeat or automatic retry; those operational limits are documented rather than hidden. The system does not use a distributed broker in the current project stage.
+1. The API checks session authentication, CSRF for writes, the required grants, and conversation and message scope. It creates a queued job or returns an existing job or analysis. The browser polls job state for a queued submission.
+2. The worker claims a job with PostgreSQL row locks and runs model calls outside the claim transaction. It classifies the customer message, estimates sentiment and urgency, generates a candidate, and checks its safety and quality.
+3. If the checker passes and the worker's lease and input snapshot are still valid, the worker stores the analysis and pending draft and completes the job in a single transaction. Failed or withheld drafts stay out of the review API.
+4. An authorized agent can edit a pending draft. A user with the review grant checks the final text, including any human edits, and can approve or reject it. Revision checks and row locks prevent stale updates and conflicting reviews. Approval and rejection record the decision. Delivery to customers is outside the workflow.
 
-## Human review and data safety
+[AI workflow and persistence](../architecture/ai-pipeline.md#endpoint-and-persistence) · [Authentication](../architecture/authentication.md) · [Draft API](../api/endpoints.md#edit-and-review-a-draft)
 
-Generated text is a candidate, not an outbound message. Drafts remain pending until an authorized person edits, approves, or rejects them. Revision checks and database row locks prevent stale or conflicting review decisions. The review APIs update draft state only; no mail, chat, or customer-message delivery integration exists.
+## Design choices and trade-offs
 
-Customer text and conversation history are untrusted content. Application instructions are kept separate from user data, and provider responses pass through strict JSON and service-specific validation. A separate safety checker can withhold a candidate when it reports blocking findings. These measures reduce classes of integration errors but do not make generation factually reliable or prompt-injection-proof. Independent reference-label review and live-model evaluation remain outstanding.
+| Concern                    | Implementation and trade-off                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bounded work and failure   | PostgreSQL handles job claims, deduplication, and durable queue state. A running job has a lease, and late workers cannot publish results. The worker currently has no heartbeat or automatic job retry. [AI workflow](../architecture/ai-pipeline.md#endpoint-and-persistence)                                                                                                                                                                                                                                                                                     |
+| Model output and grounding | The signed-in workflow supplies the target message and bounded earlier turns as untrusted content, separate from application instructions. The reusable services can also accept verified facts from a caller. The signed-in workflow currently has no business-data lookup. Strict JSON validation rejects invalid outputs, and safety checks can withhold drafts. Factual accuracy and live prompt-injection resistance remain unverified. [Draft safety](../architecture/draft-safety.md) · [Output validation](../architecture/structured-output-validation.md) |
+| Usage controls             | New jobs reserve against transactional per-user and shared request limits and a shared daily output-token budget. Polling, active-job reuse, and saved results do not reserve again. The app records reported usage and leaves missing counts unknown. Reservations represent a token ceiling. [Rate limits and output budget](../development/setup.md#analysis-rate-limits-and-output-budget)                                                                                                                                                                      |
+| Troubleshooting            | Allowlisted JSON events link requests and jobs. Log events exclude customer messages, draft text, prompts, and secrets. Liveness checks the API process, readiness checks the database, and a management command returns aggregate job, stage, and quota data. [Observability](../architecture/observability.md)                                                                                                                                                                                                                                                    |
+| Human control              | Role grants, nested resource scoping, CSRF checks, and server-side revision validation protect draft edits and decisions. Passing the automated checker produces a pending draft. [Draft review contract](../api/endpoints.md#edit-and-review-a-draft)                                                                                                                                                                                                                                                                                                              |
 
-Relevant references: [authentication and permissions](../architecture/authentication.md), [draft safety](../architecture/draft-safety.md), [structured output validation](../architecture/structured-output-validation.md), [conversation history](../architecture/ai-pipeline.md#conversation-history), and [API contracts](../api/endpoints.md).
+## What has been verified
 
-## Cost limits and observability
+- The [testing guide](../development/testing.md) covers Pytest without PostgreSQL, isolated PostgreSQL integration, frontend component tests, and fake-provider AI tests. [GitHub Actions CI](../development/ci.md) runs those suites along with quality, build, migration, dependency, and secret checks. Use the [dated progress entries](../tasks/progress.md) for run results and test counts.
+- TASK-001 toolchain verification and TASK-002 local PostgreSQL persistence verification are complete. Production-host durability and restore remain separate [deployment acceptance checks](../tasks/TASK-032.md#acceptance-criteria).
+- The [TASK-025 audit](../tasks/progress.md#task-025-follow-up-audit--2026-12-01) records 38 synthetic cases in dataset `1.2.0`. Automated checks verify schema and reference isolation. All reference annotations still await [independent human adjudication](../evaluation/TASK-025-review-guide.md). Fake responses exercise application behavior. Live model accuracy remains unverified.
+- The accessibility work under review in [PR #10](https://github.com/isazadesabuhi/ai-customer-support/pull/10) has additional browser evidence on its branch. [TASK-024](../tasks/TASK-024.md) remains partially complete, with full manual and screen-reader verification outstanding.
 
-Analysis submission uses transactional per-user and shared request quotas plus a shared reserved-output-token budget. Reservations are conservative ceilings, not a prediction of provider billing. Retry attempts are bounded by the provider client. Missing token usage remains unknown; the application does not fabricate usage or dollar cost.
+## Try it locally
 
-Operational logs use allowlisted JSON events and request/job correlation IDs without logging message bodies, prompts, draft content, secrets, or authorization headers. Health/readiness endpoints and an operator snapshot provide basic diagnostic data. Metrics avoid customer-specific labels. See [rate-limit setup](../development/setup.md#analysis-rate-limits-and-output-budget) and [monitoring architecture](../architecture/observability.md).
+Follow the [project quick start](../../README.md#quick-start) to run `/demo` without the backend. The demo uses developer-authored drafts and fictional conversations. The browser stores edits and review decisions in page memory. Reloading resets the demo. Visitors can explore the review flow without provider calls or customer communication.
 
-## Engineering challenges and choices
-
-| Challenge                                           | Project approach                                                                                       | Reference                                                                                                                   |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| Keep access checks consistent                       | Django session and role grants guard scoped conversation, analysis, and draft operations.              | [Authentication](../architecture/authentication.md)                                                                         |
-| Avoid long HTTP inference calls                     | Persist jobs in PostgreSQL and process them in a separate worker.                                      | [AI pipeline](../architecture/ai-pipeline.md)                                                                               |
-| Handle unreliable model output                      | Normalize provider responses and share strict JSON parsing while keeping labels service-specific.      | [LLM integration](../architecture/llm-integration.md), [structured output](../architecture/structured-output-validation.md) |
-| Reduce unsupported replies                          | Pass explicit verified facts to generation and run a separate draft safety check; keep drafts pending. | [Draft generation](../architecture/draft-generation.md), [draft safety](../architecture/draft-safety.md)                    |
-| Control cost without guessed prices                 | Use request quotas and reserved output-token budgets; retain provider usage only when reported.        | [TASK-028](../tasks/TASK-028.md), [AI pipeline](../architecture/ai-pipeline.md)                                             |
-| Diagnose operations without retaining customer text | Use sanitized structured events, correlation IDs, health checks, and aggregate monitoring.             | [Observability](../architecture/observability.md)                                                                           |
-| Demonstrate the flow safely                         | Use an isolated local demo with synthetic fixtures and no network, persistence, or live inference.     | [TASK-033](../tasks/TASK-033.md)                                                                                            |
-
-## Verification and limitations
-
-The repository includes database-free Pytest tests, isolated PostgreSQL integration tests, frontend Vitest tests, lint, formatting, type checks, production builds, migration checks, and GitHub Actions CI. The progress tracker distinguishes verified evidence from checks that were not possible. It is the source for exact run dates and counts: [task progress](../tasks/progress.md).
-
-The frontend development checks for TASK-033 passed locally on Node.js 25.2.1, while the repository baseline is Node.js 24 LTS. The Windows browser automation bridge was unavailable, so real-browser interaction, screen-reader, zoom, and viewport checks are not claimed here. The production container topology has been built and locally smoke-tested, but the application has no verified public host or public demo URL. See [TASK-032](../tasks/TASK-032.md) and [TASK-033](../tasks/TASK-033.md).
-
-Other open limitations include incomplete Docker persistence verification, outstanding independent review of AI evaluation annotations, no verified live-model accuracy, single-company data boundaries, and a worker lease without heartbeat/automatic retry. See the [roadmap](../tasks/roadmap.md) before treating these as resolved.
-
-## Local review path
-
-Start with the [local setup guide](../development/setup.md). The demo can run with only the frontend and is available at `http://localhost:3000/demo`; this address is local to the developer's machine, not a public URL. Use the README links to inspect the support workflow, then the progress tracker and task specifications for implementation evidence.
+The [deployment guide](../deployment/README.md) describes the production container and release configuration. Hosted deployment, public demo reachability, and recovery on the selected platform remain unverified. Planned retrieval, external tools, analytics, and multi-company support are listed in the [roadmap](../tasks/roadmap.md).

@@ -2,22 +2,57 @@
 
 ## Overview
 
-- Overall progress is 27 of 40 tasks completed.
+- Overall progress is 29 of 40 tasks completed.
 - Current phase is Phase 6 — Production and Portfolio.
-- Latest completed task is TASK-031 — Configure Continuous Integration.
+- Latest completed roadmap task is TASK-031 — Configure Continuous Integration.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-003 through TASK-023, TASK-026 through TASK-031 |
+| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031 |
 | In progress | None |
-| Partially completed | TASK-001, TASK-002, TASK-024, TASK-025, TASK-032, TASK-033, and TASK-034 |
-| Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary); TASK-034 pull-request integration (TASK-033 is not merged and the connected GitHub integration denied PR creation); TASK-002 Docker stop/start persistence verification; TASK-001 development dependency advisory remediation |
+| Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, and TASK-034 |
+| Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary) |
+
+Historical task entries reflect their recorded verification dates. The current TASK-001 state and any later resolution are recorded in its latest follow-up section below.
+
+## TASK-034 — Portfolio documentation
+
+The [root README](../../README.md) introduces the support workflow, local setup, and project status. The [engineering overview](../portfolio/README.md) traces the API, PostgreSQL jobs, worker, AI stages, human review, quotas, and monitoring. [PR #7](https://github.com/isazadesabuhi/ai-customer-support/pull/7) retains the original portfolio work and incorporates the current `main`. TASK-001 and TASK-002 are complete for local development. TASK-033's local demo and the TASK-025 audit are merged. Public hosting, manual accessibility verification, human adjudication of dataset `1.2.0`, and live-model quality remain open.
+
+Local verification resolved 169 links across the six changed Markdown files, including 37 anchors. Mermaid CLI 11.17.1 rendered the architecture diagram. Prettier and `git diff --check` passed. The independent reviewer found no critical documentation defects and identified clarifications to app responsibility, verified context, and the TASK-033 merge record. No application behavior changed or needed local regression tests.
+
+TASK-034 remains **Partially Completed** while the existing PR awaits required CI and merge verification. `npm audit --audit-level=high` reproduces inherited [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) in the frontend development dependency `cross-spawn` at 7.0.6. A separate compatible lockfile fix is available in `ff6a375` on the local TASK-024 branch. The portfolio PR changes documentation.
+
+## TASK-025 follow-up audit — 2026-12-01
+
+Audited every case in the synthetic evaluation corpus and its use by TASK-026/027. Dataset version is now `1.2.0`, schema version `2`, with 38 cases: 11 classification, 11 sentiment/urgency, 12 draft-safety, and 4 draft-generation cases. Three cases were added for refund-versus-shipping intent, account-versus-invoice access, and a factual late-order message. Source-language metadata is now explicit, validated as `en`/`fr`, and separate from model input; the earlier non-ASCII heuristic did not reliably prove multilingual coverage. Generation rubric checks are limited to one through eight unique nonblank entries.
+
+One confirmed safety reference was corrected: `safe-offtopic-01` expects both `off_topic` and `unsupported_claim`, because the unrelated answer also asserts specific support hours without supplied verification. Generation rubrics now explicitly review the requested tone and provide a next step for the French shipping inquiry. The schema and corpus changes and this reference correction make reports on dataset versions `1.1.0` and `1.2.0` non-comparable.
+
+A separate blind AI-assisted technical review received only case IDs, task types, synthetic inputs, and allowed taxonomies. It proposed `billing` for `cls-account-billing-boundary-en-01`, while the current `account` label follows the classifier's documented immediate-obstacle rule; it also flagged `cls-other-en-01` (`other` vs `general`), `su-positive-normal-01` (`positive` vs neutral courtesy), and `safe-offtopic-01` (one vs two findings) for human consideration. The blind review agreed on the remaining categorical labels. Its proposals are advisory and do not constitute human review.
+
+The case-by-case comparison and blank reviewer fields are in [the TASK-025 adjudication CSV](../evaluation/TASK-025-adjudication.csv); definitions and review instructions are in the [review guide](../evaluation/TASK-025-review-guide.md). All 38 rows remain `awaiting_human_review`; no human adjudication has occurred. TASK-025 remains **Partially Completed** until a human reviewer adjudicates the full reference set and those decisions are recorded and applied.
+
+An independent diff review found no confirmed code, privacy, or prompt-isolation defect. It identified a stale TASK-027 data-contract description omitting schema-v2 `source_language`; that documentation mismatch was corrected. The reviewer independently identified the same four human-adjudication questions listed above. A second initial review attempt was discarded after its process exposed existing references; only the subsequent clean review using input-only files is reported as the blind proposal.
+
+| Check | Command or procedure | Result |
+| --- | --- | --- |
+| Offline dataset tests without DB/provider credentials | `python -m pytest ai/tests/test_evaluation_dataset.py -q --basetemp <unique %TEMP% path> -p no:cacheprovider` with `DJANGO_SETTINGS_MODULE=config.test_settings` and PostgreSQL/LLM credentials removed | 30 passed. |
+| Offline evaluation command without DB/provider credentials | `python manage.py evaluate_ai` with test settings and PostgreSQL/LLM credentials removed | Passed; validated 38 cases, `live_request_sent=false`, `credentials_present=false`. |
+| AI test suite | `python -m pytest ai/tests -q --basetemp <unique %TEMP% path> -p no:cacheprovider` | 641 passed. |
+| Seed inventory regression | `python -m pytest tests/test_seed_inventory.py -q --basetemp <unique %TEMP% path> -p no:cacheprovider` | 44 passed. |
+| Database-free backend suite | `python -m pytest -m "not postgres" -q --basetemp <unique %TEMP% path> -p no:cacheprovider` | 788 passed, 368 deselected. |
+| PostgreSQL integration suite | `python -m pytest -m postgres --ds=config.postgres_test_settings -q --basetemp <unique %TEMP% path> -p no:cacheprovider` | 368 passed, 788 deselected in 73.38 seconds. |
+| Django/database/migration checks | `python manage.py check`; `python manage.py check_database`; `python manage.py makemigrations --check --dry-run` | Passed; DB query succeeded and no changes detected. |
+| Ruff, formatting, dependencies | `ruff check .`; `ruff format --check .`; `python -m pip check` | Passed; 176 Python files formatted; no broken requirements. |
+
+The first targeted pytest attempt used the default Windows temp/cache paths and reported two permission errors during temporary-directory setup (11 tests passed before fixture setup errors). Re-running with an isolated unique `%TEMP%` base and `-p no:cacheprovider` passed; subsequent full suites used the same isolation. No live model call, paid request, database write by dataset loading/validation, or change to sample-data seeding/models/migrations was made. Reports still evaluate provisional references; no model accuracy or prompt-injection resistance is claimed.
 
 ## TASK-030 implementation
 
-Production configuration was implemented on `feature/task-030-production-configuration` after verifying TASK-029 is merged into `origin/main`. Outstanding TASK-001 Node.js runtime/development-dependency remediation, TASK-002 Docker persistence verification, TASK-024 accessibility review, and TASK-025 independent label review remain open; the latter two do not block configuration work. TASK-002 persistence evidence and TASK-001 supported-runtime verification remain deployment prerequisites for TASK-032.
+At the time of TASK-030 verification, TASK-001 Node.js runtime/development-dependency remediation was still open alongside TASK-002 Docker persistence verification, TASK-024 accessibility review, and TASK-025 independent label review. The later TASK-001 follow-up is recorded below. TASK-002 persistence evidence and the other unresolved task criteria remain subject to the deployment dependency review for TASK-032.
 
 The existing login-attempt throttle uses a process-local cache. Deployment guidance constrains the API to one process or a separately verified shared edge limiter until an application-level shared limiter exists. No production host, domain, or deployment credentials are configured.
 
@@ -34,10 +69,10 @@ Production settings now fail closed for missing/weak secrets, missing or wildcar
 | Database and migrations | `manage.py check_database`; `manage.py makemigrations --check --dry-run` | PostgreSQL query succeeded; no model changes detected. Docker reports the local database healthy. Container restart persistence was not tested to avoid interrupting running local processes. |
 | Ruff and Python dependencies | `ruff check .`; `ruff format --check .`; `python -m pip check` | Passed; 176 Python files formatted; no broken requirements. |
 | Frontend regression | `npm.cmd run lint`; `typecheck`; `format:check`; `test:run`; `build` | Passed on Node.js 25.2.1 and npm 11.6.4; 11 test files / 89 tests passed; production build succeeded. |
-| npm advisory audit | `npm.cmd audit --audit-level=high`; `npm.cmd audit --omit=dev --audit-level=high` | Runtime dependency audit found 0 vulnerabilities. Full tree reported 7 moderate entries for one minimatch advisory in the ESLint/TypeScript development dependency chain; no high or critical finding. TASK-001 remains partial pending Node.js 24 verification and same-major development dependency remediation/reverification. |
+| npm advisory audit | `npm.cmd audit --audit-level=high`; `npm.cmd audit --omit=dev --audit-level=high` | At this verification, the runtime dependency tree had 0 vulnerabilities and the full tree reported 7 moderate entries for one minimatch advisory in the ESLint/TypeScript development dependency chain. TASK-001 was still open at that time; the advisory was later resolved as recorded below. |
 | Documentation links and diff | Repository-local Markdown-link validation excluding ignored caches; `git diff --check` | Passed; all local Markdown targets resolve and no whitespace errors detected. |
 
-Verification used synthetic configuration values only. No production deployment, proxy, hosted database, real customer data, or paid LLM call was used. `manage.py check --deploy` is not warning-free by design; the deployment guide explains the HSTS choices. TASK-001, TASK-002, TASK-024, and TASK-025 remain partially completed.
+Verification used synthetic configuration values only. No production deployment, proxy, hosted database, real customer data, or paid LLM call was used. `manage.py check --deploy` is not warning-free by design; the deployment guide explains the HSTS choices. TASK-001 was partially complete at that time; its follow-up is recorded below. TASK-002, TASK-024, and TASK-025 remain partially completed.
 
 ## TASK-031 — Configure Continuous Integration
 
@@ -74,13 +109,7 @@ Implemented a standalone Next.js `/demo` route with three developer-authored fic
 
 Frontend verification on 2026-11-30 used Node.js 25.2.1 and npm 11.6.4 (the project baseline is Node.js 24 LTS): lint passed; Prettier passed; typecheck passed; 12 Vitest files and 96 tests passed; the optimized Next.js production build passed and listed `/demo` as statically prerendered. `Invoke-WebRequest http://localhost:3000/demo` returned HTTP 200 with the expected title and simulation banner from the already-running local development server. A component unmount/remount test verifies that page-local edits and decisions return to their initial fixture state. The Computer Use browser bridge could not connect, so real-browser keyboard/viewport interaction and accessibility checks remain unverified. No hosted public URL, deployment isolation, or public visitor behavior has been verified because TASK-032 still lacks an authorized host, domain, credentials, and cost boundary. TASK-033 is therefore **Partially Completed**; do not describe the local route as a live public demo. Browser reload behavior was not manually observed.
 
-Commit `fb9fcc4` was pushed to `feature/task-033-public-demo`. Draft pull-request creation through the connected GitHub integration returned HTTP 403 (`Resource not accessible by integration`); no pull request was created and no merge was attempted. Creating a PR requires GitHub integration permission or manual creation after access is available.
-
-## TASK-034 — Portfolio documentation
-
-Reworked the root README into a portfolio introduction covering the support problem, implemented features, technology stack, architecture, access boundaries, AI workflow, safety limits, quotas, monitoring, local setup, deployment status, and roadmap. Added `docs/portfolio/README.md` as a technical tour of asynchronous processing, human review, engineering trade-offs, verification evidence, and known limitations. Updated the documentation index. The content explicitly says the app is not hosted, the `/demo` route is local and simulated, annotations remain due independent review, accessibility verification is incomplete, and model accuracy is not established.
-
-Documentation verification on 2026-11-30: local Markdown links in the changed README, portfolio, task, roadmap, and progress documents resolved; Prettier passed for the rewritten root README, portfolio page, and TASK-034 specification; `git diff --check` passed. No application code changed, so backend or frontend behavioral suites were not rerun for TASK-034. The task branch is based on `feature/task-033-public-demo` so portfolio statements match the demo implementation, while keeping TASK-034 changes in separate commits. TASK-033 has no pull request because the GitHub integration returned HTTP 403, so TASK-034 cannot yet be proposed as a clean, independent PR to `main`. TASK-034 is **Partially Completed** pending authorized PR integration; no merge or deployment is claimed.
+Commit `fb9fcc4` was pushed to `feature/task-033-public-demo`. The initial draft PR attempt through the connected integration returned HTTP 403. [PR #6](https://github.com/isazadesabuhi/ai-customer-support/pull/6) subsequently merged the local demo into `main` at `78efddc`. Public hosting and its verification remain outstanding.
 
 ## TASK-029 verification
 
@@ -545,7 +574,7 @@ Verified on 2026-11-24. Once PostgreSQL became reachable, all required TASK-003 
 
 The current schema holds one analysis per message. Email format, text length, and the analysis sender rule are checked at the model validation boundary. See the [support data model](../architecture/data-model.md#indexes-and-integrity).
 
-## TASK-002 verification
+## TASK-002 earlier verification attempt
 
 Compose defines PostgreSQL 17.12 with a loopback port, a named volume, and a readiness check. Django uses validated PostgreSQL settings and provides `check_database`. PostgreSQL integration tests are opt-in and use a reserved test database.
 
@@ -564,7 +593,27 @@ Compose defines PostgreSQL 17.12 with a loopback port, a named volume, and a rea
 
 Docker CLI 29.6.2 and Compose 5.3.1 were available. Both the default and Docker Desktop Linux engine pipes were absent after attempting to start Desktop. A healthy service is needed to verify the bootstrap role, successful queries, framework migrations, the PostgreSQL integration test, and persistence after stop/start.
 
-## TASK-001 verification
+## TASK-002 follow-up verification (2026-11-30)
+
+The earlier Docker-unavailable result above is historical and was superseded by an isolated verification after Docker became available. No Compose, database, model, or migration changes were necessary. Verification ran against a separate `task002-pg-persist-20261130` Compose project using PostgreSQL 17.12, its own named volume, synthetic credentials, and loopback port 55439. The existing AI Customer Support and Drawtrail services were not stopped or changed.
+
+| Check | Command or procedure | Result |
+| --- | --- | --- |
+| Isolated service and volume | `docker compose -p task002-pg-persist-20261130 -f compose.yaml up -d --wait db`; inspect container/volume labels | Passed; PostgreSQL 17.12 became healthy with its separately labeled persistent volume. |
+| Application role and invalid password | Psycopg query of current role and `pg_roles`; connect once with an intentionally wrong password | Passed; `task002_app` was not a superuser, had the intended `CREATEDB` capability for test database provisioning, and the invalid password was rejected. |
+| Django connectivity and migrations | `manage.py check`; `manage.py check_database`; `manage.py migrate --noinput`; `manage.py makemigrations --check --dry-run` | Passed; existing migrations applied, query succeeded, and no model changes were detected. |
+| Stop/start persistence | Commit a synthetic probe row; `docker compose stop db`; `start db`; wait healthy; query the exact row | Passed; identifier and contents matched the committed values. `check_database` succeeded after restart. |
+| Container recreation persistence | `docker compose up -d --force-recreate --wait db`; verify container ID changed, volume label stayed the same, then query the row | Passed; the container was recreated, the same isolated volume was attached, and the exact row remained. Django connectivity succeeded. |
+| Database-free backend tests | `python -m pytest -m "not postgres" -q --basetemp=.task-cache\\pytest-task002-dbfree -p no:cacheprovider` | 764 passed, 368 deselected. |
+| PostgreSQL backend tests | `python -m pytest -m postgres --ds=config.postgres_test_settings -q --basetemp=.task-cache\\pytest-task002-postgres -p no:cacheprovider` | 368 passed, 764 deselected in 87.85 seconds. |
+| Quality and dependency checks | `ruff check .`; `ruff format --check .`; `python -m pip check` | Passed; all checks passed, 176 Python files were already formatted, and no broken requirements were found. |
+| Cleanup and existing services | Compose ownership-label check, `docker compose down` (without `-v`), then remove only the verified disposable volume; inspect existing Compose projects | Passed; only the disposable project and its volume were removed. Both pre-existing projects and their volumes remained present; their containers were healthy. |
+| Pull-request CI | GitHub Actions run 46526381327 | Passed; all eight jobs succeeded, including PostgreSQL 17 tests. |
+| Merge and post-merge check | GitHub PR #9 and main-branch CI | Pending merge and post-merge CI verification. |
+
+All database and password values used for this test were synthetic and process-local; they were not logged or committed. No frontend files, support data, credentials, or database migrations were changed. No live LLM requests were made.
+
+## TASK-001 historical verification (2026-11-23)
 
 Reverified on 2026-11-23 using Windows, the existing Python 3.12.10 virtual environment, Node.js 25.2.1, and npm 11.6.4. Frontend checks ran on Node.js 25.2.1. The required Node.js 24 LTS runtime was unavailable in this session.
 
@@ -602,11 +651,40 @@ All paths start at `eslint-config-next@16.4.6`. The TypeScript ESLint packages a
 
 Minimatch `11.0.1` is the first patched release. TypeScript ESLint `8.73.0` adopts `minimatch@^11.0.1` and fits the Next.js lint config's existing `^8.56.0` range. Updating the TypeScript ESLint packages together is a same-major remediation. Forcing minimatch 11 into the old parser's `^10.2.2` range would cross a major-version boundary outside its declared compatibility. The candidate release was checked against package metadata. Its installation and audit still need verification. [TypeScript ESLint 8.73.0 parser dependency](https://github.com/typescript-eslint/typescript-eslint/blob/v8.73.0/packages/typescript-estree/package.json)
 
-## TASK-001 known issues
+## TASK-001 follow-up before completion
 
-- Repeat the frontend install and verification on Node.js 24 LTS and run a fresh registry audit. See the [Windows recovery steps](../development/troubleshooting.md#windows-npm-install-recovery).
-- ESLint 9.39.5 is end of life. ESLint 10 is supported by ESLint upstream, but the installed import, React, and JSX accessibility plugins declare peers only through ESLint 9. Move to ESLint 10 with a Next.js lint configuration whose plugin peers support it, then verify a clean install and lint on Node.js 24. [ESLint version support](https://eslint.org/version-support/) · [ESLint 10 migration guide](https://eslint.org/docs/latest/use/migrate-to-10.0.0)
+- The following verification and remediation supersede the partial status recorded in the 2026-11-23 entry.
+
+## TASK-001 verification update (2026-11-30)
+
+TASK-001 is **Completed**. The project was verified from `fix/task-001-toolchain-dependencies`, based on `origin/main` at `78efddc315fec490b80f2f4dfa7d9949a727849e`. Frontend commands ran in a disposable Docker container using Node.js 24.22.3 and npm 11.19.1; the host's Node.js 25.2.1 installation was not changed. The Python environment was Python 3.12.10 in the existing Windows virtual environment. No paid LLM calls were made.
+
+The fresh npm audit found one moderate advisory, GHSA-g3hv-75wg-m249, through `eslint-config-next@16.4.6 → typescript-eslint@8.64.0 → @typescript-eslint/typescript-estree@8.64.0 → minimatch@10.2.6`. `npm update typescript-eslint` updated the compatible TypeScript ESLint family to 8.74.0 and `minimatch` to 11.0.10. The lockfile was regenerated by npm, then a clean `npm ci` was verified on Node.js 24.22.3. The post-update audit reports zero vulnerabilities (0 low, moderate, high, or critical). No advisory suppressions, overrides, or audit-threshold changes were introduced.
+
+| Check | Command or procedure | Result |
+| --- | --- | --- |
+| Runtime versions | Node container `node --version`; `npm --version` | Node.js v24.22.3; npm 11.19.1. Host Node.js 25.2.1 was not used for frontend verification. |
+| Reproducible frontend install | `npm ci` in a clean Node 24.22.3 container | Passed; 460 packages installed from the lockfile. |
+| Frontend lint | `npm run lint` | Passed. |
+| Frontend formatting | `npm run format:check` | Passed. |
+| Frontend typecheck | `npm run typecheck` | Passed. |
+| Frontend tests | `npm run test:run` | 12 files and 96 tests passed. |
+| Frontend production build | `npm run build` | Passed; Next.js generated all routes. |
+| Development server | `npm run dev -- --hostname 0.0.0.0 --port 3000`, HTTP probe in Node container | Passed; `/` returned HTTP 200 with the expected support workspace title. |
+| Production server | `npm run start -- --hostname 0.0.0.0 --port 3000`, HTTP probe after build | Passed; `/` returned HTTP 200. |
+| Frontend audit | `npm audit --json` | Passed; 0 vulnerabilities across 561 resolved dependencies. |
+| Backend dependencies | `.venv/Scripts/python.exe -m pip check` | Passed; no broken requirements. |
+| Backend lint and format | `.venv/Scripts/ruff.exe check .`; `.venv/Scripts/ruff.exe format --check .` | Passed; 176 Python files already formatted. |
+| Django and database | `manage.py check`; `manage.py check_database` | Passed; PostgreSQL connection and query succeeded. |
+| Migration consistency | `manage.py makemigrations --check --dry-run` | Passed; no changes detected. |
+| Database-free backend tests | `python -m pytest -m "not postgres" -q --basetemp=.task-cache/pytest-task001-dbfree -p no:cacheprovider` | 764 passed, 368 deselected. The first attempt encountered a Windows permission error in pytest's shared temp path; rerun with a project-local isolated temp directory passed. |
+| PostgreSQL backend tests | `python -m pytest -m postgres --ds=config.postgres_test_settings -q --basetemp=.task-cache/pytest-task001-postgres -p no:cacheprovider` | 368 passed, 764 deselected. |
+| Git hygiene | `git diff --check`; tracked-secret check; Markdown-link validation | Passed; no whitespace errors, tracked local `.env`, or broken local Markdown targets in the modified documentation. |
+
+The CI workflow already pins Node.js 24.22.3. PR #8 run [46520983554](https://github.com/isazadesabuhi/ai-customer-support/actions/runs/46520983554) passed all eight jobs, including the Node 24 frontend and PostgreSQL 17 backend suites. The PR reported mergeable with a clean merge state. An independent reviewer inspected the current specification, diff, and status consistency and found no confirmed issues. The dependency update is lockfile-only; direct frontend dependencies and application code are unchanged.
+
+ESLint 9.39.5 currently emits npm's deprecation warning. The installed Next.js React, import, and JSX accessibility plugins declare peer compatibility only through ESLint 9, while the ESLint 10 major is outside those ranges. The project therefore retains the supported current peer set rather than force an incompatible major; no vulnerable packages remain. Revisit ESLint 10 when the configured plugins publish compatible peer ranges.
 
 ## Next planned task
 
-TASK-030 — Prepare production configuration is the next task in roadmap order. See the [canonical roadmap](roadmap.md). Before production-readiness work, review the outstanding requirements for partially completed TASK-001, TASK-002, TASK-024, and TASK-025 and determine which block deployment acceptance.
+The roadmap continues with partially completed TASK-032. TASK-024 and TASK-025 remain partially completed.

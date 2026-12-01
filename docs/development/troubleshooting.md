@@ -161,6 +161,7 @@ Run Compose commands from the repository root and Django commands from `backend/
 | Test database permission is denied | Use the Compose-provisioned role with `CREATEDB` and opt in with `--ds=config.postgres_test_settings`. Verify the loopback target and keep the reserved name for tests. |
 | Migration fails or appears pending | Confirm connectivity, inspect `python manage.py showmigrations` and `python manage.py migrate --plan`, then correct the reported error and rerun `migrate`. |
 | Changing passwords in `.env` has no effect | The image runs initialization only on an empty data directory. For an existing local volume, restore the matching values or use a PostgreSQL admin session and psql's `\password` prompt to rotate the app role's password, then update `.env` and reload the shell. Preserve the volume during troubleshooting. |
+| Data appears missing after a Compose change | Check `docker compose ps`, the resolved project name, and the mounted volume with `docker inspect`. Compose project names determine named-volume names. Do not remove or recreate an unfamiliar volume; `docker compose down -v` and `docker volume prune` delete persistent database data. |
 
 ## Windows npm install recovery
 
@@ -181,6 +182,8 @@ npm.cmd ping --registry https://registry.npmjs.org/
 Expect the public HTTPS registry and `strict-ssl` set to `true`. If the ping fails with `EACCES` or a connection error, use a terminal on a network with approved registry access. For a managed work network, use the proxy and certificate configuration approved by its administrator. If the error names a local cache path, retry with a writable cache such as `npm.cmd ci --cache (Join-Path $env:TEMP 'ai-customer-support-npm-cache')`. `ENOTCACHED` in offline mode means an archive is missing. A successful online install can populate the cache. [npm ping](https://docs.npmjs.com/cli/v11/commands/npm-ping/)
 
 After the ping succeeds, install from the existing lockfile and run the checks.
+
+If `npm audit` reports the `minimatch` advisory under `typescript-eslint`, inspect the dependency path with `npm explain minimatch`. The supported `eslint-config-next` range accepts the TypeScript ESLint 8 line; update that dependency resolution with `npm update typescript-eslint`, then run `npm ci`, the frontend checks, and a fresh `npm audit`. Do not add a `minimatch` override across an incompatible major range or lower the audit threshold. The current lockfile resolves TypeScript ESLint 8.74.0 and `minimatch` 11.0.10. ESLint 10 should not be selected until the configured plugins declare compatible peer ranges.
 
 ```powershell
 npm.cmd ci

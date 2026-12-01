@@ -11,8 +11,20 @@ def database_environment(monkeypatch):
     monkeypatch.setenv("POSTGRES_DB", "support_example")
     monkeypatch.setenv("POSTGRES_USER", "support_user")
     monkeypatch.setenv("POSTGRES_PASSWORD", " example password ")
-    monkeypatch.delenv("DB_HOST", raising=False)
-    monkeypatch.delenv("DB_PORT", raising=False)
+    for name in (
+        "DJANGO_ENV",
+        "DB_HOST",
+        "DB_PORT",
+        "DB_CONN_MAX_AGE",
+        "DB_CONNECTION_PROFILE",
+        "DB_SSLMODE",
+        "DB_SSLROOTCERT",
+        "RENDER",
+        "PGHOSTADDR",
+        "PGSERVICE",
+        "PGSSLROOTCERT",
+    ):
+        monkeypatch.delenv(name, raising=False)
 
 
 def test_postgres_configuration_parses_environment_and_defaults():
@@ -63,6 +75,107 @@ def test_production_rejects_postgres_tls_modes_without_certificate_verification(
     monkeypatch.setenv("DB_SSLMODE", sslmode)
 
     with pytest.raises(ImproperlyConfigured, match="must be verify-full"):
+        postgres_database()
+
+
+@pytest.fixture
+def render_database_environment(monkeypatch):
+    monkeypatch.setenv("DJANGO_ENV", "production")
+    monkeypatch.setenv("RENDER", "true")
+    monkeypatch.setenv("DB_CONNECTION_PROFILE", "render-internal")
+    monkeypatch.setenv("DB_HOST", "dpg-0123456789abcdefghij-a")
+    monkeypatch.setenv("DB_SSLMODE", "require")
+    return monkeypatch
+
+
+def test_render_internal_database_forces_tls(render_database_environment):
+    database = postgres_database()
+
+    assert database["HOST"] == "dpg-0123456789abcdefghij-a"
+    assert database["PORT"] == 5432
+    assert database["OPTIONS"] == {
+        "connect_timeout": 5,
+        "sslmode": "require",
+        "gssencmode": "disable",
+    }
+
+
+@pytest.mark.parametrize(
+    "mode", [None, "", "disable", "allow", "prefer", "verify-ca", "verify-full"]
+)
+def test_render_requires_explicit_require_mode(render_database_environment, mode):
+    if mode is None:
+        render_database_environment.delenv("DB_SSLMODE")
+    else:
+        render_database_environment.setenv("DB_SSLMODE", mode)
+
+    with pytest.raises(ImproperlyConfigured, match="requires DB_SSLMODE=require"):
+        postgres_database()
+
+
+@pytest.mark.parametrize(
+    "host",
+    [
+        "postgres.example.test",
+        "127.0.0.1",
+        "10.0.0.12",
+        "localhost",
+        "postgres",
+        "dpg-fake-a",
+        "dpg-0123456789abcdefghij",
+        "dpg-0123456789abcdefghij-b",
+        "dpg-0123456789abcdefghij-a.",
+        "dpg-0123456789abcdefghij-a.attacker.test",
+        "dpg-0123456789abcdefghij-a.oregon-postgres.render.com",
+        "dpg-0123456789abcdefghij-a,external.example.test",
+        "postgresql://test:test@dpg-0123456789abcdefghij-a/support_example",
+    ],
+)
+def test_render_rejects_non_internal_hostname(render_database_environment, host):
+    render_database_environment.setenv("DB_HOST", host)
+
+    with pytest.raises(
+        ImproperlyConfigured, match="Render Internal Database URL"
+    ) as error:
+        postgres_database()
+
+    assert host not in str(error.value)
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "message"),
+    [
+        ("DJANGO_ENV", "development", "Render production runtime"),
+        ("RENDER", "false", "Render production runtime"),
+        ("DB_PORT", "5433", "port 5432"),
+        ("PGHOSTADDR", "192.0.2.1", "PGHOSTADDR"),
+        ("PGSERVICE", "untrusted-target", "PGSERVICE"),
+        ("DB_SSLROOTCERT", "system", "DB_SSLROOTCERT"),
+        ("PGSSLROOTCERT", "system", "PGSSLROOTCERT"),
+    ],
+)
+def test_render_rejects_misconfigured_connection(
+    render_database_environment, name, value, message
+):
+    render_database_environment.setenv(name, value)
+
+    with pytest.raises(ImproperlyConfigured, match=message):
+        postgres_database()
+
+
+def test_render_environment_and_hostname_do_not_enable_exception(
+    render_database_environment,
+):
+    render_database_environment.delenv("DB_CONNECTION_PROFILE")
+
+    with pytest.raises(ImproperlyConfigured, match="must be verify-full"):
+        postgres_database()
+
+
+def test_postgres_rejects_unknown_connection_profile(monkeypatch):
+    monkeypatch.setenv("DB_CONNECTION_PROFILE", "render")
+
+    with pytest.raises(ImproperlyConfigured, match="DB_CONNECTION_PROFILE"):
         postgres_database()
 
 

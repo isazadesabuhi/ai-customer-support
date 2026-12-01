@@ -6,6 +6,69 @@ import re
 from django.core.exceptions import ImproperlyConfigured
 
 TEST_DATABASE_NAME = "test_ai_customer_support"
+RENDER_INTERNAL_PROFILE = "render-internal"
+# Render uses a bare dpg-<service-id>-a label for the direct primary endpoint.
+_RENDER_INTERNAL_HOST = re.compile(r"dpg-[a-z0-9]{18,22}-a")
+
+
+def _render_tls_options(host: str, port: int, production: bool) -> dict:
+    if not production or os.getenv("RENDER") != "true":
+        raise ImproperlyConfigured(
+            "DB_CONNECTION_PROFILE=render-internal requires a Render production runtime."
+        )
+    if not _RENDER_INTERNAL_HOST.fullmatch(host) or port != 5432:
+        raise ImproperlyConfigured(
+            "Use the bare primary hostname and port 5432 from the Render Internal Database URL."
+        )
+    if os.getenv("DB_SSLMODE", "").strip().lower() != "require":
+        raise ImproperlyConfigured(
+            "The Render internal profile requires DB_SSLMODE=require."
+        )
+    if any(os.getenv(name) for name in ("PGHOSTADDR", "PGSERVICE")):
+        raise ImproperlyConfigured(
+            "Unset PGHOSTADDR and PGSERVICE for the Render internal profile."
+        )
+    if any(os.getenv(name) for name in ("DB_SSLROOTCERT", "PGSSLROOTCERT")):
+        raise ImproperlyConfigured(
+            "Unset DB_SSLROOTCERT and PGSSLROOTCERT for the Render internal profile."
+        )
+    # libpq can prefer GSS encryption over TLS, even with sslmode=require.
+    return {"sslmode": "require", "gssencmode": "disable"}
+
+
+def _tls_options(host: str, port: int, production: bool) -> dict:
+    profile = os.getenv("DB_CONNECTION_PROFILE", "verified").strip().lower()
+    if profile == RENDER_INTERNAL_PROFILE:
+        return _render_tls_options(host, port, production)
+    if profile != "verified":
+        raise ImproperlyConfigured(
+            "DB_CONNECTION_PROFILE must be verified or render-internal."
+        )
+
+    raw_sslmode = os.getenv("DB_SSLMODE")
+    sslmode = raw_sslmode.strip().lower() if raw_sslmode is not None else ""
+    if sslmode and sslmode not in {
+        "disable",
+        "allow",
+        "prefer",
+        "require",
+        "verify-ca",
+        "verify-full",
+    }:
+        raise ImproperlyConfigured("DB_SSLMODE is not a supported PostgreSQL TLS mode.")
+    if production:
+        if raw_sslmode is not None and sslmode != "verify-full":
+            raise ImproperlyConfigured(
+                "Production DB_SSLMODE must be verify-full to validate the server "
+                "certificate and hostname."
+            )
+        sslmode = "verify-full"
+
+    options = {"sslmode": sslmode} if sslmode else {}
+    sslrootcert = os.getenv("DB_SSLROOTCERT", "").strip()
+    if sslrootcert:
+        options["sslrootcert"] = sslrootcert
+    return options
 
 
 def postgres_database() -> dict:
@@ -37,40 +100,7 @@ def postgres_database() -> dict:
     if not re.fullmatch(r"[0-9]{1,4}", connection_age) or int(connection_age) > 3600:
         raise ImproperlyConfigured("DB_CONN_MAX_AGE must be from 0 through 3600.")
 
-    options = {"connect_timeout": 5}
     production = os.getenv("DJANGO_ENV") == "production"
-    raw_sslmode = os.getenv("DB_SSLMODE")
-    if production and raw_sslmode is not None and not raw_sslmode.strip():
-        raise ImproperlyConfigured("Production DB_SSLMODE must be verify-full.")
-    sslmode = (
-        raw_sslmode.strip().lower()
-        if raw_sslmode is not None
-        else "verify-full"
-        if production
-        else ""
-    )
-    if sslmode:
-        if sslmode not in {
-            "disable",
-            "allow",
-            "prefer",
-            "require",
-            "verify-ca",
-            "verify-full",
-        }:
-            raise ImproperlyConfigured(
-                "DB_SSLMODE is not a supported PostgreSQL TLS mode."
-            )
-        if production and sslmode != "verify-full":
-            raise ImproperlyConfigured(
-                "Production DB_SSLMODE must be verify-full to validate the server "
-                "certificate and hostname."
-            )
-        options["sslmode"] = sslmode
-    sslrootcert = os.getenv("DB_SSLROOTCERT", "").strip()
-    if sslrootcert:
-        options["sslrootcert"] = sslrootcert
-
     return {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": database_name,
@@ -78,7 +108,7 @@ def postgres_database() -> dict:
         "PASSWORD": values["POSTGRES_PASSWORD"],
         "HOST": host,
         "PORT": int(port),
-        "OPTIONS": options,
+        "OPTIONS": {"connect_timeout": 5, **_tls_options(host, int(port), production)},
         "CONN_MAX_AGE": int(connection_age),
         "CONN_HEALTH_CHECKS": int(connection_age) > 0,
     }

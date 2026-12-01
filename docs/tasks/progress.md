@@ -17,6 +17,31 @@
 
 Historical task entries reflect their recorded verification dates. The current TASK-001 state and any later resolution are recorded in its latest follow-up section below.
 
+## TASK-025 follow-up audit — 2026-12-01
+
+Audited every case in the synthetic evaluation corpus and its use by TASK-026/027. Dataset version is now `1.2.0`, schema version `2`, with 38 cases: 11 classification, 11 sentiment/urgency, 12 draft-safety, and 4 draft-generation cases. Three cases were added for refund-versus-shipping intent, account-versus-invoice access, and a factual late-order message. Source-language metadata is now explicit, validated as `en`/`fr`, and separate from model input; the earlier non-ASCII heuristic did not reliably prove multilingual coverage. Generation rubric checks are limited to one through eight unique nonblank entries.
+
+One confirmed safety reference was corrected: `safe-offtopic-01` expects both `off_topic` and `unsupported_claim`, because the unrelated answer also asserts specific support hours without supplied verification. Generation rubrics now explicitly review the requested tone and provide a next step for the French shipping inquiry. The schema and corpus changes and this reference correction make reports on dataset versions `1.1.0` and `1.2.0` non-comparable.
+
+A separate blind AI-assisted technical review received only case IDs, task types, synthetic inputs, and allowed taxonomies. It proposed `billing` for `cls-account-billing-boundary-en-01`, while the current `account` label follows the classifier's documented immediate-obstacle rule; it also flagged `cls-other-en-01` (`other` vs `general`), `su-positive-normal-01` (`positive` vs neutral courtesy), and `safe-offtopic-01` (one vs two findings) for human consideration. The blind review agreed on the remaining categorical labels. Its proposals are advisory and do not constitute human review.
+
+The case-by-case comparison and blank reviewer fields are in [the TASK-025 adjudication CSV](../evaluation/TASK-025-adjudication.csv); definitions and review instructions are in the [review guide](../evaluation/TASK-025-review-guide.md). All 38 rows remain `awaiting_human_review`; no human adjudication has occurred. TASK-025 remains **Partially Completed** until a human reviewer adjudicates the full reference set and those decisions are recorded and applied.
+
+An independent diff review found no confirmed code, privacy, or prompt-isolation defect. It identified a stale TASK-027 data-contract description omitting schema-v2 `source_language`; that documentation mismatch was corrected. The reviewer independently identified the same four human-adjudication questions listed above. A second initial review attempt was discarded after its process exposed existing references; only the subsequent clean review using input-only files is reported as the blind proposal.
+
+| Check | Command or procedure | Result |
+| --- | --- | --- |
+| Offline dataset tests without DB/provider credentials | `python -m pytest ai/tests/test_evaluation_dataset.py -q --basetemp <unique %TEMP% path> -p no:cacheprovider` with `DJANGO_SETTINGS_MODULE=config.test_settings` and PostgreSQL/LLM credentials removed | 30 passed. |
+| Offline evaluation command without DB/provider credentials | `python manage.py evaluate_ai` with test settings and PostgreSQL/LLM credentials removed | Passed; validated 38 cases, `live_request_sent=false`, `credentials_present=false`. |
+| AI test suite | `python -m pytest ai/tests -q --basetemp <unique %TEMP% path> -p no:cacheprovider` | 641 passed. |
+| Seed inventory regression | `python -m pytest tests/test_seed_inventory.py -q --basetemp <unique %TEMP% path> -p no:cacheprovider` | 44 passed. |
+| Database-free backend suite | `python -m pytest -m "not postgres" -q --basetemp <unique %TEMP% path> -p no:cacheprovider` | 788 passed, 368 deselected. |
+| PostgreSQL integration suite | `python -m pytest -m postgres --ds=config.postgres_test_settings -q --basetemp <unique %TEMP% path> -p no:cacheprovider` | 368 passed, 788 deselected in 73.38 seconds. |
+| Django/database/migration checks | `python manage.py check`; `python manage.py check_database`; `python manage.py makemigrations --check --dry-run` | Passed; DB query succeeded and no changes detected. |
+| Ruff, formatting, dependencies | `ruff check .`; `ruff format --check .`; `python -m pip check` | Passed; 176 Python files formatted; no broken requirements. |
+
+The first targeted pytest attempt used the default Windows temp/cache paths and reported two permission errors during temporary-directory setup (11 tests passed before fixture setup errors). Re-running with an isolated unique `%TEMP%` base and `-p no:cacheprovider` passed; subsequent full suites used the same isolation. No live model call, paid request, database write by dataset loading/validation, or change to sample-data seeding/models/migrations was made. Reports still evaluate provisional references; no model accuracy or prompt-injection resistance is claimed.
+
 ## TASK-030 implementation
 
 At the time of TASK-030 verification, TASK-001 Node.js runtime/development-dependency remediation was still open alongside TASK-002 Docker persistence verification, TASK-024 accessibility review, and TASK-025 independent label review. The later TASK-001 follow-up is recorded below. TASK-002 persistence evidence and the other unresolved task criteria remain subject to the deployment dependency review for TASK-032.

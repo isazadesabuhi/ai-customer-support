@@ -1,11 +1,12 @@
 """Strict loader for the synthetic AI evaluation corpus."""
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from ai.draft_generation.errors import InvalidDraftGenerationInput
-from ai.draft_generation.schemas import DraftGenerationRequest
+from ai.draft_generation.schemas import LANGUAGES, DraftGenerationRequest
 from ai.draft_safety.schemas import DraftFindingCode
 from ai.structured_output.errors import StructuredOutputError
 from ai.structured_output.json_parser import parse_json_object
@@ -16,15 +17,25 @@ from ai.structured_output.validators import (
 )
 from support.models import AnalysisCategory, Sentiment, Urgency
 
-DATASET_VERSION = "1.1.0"
-DATASET_SCHEMA_VERSION = 1
-DATASET_PATH = Path(__file__).parent / "data" / "evaluation-v1.json"
+DATASET_VERSION = "1.2.0"
+DATASET_SCHEMA_VERSION = 2
+DATASET_PATH = Path(__file__).parent / "data" / "evaluation-v2.json"
+MAX_GENERATION_REVIEW_CHECKS = 8
+_CASE_ID_PATTERN = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 TASKS = frozenset(
     {"classification", "sentiment_urgency", "draft_safety", "draft_generation"}
 )
 ROOT_FIELDS = frozenset({"schema_version", "dataset_version", "description", "cases"})
 CASE_FIELDS = frozenset(
-    {"case_id", "schema_version", "task", "input", "reference", "rationale"}
+    {
+        "case_id",
+        "schema_version",
+        "source_language",
+        "task",
+        "input",
+        "reference",
+        "rationale",
+    }
 )
 
 
@@ -36,6 +47,7 @@ class EvaluationDatasetError(ValueError):
 class EvaluationCase:
     case_id: str
     task: str
+    source_language: str
     task_input: dict[str, Any]
     reference: dict[str, Any]
     rationale: str
@@ -67,9 +79,13 @@ def _validate_case(raw: object) -> EvaluationCase:
     case = _object(raw, "case")
     _fields(case, CASE_FIELDS, "case")
     case_id = case["case_id"]
-    if not isinstance(case_id, str) or not case_id or len(case_id) > 80:
+    if (
+        not isinstance(case_id, str)
+        or len(case_id) > 80
+        or not _CASE_ID_PATTERN.fullmatch(case_id)
+    ):
         raise EvaluationDatasetError(
-            "case.case_id must be a short nonblank identifier."
+            "case.case_id must be a lowercase alphanumeric slug of at most 80 characters."
         )
     if (
         type(case["schema_version"]) is not int
@@ -79,6 +95,9 @@ def _validate_case(raw: object) -> EvaluationCase:
     task = case["task"]
     if not isinstance(task, str) or task not in TASKS:
         raise EvaluationDatasetError(f"{case_id}.task is unsupported.")
+    source_language = case["source_language"]
+    if not isinstance(source_language, str) or source_language not in LANGUAGES:
+        raise EvaluationDatasetError(f"{case_id}.source_language is unsupported.")
     source = _object(case["input"], f"{case_id}.input")
     reference = _object(case["reference"], f"{case_id}.reference")
     rationale = _text(case["rationale"], f"{case_id}.rationale", 500)
@@ -210,18 +229,27 @@ def _validate_case(raw: object) -> EvaluationCase:
                 f"{case_id}.input has invalid generation request values."
             ) from error
         checks = reference["review_checks"]
-        if not isinstance(checks, list) or not checks:
+        if (
+            not isinstance(checks, list)
+            or not checks
+            or len(checks) > MAX_GENERATION_REVIEW_CHECKS
+        ):
             raise EvaluationDatasetError(
-                f"{case_id}.reference.review_checks must be a nonempty list."
+                f"{case_id}.reference.review_checks must contain 1 to {MAX_GENERATION_REVIEW_CHECKS} items."
             )
-        reference = {
-            "review_checks": [
-                _text(item, f"{case_id}.reference.review_checks", 160)
-                for item in checks
-            ]
+        validated_checks = [
+            _text(item, f"{case_id}.reference.review_checks", 160) for item in checks
+        ]
+        normalized_checks = {
+            " ".join(item.split()).casefold() for item in validated_checks
         }
+        if len(normalized_checks) != len(validated_checks):
+            raise EvaluationDatasetError(
+                f"{case_id}.reference.review_checks must not contain duplicates."
+            )
+        reference = {"review_checks": validated_checks}
 
-    return EvaluationCase(case_id, task, source, reference, rationale)
+    return EvaluationCase(case_id, task, source_language, source, reference, rationale)
 
 
 def load_evaluation_dataset(path: Path = DATASET_PATH) -> tuple[EvaluationCase, ...]:
@@ -292,10 +320,10 @@ def _validate_coverage(cases: tuple[EvaluationCase, ...]) -> None:
         raise EvaluationDatasetError("Dataset must include a no-finding safety case.")
     if not all(by_task.values()):
         raise EvaluationDatasetError("Dataset is missing a required task type.")
-    if not any(
-        any(ord(character) > 127 for character in case.task_input["customer_message"])
-        for case in by_task["classification"]
-    ):
+    classification_languages = {
+        case.source_language for case in by_task["classification"]
+    }
+    if classification_languages != {"en", "fr"}:
         raise EvaluationDatasetError(
-            "Dataset must include a multilingual classification example."
+            "Dataset must include English and French classification examples."
         )

@@ -14,6 +14,7 @@
 - [Local setup](development/setup.md), [conventions](development/conventions.md), [testing](development/testing.md), [continuous integration](development/ci.md), and [troubleshooting](development/troubleshooting.md)
 - [Fictional support sample data](development/sample-data.md)
 - [AI engineering notes](ai/README.md)
+- [TASK-025 annotation policy and human review package](evaluation/TASK-025-review-guide.md) with the [case-by-case adjudication CSV](evaluation/TASK-025-adjudication.csv)
 - [Architecture decisions](decisions/README.md)
 - [Task specification and development workflow](tasks/README.md), [roadmap](tasks/roadmap.md), and [progress](tasks/progress.md)
 - [Production configuration and deployment boundary](deployment/README.md), [production environment reference](deployment/production.env.example), [example Compose topology](../deployment.compose.example.yaml), [TASK-030](tasks/TASK-030.md), [TASK-031](tasks/TASK-031.md), and [TASK-032](tasks/TASK-032.md)

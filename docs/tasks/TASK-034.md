@@ -103,7 +103,7 @@ No software data contract changes. The documentation must describe existing cont
 - Mermaid CLI 11.17.1 rendered the portfolio flowchart to an SVG using Chromium.
 - Prettier checked the root README, the engineering overview, and this specification. `git diff --check` passed, and the proposed diff against `origin/main` contains six Markdown files.
 - An independent technical review verified the demo, authorization, AI workflow, quotas, and draft review against the current code. The resulting edits clarify which app enforces support permissions, how verified facts can reach the AI services, and the merge history for TASK-033.
-- Local application test suites were not rerun for this documentation change. The existing pull request remains subject to required hosted CI checks.
+- [PR #7 CI run 46692508593](https://github.com/isazadesabuhi/ai-customer-support/actions/runs/46692508593) passed the backend jobs and secret scan. The frontend passed lint, formatting, type checking, 96 tests, and the production build. Its dependency audit failed on the inherited `cross-spawn` advisory, so `All checks` failed and the PR remains open. Local application test suites were not rerun for this documentation change.
 
 ## Documentation
 

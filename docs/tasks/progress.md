@@ -23,7 +23,7 @@ The [root README](../../README.md) introduces the support workflow, local setup,
 
 Local verification resolved 169 links across the six changed Markdown files, including 37 anchors. Mermaid CLI 11.17.1 rendered the architecture diagram. Prettier and `git diff --check` passed. The independent reviewer found no critical documentation defects and identified clarifications to app responsibility, verified context, and the TASK-033 merge record. No application behavior changed or needed local regression tests.
 
-TASK-034 remains **Partially Completed** while the existing PR awaits required CI and merge verification. `npm audit --audit-level=high` reproduces inherited [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) in the frontend development dependency `cross-spawn` at 7.0.6. A separate compatible lockfile fix is available in `ff6a375` on the local TASK-024 branch. The portfolio PR changes documentation.
+TASK-034 remains **Partially Completed**. [PR #7 CI run 46692508593](https://github.com/isazadesabuhi/ai-customer-support/actions/runs/46692508593) passed the backend jobs and secret scan. The frontend passed lint, formatting, type checking, 96 tests, and the production build. `npm audit --audit-level=high` failed locally and in CI on inherited [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) in the frontend development dependency `cross-spawn` at 7.0.6. The aggregate check failed. A separate compatible lockfile fix is available in `ff6a375` on the local TASK-024 branch. The portfolio PR changes documentation and awaits passing CI and merge verification.
 
 ## TASK-025 follow-up audit — 2026-12-01
 

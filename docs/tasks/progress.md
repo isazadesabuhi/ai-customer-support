@@ -15,6 +15,26 @@
 | Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, and TASK-034 |
 | Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary) |
 
+## TASK-024 follow-up accessibility verification (2026-12-01)
+
+On branch `fix/task-024-accessibility-usability`, the frontend gained browser-level Playwright tests and axe scans. The keyboard workflow exposed focus loss after sign-in, pagination, route navigation, analysis completion, and sign-out; focus recovery was added at those transitions. Axe identified a mismatch between the visible analysis button label and its accessible name; the accessible name now contains the visible label. Interactive control borders were darkened after rendered contrast measurement. This follow-up supersedes the earlier TASK-024 browser-tooling limitations recorded below, but does not complete the screen-reader requirement.
+
+| Check | Command or procedure | Result |
+| --- | --- | --- |
+| Runtime | Node 24.22.3 / npm 11.19.1 in `node:24.22.3-bookworm` | Used for final frontend verification. |
+| Frontend quality | `npm ci`; `npm run lint`; `npm run format:check`; `npm run typecheck`; `npm run test:run`; `npm run build` | Passed on Node.js 24.22.3/npm 11.19.1; 12 test files and 96 tests passed. |
+| Browser tests | `npm run test:browser` with Playwright Chromium 159.0.8154.6 (Playwright browser build 1255) | Passed, 6/6 tests. The final axe gate rejects any violation; 7 scanned UI states reported 0 violations. |
+| Dependency audit | `npm audit --audit-level=high` | Passed; 0 vulnerabilities. |
+| Browser keyboard flow | Playwright with deterministic synthetic API responses | Completed sign-in, inbox filtering/pagination, detail, AI progress, draft edit/save/discard/review, and logout; no real Django session or provider calls. |
+| Axe | Playwright `@axe-core/playwright`, WCAG 2.2 AA tags | Zero violations for sign-in, sign-in error, inbox, detail, analysis/draft, conversation error, and `/demo`; test fails on any violation. |
+| Reflow | Playwright viewport widths 320, 375, 768, and 1280 CSS px on detail and `/demo` | No body/document horizontal overflow. This checks page overflow, not every control's usability. |
+| Actual browser zoom | Chrome 158.0.8127.37 UI set to 200% on `/demo` | Content remained readable and no horizontal scrollbar was visible. Authenticated pages were not manually checked at 200%. |
+| Rendered contrast | Playwright measured control boundary and focused textarea outline | Minimum measured 4.76:1 and 5.36:1 respectively (2px outline); axe reported no text contrast findings. Other state combinations were not exhaustively sampled. |
+| Screen reader | NVDA with Chrome or Firefox; Windows Narrator also checked for availability | Not verified: NVDA is not installed. Narrator is installed, and `http://localhost:3000` returned HTTP 200, but the Windows browser-control host was unavailable and this session has no audio capture, so no spoken announcement was observed. TASK-024 remains Partially Completed pending the manual screen-reader procedure in [TASK-024](TASK-024.md). No WCAG conformance claim is made. |
+| Independent review | Fresh read-only reviewer context | No confirmed code defect. Review noted reflow automation's overflow-only scope; documentation keeps this limitation explicit. |
+
+No backend files or API contracts changed. Automated browser responses were synthetic; session cookies, real authorization, persisted approval, and assistive-technology speech were not exercised. No paid LLM call or customer communication occurred.
+
 Historical task entries reflect their recorded verification dates. The current TASK-001 state and any later resolution are recorded in its latest follow-up section below.
 
 ## TASK-034 — Portfolio documentation

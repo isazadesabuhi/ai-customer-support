@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { AuthenticationError, CurrentUser, getCurrentUser, signIn, signOut } from '@/lib/auth-api';
 import { ConversationsInbox } from '@/components/conversations-inbox';
 import { ConversationDetail } from '@/components/conversation-detail';
@@ -13,11 +13,28 @@ export function AuthPanel({ conversationId }: AuthPanelProps) {
   const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [focusConversationsHeading, setFocusConversationsHeading] = useState(false);
+  const [focusUsernameToken, setFocusUsernameToken] = useState(0);
+  const usernameRef = useRef<HTMLInputElement>(null);
+  const lastFocusedUsernameToken = useRef(0);
 
   const handleSessionExpired = useCallback(() => {
     setUser(null);
     setMessage('Your session expired. Sign in again.');
+    setFocusUsernameToken((value) => value + 1);
   }, []);
+
+  useEffect(() => {
+    if (
+      focusUsernameToken > lastFocusedUsernameToken.current &&
+      !user &&
+      !checkingSession &&
+      !sessionUnavailable
+    ) {
+      lastFocusedUsernameToken.current = focusUsernameToken;
+      usernameRef.current?.focus();
+    }
+  }, [checkingSession, focusUsernameToken, sessionUnavailable, user]);
 
   async function checkSession() {
     setCheckingSession(true);
@@ -75,6 +92,7 @@ export function AuthPanel({ conversationId }: AuthPanelProps) {
       const currentUser = await signIn(username, password);
       setUser(currentUser);
       setSessionUnavailable(false);
+      setFocusConversationsHeading(true);
       formElement.reset();
     } catch (error) {
       setMessage(
@@ -92,10 +110,12 @@ export function AuthPanel({ conversationId }: AuthPanelProps) {
       await signOut();
       setUser(null);
       setSessionUnavailable(false);
+      setFocusUsernameToken((value) => value + 1);
     } catch (error) {
       if (error instanceof AuthenticationError && error.code === 'unauthenticated') {
         setUser(null);
         setMessage('Your session has ended. Sign in again.');
+        setFocusUsernameToken((value) => value + 1);
       } else {
         try {
           const currentUser = await getCurrentUser();
@@ -108,6 +128,7 @@ export function AuthPanel({ conversationId }: AuthPanelProps) {
           ) {
             setUser(null);
             setMessage('Your session has ended. Sign in again.');
+            setFocusUsernameToken((value) => value + 1);
           } else {
             setMessage('Could not confirm sign-out. Check the connection and retry sign out.');
           }
@@ -170,9 +191,10 @@ export function AuthPanel({ conversationId }: AuthPanelProps) {
               Username
               <input
                 autoComplete="username"
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-teal-700 focus:outline-2 focus:outline-teal-700"
+                className="mt-1 block w-full rounded-lg border border-slate-500 px-3 py-2 focus:border-teal-700 focus:outline-2 focus:outline-teal-700"
                 id="username"
                 name="username"
+                ref={usernameRef}
                 required
                 disabled={busy}
                 aria-describedby={message ? 'auth-message' : undefined}
@@ -182,7 +204,7 @@ export function AuthPanel({ conversationId }: AuthPanelProps) {
               Password
               <input
                 autoComplete="current-password"
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-teal-700 focus:outline-2 focus:outline-teal-700"
+                className="mt-1 block w-full rounded-lg border border-slate-500 px-3 py-2 focus:border-teal-700 focus:outline-2 focus:outline-teal-700"
                 id="password"
                 name="password"
                 required
@@ -214,7 +236,10 @@ export function AuthPanel({ conversationId }: AuthPanelProps) {
           permissions={user.permissions}
         />
       ) : user ? (
-        <ConversationsInbox onSessionExpired={handleSessionExpired} />
+        <ConversationsInbox
+          onSessionExpired={handleSessionExpired}
+          focusHeadingOnMount={focusConversationsHeading}
+        />
       ) : null}
     </div>
   );

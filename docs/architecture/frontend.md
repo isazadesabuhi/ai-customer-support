@@ -23,7 +23,9 @@ Use `@/` for imports across `src/`. Keep route-specific components near their ro
 
 ## Accessibility patterns
 
-Use native links, buttons, inputs, and selects with visible labels. Interactive controls retain visible keyboard focus indicators; repeated analysis and draft-review regions use message-specific accessible names. Async regions expose `role="status"`, `role="alert"`, and `aria-busy` for status changes and operations. Do not move focus during routine polling. Render customer messages and drafts as text. Run the frontend tests for accessible names and states, then manually verify keyboard-only operation, narrow reflow, zoom, and a screen reader before claiming full accessibility verification.
+Use native links, buttons, inputs, and selects with visible labels. Interactive controls retain visible keyboard focus indicators; repeated analysis and draft-review regions use message-specific accessible names whose text includes the visible label. After sign-in, focus moves to the inbox heading; route loading focuses the conversation heading; pagination and analysis completion move focus to concise status text so keyboard users retain context. Routine polling does not move focus. Async regions expose role=status, role=alert, and aria-busy for status changes and operations. Render customer messages and drafts as text.
+
+The Playwright/axe suite scans representative pages and states and tests keyboard and responsive behavior with synthetic API fixtures. It does not authenticate against Django, and it does not establish screen-reader behavior or WCAG conformance. See TASK-024 for measured contrast, browser zoom evidence, and outstanding screen-reader verification.
 
 ## Session authentication
 

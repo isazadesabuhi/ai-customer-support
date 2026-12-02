@@ -173,7 +173,7 @@ test('refreshes an initially empty draft collection after asynchronous analysis 
   await waitFor(() => expect(getDrafts).toHaveBeenCalledOnce());
   expect(screen.queryByText(savedDraft.text)).not.toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Analyze customer message 1' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Analyze message 1' }));
   expect(await screen.findByText('Analysis is processing…')).toBeInTheDocument();
   await waitFor(() => expect(screen.getByText(savedDraft.text)).toBeInTheDocument(), {
     timeout: 3000,

@@ -188,6 +188,12 @@ jobs:
       - name: Build production frontend
         run: npm run build
 
+      - name: Install Chromium for browser accessibility tests
+        run: npx playwright install --with-deps chromium
+
+      - name: Run browser accessibility and usability tests
+        run: npm run test:browser
+
       - name: Audit frontend dependencies
         run: npm audit --audit-level=high
 

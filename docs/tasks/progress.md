@@ -2,23 +2,29 @@
 
 ## Overview
 
-- Overall progress is 30 of 65 tasks completed.
+- Overall progress is 31 of 65 tasks completed.
 - Current phase is Phase 7 — Advanced Features.
-- Latest completed roadmap task is TASK-035 — Implement document upload and ingestion.
+- Latest completed roadmap task is TASK-036 — Implement knowledge-base vector search.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, and TASK-035 |
+| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, and TASK-035 through TASK-036 |
 | In progress | None |
-| Not started | TASK-036 through TASK-065 |
+| Not started | TASK-037 through TASK-065 |
 | Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, and TASK-034 |
 | Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary) |
 
 The [commercial delivery plan](commercial-delivery-plan.md) covers TASK-041 through TASK-065 across customer communication, the embeddable chatbot, business integrations, and commercial launch. All 25 tasks are Not Started.
 
 Historical task entries reflect their recorded verification dates. The current TASK-001 state and any later resolution are recorded in its latest follow-up section below.
+
+## TASK-036 — Knowledge-base vector search
+
+[TASK-036](TASK-036.md) is **Completed**. Existing documents receive passage vectors through migration 0007. New uploads create the same index atomically. The private search endpoint returns up to five source passages scored by word-count cosine similarity. Semantic paraphrase quality and production throughput were outside the verified scope.
+
+Same-session review checked permission enforcement, migration and ingestion parity, deterministic ranking, rollback, and the API contract. The full database-free suite passed 791 tests and the isolated PostgreSQL 17.12 suite passed 394. The focused knowledge-document suite passed all 26 tests after the final API metadata change. Ruff lint and formatting, migration consistency, and Git whitespace checks passed.
 
 ## TASK-035 — Document upload and ingestion
 
@@ -706,4 +712,4 @@ ESLint 9.39.5 currently emits npm's deprecation warning. The installed Next.js R
 
 ## Next planned task
 
-TASK-036 is the next Not Started task. The partially completed tasks and deployment blockers are recorded above.
+TASK-037 is the next Not Started task. The partially completed tasks and deployment blockers are recorded above.

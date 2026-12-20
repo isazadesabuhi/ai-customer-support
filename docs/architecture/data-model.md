@@ -132,7 +132,7 @@ draft.save()
 
 ## Knowledge documents
 
-`KnowledgeDocument` stores internal reference text uploaded through the [manager knowledge API](../api/endpoints.md#upload-and-list-knowledge-documents). Each row has a UUID, original basename, normalized UTF-8 text, its SHA-256 digest, an uploader reference that is cleared on account deletion, and a creation timestamp. A unique constraint on filename and digest makes matching uploads replayable and protects concurrent inserts. The listing selects metadata columns only. Search indexing and multi-company isolation are planned in [TASK-036 and TASK-040](../tasks/roadmap.md).
+`KnowledgeDocument` stores internal reference text uploaded through the [manager knowledge API](../api/endpoints.md#upload-and-list-knowledge-documents). Each row has a UUID, original basename, normalized UTF-8 text, its SHA-256 digest, an uploader reference that is cleared on account deletion, and a creation timestamp. A unique constraint on filename and digest makes matching uploads replayable and protects concurrent inserts. The listing selects metadata columns only. Each document owns ordered knowledge passages with a sparse word-count vector stored in PostgreSQL JSONB. A GIN index supports term matching. Document deletion cascades to its passages. See the [search contract](../api/endpoints.md#search-knowledge-documents). Multi-company isolation remains planned in TASK-040.
 
 ## Indexes and integrity
 

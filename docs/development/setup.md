@@ -20,7 +20,7 @@ Check `node --version`, `npm --version` (`npm.cmd --version` in PowerShell), and
 | --- | --- |
 | Frontend | Next.js 16.4.6, React 19.3.1, Tailwind CSS 4.3.3, TypeScript 5.9.3 |
 | Frontend checks | ESLint 9.39.5, Prettier 3.8.1, Vitest 4.1.12, Vite 8.3.8, React Testing Library 16.3.2, jsdom 29.1.1 |
-| Backend | Django 5.2.19, Django REST Framework 3.18.3, django-cors-headers 4.9.0, Psycopg 3.3.6 with binary wheels |
+| Backend | Django 5.2.20, Django REST Framework 3.18.3, django-cors-headers 4.9.0, Psycopg 3.3.6 with binary wheels |
 | Database | PostgreSQL 17.12 official Docker image |
 | Backend checks | Ruff 0.16.7, Pytest 9.1.1, pytest-django 4.14.0 |
 

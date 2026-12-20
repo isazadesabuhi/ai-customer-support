@@ -1,5 +1,5 @@
 # Runtime packages
-Django==5.2.19
+Django==5.2.20
 django-cors-headers==4.9.0
 djangorestframework==3.18.3
 gunicorn==27.0.1

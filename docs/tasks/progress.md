@@ -2,7 +2,7 @@
 
 ## Overview
 
-- Overall progress is 29 of 40 tasks completed.
+- Overall progress is 29 of 65 tasks completed.
 - Current phase is Phase 6 — Production and Portfolio.
 - Latest completed roadmap task is TASK-031 — Configure Continuous Integration.
 
@@ -12,8 +12,11 @@
 | --- | --- |
 | Completed | TASK-001 through TASK-023, TASK-026 through TASK-031 |
 | In progress | None |
+| Not started | TASK-035 through TASK-065 |
 | Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, and TASK-034 |
 | Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary) |
+
+Roadmap extension: the [commercial delivery plan](commercial-delivery-plan.md) adds TASK-041 through TASK-065 across customer communication, the embeddable chatbot, business integrations, and commercial launch. All 25 new tasks are Not Started. This is planning-only work; no application implementation, deployment, or verification result is changed. Existing task statuses and blockers are preserved.
 
 Historical task entries reflect their recorded verification dates. The current TASK-001 state and any later resolution are recorded in its latest follow-up section below.
 

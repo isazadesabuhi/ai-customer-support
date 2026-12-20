@@ -80,3 +80,50 @@ The [TASK-012 through TASK-018 audit](progress.md#task-012-through-task-018-audi
 | TASK-038 | Add authorized customer/order lookup tools. | Not Started |
 | TASK-039 | Build the AI quality dashboard. | Not Started |
 | TASK-040 | Add multi-company SaaS capabilities. | Not Started |
+
+## Phase 8 — Customer Communication and Ticket Management
+
+| Task | Description | Status |
+| --- | --- | --- |
+| TASK-041 | Introduce a unified communication channel architecture. | Not Started |
+| TASK-042 | Implement conversation assignment, escalation, and resolution. | Not Started |
+| TASK-043 | Implement incoming email integration. | Not Started |
+| TASK-044 | Implement outgoing email delivery and delivery tracking. | Not Started |
+| TASK-045 | Automatically analyze incoming customer messages. | Not Started |
+| TASK-046 | Implement configurable automation and human approval rules. | Not Started |
+
+## Phase 9 — Embeddable Chatbot
+
+| Task | Description | Status |
+| --- | --- | --- |
+| TASK-047 | Implement a public chatbot API and visitor sessions. | Not Started |
+| TASK-048 | Build the embeddable JavaScript chatbot widget. | Not Started |
+| TASK-049 | Implement chatbot appearance and behavior configuration. | Not Started |
+| TASK-050 | Implement RAG-powered chatbot responses. | Not Started |
+| TASK-051 | Implement real-time messaging and human takeover. | Not Started |
+| TASK-052 | Harden chatbot security, domain restrictions, and abuse prevention. | Not Started |
+| TASK-053 | Build chatbot analytics. | Not Started |
+
+## Phase 10 — Business Integrations
+
+| Task | Description | Status |
+| --- | --- | --- |
+| TASK-054 | Build a reusable external integration framework. | Not Started |
+| TASK-055 | Implement a WooCommerce integration. | Not Started |
+| TASK-056 | Implement a Shopify integration. | Not Started |
+| TASK-057 | Build a WordPress chatbot plugin. | Not Started |
+| TASK-058 | Implement CRM and helpdesk integrations. | Not Started |
+| TASK-059 | Implement integration webhooks and monitoring. | Not Started |
+
+## Phase 11 — Commercial Launch
+
+| Task | Description | Status |
+| --- | --- | --- |
+| TASK-060 | Implement company registration and onboarding. | Not Started |
+| TASK-061 | Implement subscription plans and billing. | Not Started |
+| TASK-062 | Track company-level AI usage and cost. | Not Started |
+| TASK-063 | Implement data retention and privacy controls. | Not Started |
+| TASK-064 | Perform production security and performance audit. | Not Started |
+| TASK-065 | Deploy a pilot for one customer and gather feedback. | Not Started |
+
+The [commercial delivery plan](commercial-delivery-plan.md) defines sequencing, initial scope, dependencies, and release gates for the extension. These are roadmap entries, not approved implementation specifications. Create one detailed task specification at a time using the [task workflow](README.md).

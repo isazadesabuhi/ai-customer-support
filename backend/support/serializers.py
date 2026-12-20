@@ -20,6 +20,10 @@ from .models import (
 )
 
 
+class KnowledgeSearchSerializer(serializers.Serializer):
+    query = serializers.CharField(max_length=500, trim_whitespace=False)
+
+
 class KnowledgeDocumentSerializer(serializers.ModelSerializer):
     class Meta:
         model = KnowledgeDocument

@@ -96,6 +96,14 @@ The first successful upload returns HTTP 201 and a metadata object with `id`, `f
 
 On an existing installation, run `python manage.py migrate` followed by `python manage.py provision_support_roles` to install the table and synchronize Manager permissions.
 
+## Search knowledge documents
+
+`POST /api/knowledge-documents/search/` accepts JSON such as `{"query":"refund policy"}`. Use a support manager session with `support.view_knowledgedocument` or a superuser session, and send the usual CSRF header. The query accepts 1–500 characters and must contain a word. Invalid input returns 400.
+
+`results` contains up to five matching passages with `document_id`, `filename`, zero-based `position`, original `text`, and cosine `score`. An empty result list means no terms matched. The PostgreSQL GIN index selects passages sharing a case-folded word with the query. Results rank by cosine similarity of word counts, then ascending document UUID and position. This is lexical search within the single staff workspace. A synonym with no shared words can produce no match.
+
+Pause uploads during the upgrade, run migrations to index existing documents, then resume uploads on the updated API. Each subsequent upload saves its passages in the same transaction as the source document.
+
 ## List conversations
 
 `GET /api/conversations/` returns 200 with a paginated list. `status` is optional and accepts one of `open`, `pending`, `resolved`, or `closed`. Invalid or repeated values receive 400. Ordering is newest first by `created_at`, then descending by `id`. There is no request body.

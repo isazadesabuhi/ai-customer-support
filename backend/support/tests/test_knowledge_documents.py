@@ -1,20 +1,23 @@
 from concurrent.futures import ThreadPoolExecutor
+from importlib import import_module
 from threading import Barrier
 
 import pytest
+from django.apps import apps
 from django.contrib.auth.models import Permission
-from django.db import DatabaseError, connections
+from django.db import DatabaseError, connection, connections
 from django.urls import reverse
 from rest_framework.test import APIClient
 
 from accounts.roles import SUPPORT_MANAGER_GROUP
 from support.document_ingestion import MAX_DOCUMENT_BYTES
-from support.models import KnowledgeDocument
+from support.models import KnowledgeDocument, KnowledgePassage
 
 from . import postgres_model_tests
 
 pytestmark = postgres_model_tests
 DOCUMENTS = reverse("support:knowledge-document-list")
+SEARCH = reverse("support:knowledge-search")
 
 
 @pytest.fixture
@@ -44,6 +47,97 @@ def _upload(client, payload=b"Support policy", filename="policy.md", **headers):
 def _csrf(client):
     token = client.get(reverse("accounts:csrf")).json()["csrfToken"]
     return {"HTTP_X_CSRFTOKEN": token}
+
+
+def test_search_ranks_matching_passages_and_limits_ties(manager_client):
+    headers = _csrf(manager_client)
+    for i in range(6):
+        assert (
+            _upload(manager_client, b"refund", f"{i}.md", **headers).status_code == 201
+        )
+    assert (
+        _upload(manager_client, b"refund shipping policy", **headers).status_code == 201
+    )
+    assert _upload(manager_client, b"refund", "0.md", **headers).status_code == 200
+    assert KnowledgePassage.objects.count() == 7
+    response = manager_client.post(
+        SEARCH, {"query": "REFUND"}, format="json", **headers
+    )
+    assert response.status_code == 200 and "no-store" in response["Cache-Control"]
+    results = response.json()["results"]
+    expected = KnowledgeDocument.objects.exclude(filename="policy.md").order_by("id")[
+        :5
+    ]
+    assert [row["document_id"] for row in results] == [str(doc.pk) for doc in expected]
+    assert all(row["score"] == 1 and row["text"] == "refund" for row in results)
+    result = manager_client.post(
+        SEARCH, {"query": "shipping"}, format="json", **headers
+    ).json()["results"]
+    assert len(result) == 1 and result[0]["filename"] == "policy.md"
+    assert result[0]["score"] == pytest.approx(1 / 3**0.5)
+    assert result[0]["position"] == 0
+    assert manager_client.post(
+        SEARCH, {"query": "absent"}, format="json", **headers
+    ).json() == {"results": []}
+
+
+def test_search_permissions_and_validation(
+    manager_client, agent_client, support_groups
+):
+    headers = _csrf(manager_client)
+    for client in (APIClient(), agent_client, manager_client):
+        assert client.post(SEARCH, {"query": "test"}, format="json").status_code == 403
+    for payload in (
+        {},
+        {"query": 1},
+        {"query": "!!!"},
+        {"query": "a" * 501},
+        {"query": "x", "extra": 1},
+    ):
+        assert (
+            manager_client.post(SEARCH, payload, format="json", **headers).status_code
+            == 400
+        )
+    permission = Permission.objects.get(
+        content_type__app_label="support", codename="view_knowledgedocument"
+    )
+    support_groups[SUPPORT_MANAGER_GROUP].permissions.remove(permission)
+    assert (
+        manager_client.post(
+            SEARCH, {"query": "test"}, format="json", **headers
+        ).status_code
+        == 403
+    )
+
+
+def test_existing_document_backfill_preserves_text_and_searchable_offsets(
+    manager_client,
+):
+    text = "sample " * 200 + "ending"
+    doc = KnowledgeDocument.objects.create(
+        content=text, filename="original.md", content_sha256="a" * 64
+    )
+    migration = import_module("support.migrations.0007_knowledgepassage")
+    migration.backfill(apps, connection.schema_editor())
+    passages = list(KnowledgePassage.objects.filter(document=doc).order_by("position"))
+    assert "".join(p.text for p in passages) == text
+    assert all(len(p.text) <= 1000 for p in passages)
+    result = manager_client.post(
+        SEARCH, {"query": "ending"}, format="json", **_csrf(manager_client)
+    ).json()["results"]
+    assert result[0]["position"] == len(passages) - 1
+    assert result[0]["document_id"] == str(doc.pk)
+
+
+def test_index_failure_rolls_back_upload(manager_client, monkeypatch):
+    def fail(*args, **kwargs):
+        raise DatabaseError("test index failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(KnowledgePassage.objects, "bulk_create", fail)
+        assert _upload(manager_client, **_csrf(manager_client)).status_code == 500
+    assert not KnowledgeDocument.objects.exists()
+    assert _upload(manager_client, **_csrf(manager_client)).status_code == 201
 
 
 def test_upload_requires_csrf_and_normalizes_text(manager, manager_client):

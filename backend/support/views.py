@@ -37,6 +37,7 @@ from .analysis_limits import (
     AnalysisLimitExceeded,
 )
 from .document_ingestion import KnowledgeDocumentUploadParser, ingest_document
+from .document_search import search_documents
 from .models import (
     AnalysisJob,
     Conversation,
@@ -56,6 +57,7 @@ from .serializers import (
     DraftReviewSerializer,
     DraftSerializer,
     KnowledgeDocumentSerializer,
+    KnowledgeSearchSerializer,
     MessageAnalysisSerializer,
     MessageCreateSerializer,
     MessageSerializer,
@@ -107,6 +109,20 @@ class KnowledgeDocumentListView(SupportAPIView, generics.ListAPIView):
             self.get_serializer(document).data,
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
         )
+
+
+class KnowledgeSearchView(SupportAPIView):
+    permission_classes = (HasKnowledgeDocumentPermissions,)
+    support_permissions = {
+        "GET": (VIEW_KNOWLEDGE_DOCUMENT,),
+        "POST": (VIEW_KNOWLEDGE_DOCUMENT,),
+    }
+    serializer_class = KnowledgeSearchSerializer
+
+    def post(self, request):
+        if not isinstance(request.data, dict) or set(request.data) != {"query"}:
+            raise ValidationError({"detail": "Provide a JSON object with a query."})
+        return Response({"results": search_documents(request.data["query"])})
 
 
 class ConversationListView(SupportListCreateView):

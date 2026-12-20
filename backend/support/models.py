@@ -2,6 +2,7 @@ import math
 import uuid
 
 from django.conf import settings
+from django.contrib.postgres.indexes import GinIndex
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxLengthValidator, RegexValidator
 from django.db import models
@@ -88,6 +89,21 @@ class KnowledgeDocument(models.Model):
                 name="support_document_filename_content_uniq",
             ),
         ]
+
+
+class KnowledgePassage(models.Model):
+    document = models.ForeignKey(KnowledgeDocument, on_delete=models.CASCADE)
+    position = models.PositiveIntegerField()
+    text = models.TextField()
+    vector = models.JSONField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["document", "position"], name="unique_document_passage"
+            )
+        ]
+        indexes = [GinIndex(fields=["vector"], name="knowledge_passage_terms")]
 
 
 class Customer(models.Model):

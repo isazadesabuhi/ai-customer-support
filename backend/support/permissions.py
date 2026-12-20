@@ -23,3 +23,11 @@ class HasSupportPermissions(HasSupportRole):
         return request.support_role is not None and self.has_required_permissions(
             request, view
         )
+
+
+class HasKnowledgeDocumentPermissions(HasSupportPermissions):
+    def has_permission(self, request, view):
+        return super().has_permission(request, view) and request.support_role in {
+            "support_manager",
+            "superuser",
+        }

@@ -1,0 +1,221 @@
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+
+import pytest
+from django.contrib.auth.models import Permission
+from django.db import DatabaseError, connections
+from django.urls import reverse
+from rest_framework.test import APIClient
+
+from accounts.roles import SUPPORT_MANAGER_GROUP
+from support.document_ingestion import MAX_DOCUMENT_BYTES
+from support.models import KnowledgeDocument
+
+from . import postgres_model_tests
+
+pytestmark = postgres_model_tests
+DOCUMENTS = reverse("support:knowledge-document-list")
+
+
+@pytest.fixture
+def manager(django_user_model, support_groups):
+    user = django_user_model.objects.create_user(username="knowledge-manager")
+    user.groups.add(support_groups[SUPPORT_MANAGER_GROUP])
+    return user
+
+
+@pytest.fixture
+def manager_client(manager):
+    client = APIClient(enforce_csrf_checks=True)
+    client.force_login(manager)
+    return client
+
+
+def _upload(client, payload=b"Support policy", filename="policy.md", **headers):
+    return client.post(
+        DOCUMENTS,
+        payload,
+        content_type="application/octet-stream",
+        HTTP_CONTENT_DISPOSITION=f'attachment; filename="{filename}"',
+        **headers,
+    )
+
+
+def _csrf(client):
+    token = client.get(reverse("accounts:csrf")).json()["csrfToken"]
+    return {"HTTP_X_CSRFTOKEN": token}
+
+
+def test_upload_requires_csrf_and_normalizes_text(manager, manager_client):
+    assert _upload(manager_client).status_code == 403
+    assert not KnowledgeDocument.objects.exists()
+
+    text = "Règles\r\n\tTéléphone\r"
+    response = _upload(
+        manager_client, text.encode("utf-8-sig"), **_csrf(manager_client)
+    )
+
+    assert response.status_code == 201
+    assert "no-store" in response.headers["Cache-Control"]
+    row = KnowledgeDocument.objects.get()
+    assert row.content == "Règles\n\tTéléphone\n"
+    assert row.uploaded_by == manager
+    assert set(response.json()) == {"id", "filename", "created_at"}
+    assert response.json()["id"] == str(row.pk)
+    assert response.json()["filename"] == "policy.md"
+
+
+@pytest.mark.parametrize("identity", ["anonymous", "agent", "unassigned"])
+def test_manager_role_is_required_even_with_direct_grants(
+    identity, agent_user, reviewer, support_groups
+):
+    client = APIClient()
+    user = {"agent": agent_user, "unassigned": reviewer}.get(identity)
+    if user:
+        grants = support_groups[SUPPORT_MANAGER_GROUP].permissions.filter(
+            content_type__model="knowledgedocument"
+        )
+        user.user_permissions.set(grants)
+        client.force_login(user)
+
+    assert client.get(DOCUMENTS).status_code == 403
+    assert _upload(client).status_code == 403
+    assert not KnowledgeDocument.objects.exists()
+
+
+@pytest.mark.parametrize(
+    ("method", "codename"),
+    [("get", "view_knowledgedocument"), ("post", "add_knowledgedocument")],
+)
+def test_revoking_document_permission_blocks_an_existing_session(
+    method, codename, manager_client, support_groups
+):
+    headers = _csrf(manager_client)
+    permission = Permission.objects.get(
+        content_type__app_label="support", codename=codename
+    )
+    support_groups[SUPPORT_MANAGER_GROUP].permissions.remove(permission)
+    response = (
+        manager_client.get(DOCUMENTS)
+        if method == "get"
+        else _upload(manager_client, **headers)
+    )
+    assert response.status_code == 403
+    assert not KnowledgeDocument.objects.exists()
+
+
+@pytest.mark.parametrize(
+    ("payload", "filename"),
+    [
+        (b"", "policy.txt"),
+        (b"\t\r\n", "policy.txt"),
+        (b"control\x00", "policy.txt"),
+        (b"invalid\xff", "policy.txt"),
+        (b"valid", ".md"),
+        (b"valid", "../policy.txt"),
+        (b"valid", "folder\\policy.txt"),
+        (b"valid", "C:policy.txt"),
+        (b"valid", " policy.txt"),
+        (b"valid", "x" * 197 + ".txt"),
+        (b"valid", "policy.pdf"),
+    ],
+)
+def test_invalid_files_create_no_record(payload, filename, manager_client):
+    response = _upload(manager_client, payload, filename, **_csrf(manager_client))
+    assert response.status_code == 400
+    assert set(response.json()) == {"detail"}
+    assert not KnowledgeDocument.objects.exists()
+
+
+def test_unsupported_media_and_missing_filename_are_rejected(manager_client):
+    headers = _csrf(manager_client)
+    rejected_media = manager_client.post(
+        DOCUMENTS, {"text": "source"}, format="json", **headers
+    )
+    missing_filename = manager_client.post(
+        DOCUMENTS, b"source", content_type="application/octet-stream", **headers
+    )
+    assert rejected_media.status_code == 415
+    assert missing_filename.status_code == 400
+    assert not KnowledgeDocument.objects.exists()
+
+
+def test_byte_limit_is_inclusive(manager_client):
+    headers = _csrf(manager_client)
+    payload = b"x" * MAX_DOCUMENT_BYTES
+    assert _upload(manager_client, payload, **headers).status_code == 201
+    assert _upload(manager_client, payload + b"x", **headers).status_code == 413
+    assert len(KnowledgeDocument.objects.get().content) == MAX_DOCUMENT_BYTES
+
+
+def test_replays_and_paginated_metadata(manager_client, django_user_model):
+    headers = _csrf(manager_client)
+    first = _upload(manager_client, b"Private content\r\n", **headers)
+    assert first.status_code == 201
+    superuser = django_user_model.objects.create_user(
+        username="root", is_superuser=True
+    )
+    replay_client = APIClient(enforce_csrf_checks=True)
+    replay_client.force_login(superuser)
+    replay = _upload(replay_client, b"Private content\n", **_csrf(replay_client))
+    assert replay.status_code == 200 and replay.json() == first.json()
+    assert KnowledgeDocument.objects.get().uploaded_by != superuser
+    different_text = _upload(manager_client, b"Changed text", **headers)
+    different_name = _upload(manager_client, b"Private content\n", "copy.MD", **headers)
+    assert different_text.status_code == 201 and different_name.status_code == 201
+
+    listing = replay_client.get(DOCUMENTS, {"page_size": 2})
+    assert listing.status_code == 200
+    assert "no-store" in listing.headers["Cache-Control"]
+    body = listing.json()
+    assert body["count"] == 3 and body["previous"] is None and body["next"]
+    assert body["results"] == [different_name.json(), different_text.json()]
+    page_two = replay_client.get(DOCUMENTS, {"page_size": 2, "page": 2}).json()
+    assert page_two["results"] == [first.json()]
+    assert replay_client.get(DOCUMENTS, {"page_size": 101}).status_code == 400
+
+
+def test_failed_insert_rolls_back_and_can_be_retried(manager_client, monkeypatch):
+    headers = _csrf(manager_client)
+    original_save = KnowledgeDocument.save
+
+    def fail_after_insert(self, *args, **kwargs):
+        original_save(self, *args, **kwargs)
+        raise DatabaseError("Private failed write")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(KnowledgeDocument, "save", fail_after_insert)
+        response = _upload(manager_client, **headers)
+
+    assert response.status_code == 500
+    assert response.json() == {"detail": "An unexpected server error occurred."}
+    assert not KnowledgeDocument.objects.exists()
+    assert _upload(manager_client, **headers).status_code == 201
+
+
+@pytest.mark.django_db(transaction=True)
+def test_competing_uploads_create_one_document(manager, monkeypatch):
+    barrier = Barrier(2)
+    original_save = KnowledgeDocument.save
+
+    def synchronize_insert(self, *args, **kwargs):
+        barrier.wait(timeout=10)
+        return original_save(self, *args, **kwargs)
+
+    monkeypatch.setattr(KnowledgeDocument, "save", synchronize_insert)
+
+    def submit():
+        try:
+            client = APIClient(enforce_csrf_checks=True)
+            client.force_login(manager)
+            return _upload(client, **_csrf(client))
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        requests = [executor.submit(submit) for _ in range(2)]
+        responses = [request.result(timeout=20) for request in requests]
+
+    assert sorted(response.status_code for response in responses) == [200, 201]
+    assert responses[0].json() == responses[1].json()
+    assert KnowledgeDocument.objects.count() == 1

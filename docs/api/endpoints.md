@@ -71,11 +71,13 @@ Each support operation requires an active user in a support group or an active s
 | `GET /api/conversations/{id}/messages/{message_id}/drafts/` and `GET .../drafts/{draft_id}/` | `support.view_conversation`, `support.view_message`, and `support.view_draftresponse` |
 | `PATCH .../drafts/{draft_id}/` | The draft read grants plus `support.change_draftresponse` |
 | `POST .../drafts/{draft_id}/review/` | The draft read grants plus `support.review_draftresponse` |
+| `GET /api/knowledge-documents/` | Support Manager or superuser with `support.view_knowledgedocument` |
+| `POST /api/knowledge-documents/` | Support Manager or superuser with `support.add_knowledgedocument` |
 
 ## Shared conventions
 
 - Paths have trailing slashes. Identifiers are UUID strings and timestamps use ISO 8601 UTC.
-- POST requests take a JSON object with `Content-Type: application/json`. Missing required fields, extra fields, non-string values, invalid field values, and attempts to supply server-owned fields receive 400. Rejected requests leave records unchanged.
+- JSON POST requests use `Content-Type: application/json`. Missing required fields, extra fields, non-string values, invalid field values, and attempts to supply server-owned fields receive 400. [Document uploads](#upload-and-list-knowledge-documents) take raw file bytes. Rejected requests leave records unchanged.
 - List responses contain `count` (total matching records), `next` and `previous` (URL or `null`), and `results` (an array). `page` defaults to 1 and must be a positive integer. `page_size` defaults to 20 and accepts 1–100 inclusive. Invalid, repeated, or out-of-range pagination parameters receive 400.
 - Validation responses map public field names to arrays of messages, for example `{"page_size":["Provide one integer from 1 to 100."]}`. A body that is valid JSON but has the wrong shape uses `non_field_errors`. Malformed JSON and other HTTP errors use `detail`.
 - Missing or malformed conversation UUIDs receive 404 with `{"detail":"Not found."}` for authorized users. Unsupported methods receive 405 and unsupported request media types receive 415. Unexpected API errors receive 500 with a generic `detail` message.
@@ -83,6 +85,16 @@ Each support operation requires an active user in a support group or an active s
 ## Health checks
 
 `GET /api/health/live/` is public and returns `200 {"status":"ok"}` without checking the database. `GET /api/health/ready/` is public and runs a read-only database query; it returns `200 {"status":"ready","checks":{"database":"ok"}}` or a generic `503 {"status":"not_ready","checks":{"database":"unavailable"}}`. These checks do not contact an LLM provider or establish worker process liveness. API responses include a server-generated `X-Request-ID` header; incoming request ID headers are ignored. See [application observability](../architecture/observability.md).
+
+## Upload and list knowledge documents
+
+`POST /api/knowledge-documents/` accepts one UTF-8 `.txt` or `.md` file of up to 256 KiB. Send the original file bytes with `Content-Type: application/octet-stream` and an attachment header such as `Content-Disposition: attachment; filename="returns.md"`. Send the session cookie and `X-CSRFToken` using the regular [CSRF bootstrap](#obtain-a-csrf-token). The filename must be a basename of up to 200 characters. The API accepts a UTF-8 BOM and normalizes line endings to LF before storage.
+
+The first successful upload returns HTTP 201 and a metadata object with `id`, `filename`, and `created_at`. An upload with the same filename and normalized content returns HTTP 200 and the original metadata. A changed filename or normalized content creates a distinct record. Missing or invalid input returns 400, an oversized file returns 413, and a non-empty body with an unsupported media type returns 415. Upload content is treated as untrusted text.
+
+`GET /api/knowledge-documents/` returns the standard paginated list of metadata, ordered by descending creation time and then descending UUID. Text, the content digest, and uploader identity stay internal. Support Managers and superusers use the existing single-workspace access boundary.
+
+On an existing installation, run `python manage.py migrate` followed by `python manage.py provision_support_roles` to install the table and synchronize Manager permissions.
 
 ## List conversations
 

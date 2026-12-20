@@ -16,12 +16,14 @@ from rest_framework.response import Response
 
 from accounts.roles import (
     ADD_CONVERSATION,
+    ADD_KNOWLEDGE_DOCUMENT,
     ADD_MESSAGE,
     ANALYZE_MESSAGE_PERMISSIONS,
     CHANGE_DRAFT_RESPONSE,
     REVIEW_DRAFT_RESPONSE,
     VIEW_ANALYSIS_RESULT_PERMISSIONS,
     VIEW_CONVERSATION,
+    VIEW_KNOWLEDGE_DOCUMENT,
     VIEW_MESSAGE,
     VIEW_MESSAGE_DRAFT_PERMISSIONS,
 )
@@ -34,9 +36,17 @@ from .analysis_limits import (
     AnalysisLimitConfigurationError,
     AnalysisLimitExceeded,
 )
-from .models import AnalysisJob, Conversation, DraftResponse, DraftStatus, Message
+from .document_ingestion import KnowledgeDocumentUploadParser, ingest_document
+from .models import (
+    AnalysisJob,
+    Conversation,
+    DraftResponse,
+    DraftStatus,
+    KnowledgeDocument,
+    Message,
+)
 from .pagination import SupportPagination
-from .permissions import HasSupportPermissions
+from .permissions import HasKnowledgeDocumentPermissions, HasSupportPermissions
 from .serializers import (
     AnalysisJobSerializer,
     ConversationCreateSerializer,
@@ -45,6 +55,7 @@ from .serializers import (
     DraftEditSerializer,
     DraftReviewSerializer,
     DraftSerializer,
+    KnowledgeDocumentSerializer,
     MessageAnalysisSerializer,
     MessageCreateSerializer,
     MessageSerializer,
@@ -74,6 +85,27 @@ class SupportListCreateView(SupportAPIView, generics.ListCreateAPIView):
         return Response(
             self.get_serializer(serializer.instance).data,
             status=status.HTTP_201_CREATED,
+        )
+
+
+class KnowledgeDocumentListView(SupportAPIView, generics.ListAPIView):
+    support_permissions = {
+        "GET": (VIEW_KNOWLEDGE_DOCUMENT,),
+        "POST": (ADD_KNOWLEDGE_DOCUMENT,),
+    }
+    permission_classes = (HasKnowledgeDocumentPermissions,)
+    parser_classes = (KnowledgeDocumentUploadParser,)
+    pagination_class = SupportPagination
+    serializer_class = KnowledgeDocumentSerializer
+    queryset = KnowledgeDocument.objects.only("id", "filename", "created_at")
+
+    def post(self, request):
+        if not request.data:
+            raise ValidationError({"detail": "Provide a document to upload."})
+        document, created = ingest_document(**request.data, uploaded_by=request.user)
+        return Response(
+            self.get_serializer(document).data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
         )
 
 

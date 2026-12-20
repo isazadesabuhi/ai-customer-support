@@ -130,6 +130,10 @@ draft.save()
 
 `AIAnalysisQuota` keeps one counter row per authenticated requester and UTC day, plus one shared global row per UTC day. The requester row also stores the current UTC minute window and its request count. A nullable user identifies the unique global row; partial unique constraints enforce one global row and one user row per period. `request_count` counts newly accepted workflows, while `output_tokens_reserved` records the conservative maximum output tokens reserved for those workflows. Reservations share the transaction that creates a new `AnalysisJob` and are intentionally retained after provider or worker failure. Counters are operational controls, not a usage ledger or billing estimate. See the [AI workflow quota policy](ai-pipeline.md#endpoint-and-persistence).
 
+## Knowledge documents
+
+`KnowledgeDocument` stores internal reference text uploaded through the [manager knowledge API](../api/endpoints.md#upload-and-list-knowledge-documents). Each row has a UUID, original basename, normalized UTF-8 text, its SHA-256 digest, an uploader reference that is cleared on account deletion, and a creation timestamp. A unique constraint on filename and digest makes matching uploads replayable and protects concurrent inserts. The listing selects metadata columns only. Search indexing and multi-company isolation are planned in [TASK-036 and TASK-040](../tasks/roadmap.md).
+
 ## Indexes and integrity
 
 | Query | PostgreSQL index |

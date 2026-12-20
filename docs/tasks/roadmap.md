@@ -74,7 +74,7 @@ The [TASK-012 through TASK-018 audit](progress.md#task-012-through-task-018-audi
 
 | Task | Description | Status |
 | --- | --- | --- |
-| TASK-035 | Implement document upload and ingestion. | Not Started |
+| [TASK-035](TASK-035.md) | Implement document upload and ingestion. | Completed |
 | TASK-036 | Implement knowledge-base vector search. | Not Started |
 | TASK-037 | Implement RAG-powered responses. | Not Started |
 | TASK-038 | Add authorized customer/order lookup tools. | Not Started |

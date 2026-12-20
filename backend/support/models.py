@@ -8,6 +8,7 @@ from django.db import models
 from django.db.models.functions import Lower
 
 BODY_MAX_LENGTH = 10_000
+DOCUMENT_FILENAME_MAX_LENGTH = 200
 nonblank = RegexValidator(r"\S", "Enter at least one non-whitespace character.")
 
 
@@ -64,6 +65,29 @@ def validate_confidence(value):
         raise ValidationError(
             "Enter a finite score from 0 to 1.", code="invalid_confidence"
         )
+
+
+class KnowledgeDocument(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    filename = models.CharField(max_length=DOCUMENT_FILENAME_MAX_LENGTH)
+    content = models.TextField()
+    content_sha256 = models.CharField(max_length=64, editable=False)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="uploaded_knowledge_documents",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["filename", "content_sha256"],
+                name="support_document_filename_content_uniq",
+            ),
+        ]
 
 
 class Customer(models.Model):

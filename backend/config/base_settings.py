@@ -86,7 +86,7 @@ CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_ALL_ORIGINS = False
 CORS_URLS_REGEX = r"^/api/"
 CORS_ALLOW_METHODS = ("GET", "HEAD", "POST", "PATCH", "OPTIONS")
-CORS_ALLOW_HEADERS = ("content-type", "x-csrftoken")
+CORS_ALLOW_HEADERS = ("content-type", "content-disposition", "x-csrftoken")
 CORS_EXPOSE_HEADERS = ("location", "retry-after", "x-request-id")
 
 LOGGING = {

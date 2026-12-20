@@ -14,9 +14,17 @@ from .models import (
     Customer,
     DraftResponse,
     DraftStatus,
+    KnowledgeDocument,
     Message,
     MessageSender,
 )
+
+
+class KnowledgeDocumentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = KnowledgeDocument
+        fields = ("id", "filename", "created_at")
+        read_only_fields = fields
 
 
 class CustomerSummarySerializer(serializers.ModelSerializer):

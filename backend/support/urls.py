@@ -5,6 +5,7 @@ from .views import (
     ConversationDetailView,
     ConversationListView,
     ConversationMessagesView,
+    KnowledgeDocumentListView,
     MessageAnalysisView,
     MessageDraftDetailView,
     MessageDraftListView,
@@ -15,6 +16,11 @@ app_name = "support"
 
 # DRF validates UUID lookups after permission checks and returns JSON 404s.
 urlpatterns = [
+    path(
+        "knowledge-documents/",
+        KnowledgeDocumentListView.as_view(),
+        name="knowledge-document-list",
+    ),
     path("conversations/", ConversationListView.as_view(), name="conversation-list"),
     path(
         "conversations/<str:pk>/",

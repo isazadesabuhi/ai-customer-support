@@ -2,7 +2,7 @@
 
 ## Overview
 
-- Overall progress is 31 of 65 tasks completed.
+- Overall progress is 31 of 73 tasks completed.
 - Current phase is Phase 7 — Advanced Features.
 - Latest completed roadmap task is TASK-036 — Implement knowledge-base vector search.
 
@@ -12,11 +12,13 @@
 | --- | --- |
 | Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, and TASK-035 through TASK-036 |
 | In progress | None |
-| Not started | TASK-037 through TASK-065 |
+| Not started | TASK-037 through TASK-073 |
 | Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, and TASK-034 |
 | Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary) |
 
-The [commercial delivery plan](commercial-delivery-plan.md) covers TASK-041 through TASK-065 across customer communication, the embeddable chatbot, business integrations, and commercial launch. All 25 tasks are Not Started.
+The [commercial delivery plan](commercial-delivery-plan.md) covers TASK-041 through TASK-065 across customer communication, the embeddable chatbot, business integrations, and commercial launch. All 25 tasks remain Not Started.
+
+Support and chatbot gap review: TASK-066 through TASK-073 add language detection and multilingual support, conversation summaries, customer profiles, knowledge-base management UI, PDF/DOCX ingestion, semantic retrieval, customer satisfaction feedback, and conditional carrier tracking. The plan refines TASK-038, TASK-039, TASK-047, TASK-049, TASK-050, TASK-055 and TASK-056 and documents the required release gates. All eight new tasks are Not Started; no implementation or verification status has changed. TASK-037 is still the next Not Started task in roadmap order. The active scope is limited to Customer Support and AI Chatbot.
 
 Historical task entries reflect their recorded verification dates. The current TASK-001 state and any later resolution are recorded in its latest follow-up section below.
 

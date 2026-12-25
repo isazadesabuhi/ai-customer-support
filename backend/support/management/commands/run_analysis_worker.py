@@ -2,11 +2,11 @@ from math import isfinite
 from os import getenv
 from time import sleep
 
-from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import close_old_connections
 
 from ai.errors import LLMConfigurationError
+from config.chat_surface import chat_surface_enabled
 from config.workspace import shared_workspace_mode
 from support.analysis import workspace_reply_language
 from support.analysis_jobs import process_next_analysis_job
@@ -41,7 +41,7 @@ class Command(BaseCommand):
         processors = (process_next_analysis_job, process_next_summary_job)
         if getenv("POSTMARK_SERVER_TOKEN", "").strip():
             processors += (process_next_email,)
-        if settings.CHAT_PILOT_ENABLED:
+        if chat_surface_enabled():
             processors += (process_next_chat_reply,)
         try:
             while True:

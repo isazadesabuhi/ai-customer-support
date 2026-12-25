@@ -1,15 +1,16 @@
 import json
 
-from django.conf import settings
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 from django.utils.cache import patch_vary_headers
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 
+from config.chat_surface import chat_request_enabled
 from config.workspace import workspace_atomic
 
 from .chat_handoff import request_human, visitor_handoff
+from .chat_limits import admit_session_request, admit_visitor_request
 from .chat_sessions import (
     ChatError,
     accept_chat_message,
@@ -38,6 +39,14 @@ CHAT_METHODS = {
 def _read_fields(request, names):
     if request.content_type != "application/json":
         raise ChatError(415, "json_required")
+    if request.headers.get("Content-Encoding", "identity").lower() != "identity":
+        raise ChatError(415, "unsupported_encoding")
+    length = request.headers.get("Content-Length")
+    if length is not None:
+        if not length.isascii() or not length.isdecimal():
+            raise ChatError(400, "invalid_request")
+        if len(length) > 5 or int(length) > MAX_CHAT_PAYLOAD:
+            raise ChatError(413, "request_too_large")
     raw = request.read(MAX_CHAT_PAYLOAD + 1)
     if len(raw) > MAX_CHAT_PAYLOAD:
         raise ChatError(413, "request_too_large")
@@ -110,8 +119,10 @@ def _dispatch(request, action, widget, origin):
             {**_session_data(session, widget), "token": token}, status=201
         )
     authorization = request.headers.get("Authorization", "")
+    session = current_session(widget, origin, authorization)
+    if delay := admit_session_request(session.pk, action):
+        raise ChatError(429, "rate_limit", retry_after=delay)
     if request.method == "GET":
-        session = current_session(widget, origin, authorization)
         return (
             _history(request, session)
             if action == "messages"
@@ -119,6 +130,14 @@ def _dispatch(request, action, widget, origin):
         )
     with workspace_atomic():
         session = current_session(widget, origin, authorization, lock=True)
+        widget = ChatWidget.objects.select_for_update().get(pk=widget.pk)
+        if (
+            not widget.enabled
+            or origin not in widget.allowed_origins
+            or session.access_revision != widget.access_revision
+        ):
+            raise ChatError(401, "invalid_session")
+        session.widget = widget
         if action == "session":
             if request.method == "PATCH":
                 language = _read_fields(request, {"language"})["language"]
@@ -156,15 +175,18 @@ def chat_api(request, widget_id, action):
         origin = request.build_absolute_uri("/").removesuffix("/")
     widget = (
         ChatWidget.objects.filter(pk=widget_id, enabled=True).first()
-        if settings.CHAT_PILOT_ENABLED and 0 < len(origin) <= 254
+        if chat_request_enabled(request) and 0 < len(origin) <= 254
         else None
     )
     if widget is None or origin == "null" or origin not in widget.allowed_origins:
         response = JsonResponse({"code": "widget_unavailable"}, status=404)
-        patch_vary_headers(response, ("Origin",))
-        return response
+        return _chat_headers(response)
     methods = CHAT_METHODS[action]
-    if request.method == "OPTIONS":
+    if delay := admit_visitor_request(request):
+        response = JsonResponse(
+            {"code": "rate_limit"}, status=429, headers={"Retry-After": str(delay)}
+        )
+    elif request.method == "OPTIONS":
         headers = {
             name.strip().lower()
             for name in request.headers.get("Access-Control-Request-Headers", "").split(
@@ -187,8 +209,19 @@ def chat_api(request, widget_id, action):
             response = _dispatch(request, action, widget, origin)
         except ChatError as error:
             response = JsonResponse({"code": error.code}, status=error.status)
-    response["Access-Control-Allow-Origin"] = origin
-    patch_vary_headers(response, ("Origin",))
+            if error.retry_after is not None:
+                response["Retry-After"] = str(error.retry_after)
+    return _chat_headers(response, origin)
+
+
+def _chat_headers(response, origin=None):
+    if origin is not None:
+        response["Access-Control-Allow-Origin"] = origin
+        response["Access-Control-Expose-Headers"] = "Retry-After"
+    response["Referrer-Policy"] = "no-referrer"
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
+    patch_vary_headers(response, ("Origin", "Sec-Fetch-Site"))
     return response
 
 

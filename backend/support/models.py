@@ -486,6 +486,7 @@ class ChatWidget(models.Model):
     creation_day = models.DateField(null=True)
     sessions_created = models.PositiveIntegerField(default=0)
     revision = models.PositiveIntegerField(default=0)
+    access_revision = models.PositiveIntegerField(default=0)
     title = models.CharField(max_length=60, blank=True)
     welcome_text = models.CharField(max_length=300, blank=True)
     accent_color = models.CharField(max_length=7, default="#174e55")
@@ -508,6 +509,7 @@ class ChatSession(models.Model):
     widget = models.ForeignKey(ChatWidget, on_delete=models.CASCADE)
     origin = models.CharField(max_length=254)
     token_digest = models.CharField(max_length=64, unique=True, editable=False)
+    access_revision = models.PositiveIntegerField(default=0)
     conversation = models.OneToOneField(
         Conversation, on_delete=models.CASCADE, null=True
     )
@@ -527,6 +529,19 @@ class ChatSession(models.Model):
     )
     proof_digest = models.CharField(max_length=64, blank=True, editable=False)
     proof_expires_at = models.DateTimeField(null=True)
+
+
+class ChatRateBucket(models.Model):
+    key = models.CharField(max_length=64)
+    window = models.DateTimeField(db_index=True)
+    count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["key", "window"], name="support_chat_rate_window"
+            )
+        ]
 
 
 class ChatReplyJob(models.Model):

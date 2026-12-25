@@ -38,6 +38,11 @@ def supported_chat_languages(widget):
     return widget.supported_languages or list(LANGUAGES)
 
 
+def widget_access_revision(widget, *, enabled, origins):
+    changed = widget.enabled != enabled or set(widget.allowed_origins) != set(origins)
+    return widget.access_revision + int(changed)
+
+
 def chat_language(session, widget):
     return (
         session.language

@@ -165,6 +165,7 @@
     let historyRequest;
     let pollTimer;
     let pollDelay = 2500;
+    let retryDeadline = 0;
     const shownIds = new Set();
     const t = (value) => (language === 'fr' ? (french[value] ?? value) : value);
 
@@ -258,6 +259,7 @@
       verified = false;
       delivery = { state: 'bot', available: false };
       deliveryRevision += 1;
+      retryDeadline = 0;
       identity.textContent = '';
       reference.textContent = '';
       text.value = proof.value = '';
@@ -286,8 +288,11 @@
         }
         if (path === 'sessions/' && response.status === 404)
           throw new Error('Chat is unavailable on this site.');
-        if (response.status === 429)
+        if (response.status === 429) {
+          const seconds = Number(response.headers.get('Retry-After'));
+          if (seconds > 0 && seconds <= 60) retryDeadline = Date.now() + seconds * 1000;
           throw new Error('Chat has reached its limit. Try again later.');
+        }
         if (response.status === 400 && path === 'verify/')
           throw new Error('This verification code is invalid or expired.');
         if (response.status === 409 && path === 'handoff/')
@@ -371,21 +376,24 @@
         delivery.state === 'closed'
       )
         return;
-      pollTimer = setTimeout(async () => {
-        if (!host.isConnected || !token || panel.hidden || document.hidden) return;
-        if (!busy) {
-          try {
-            await loadHistory();
-            if (pollDelay !== 2500) status.textContent = '';
-            pollDelay = 2500;
-          } catch (error) {
-            status.textContent = token ? t('Live updates are retrying.') : t(error.message);
-            pollDelay = Math.min(pollDelay * 2, 20000);
-            controls();
+      pollTimer = setTimeout(
+        async () => {
+          if (!host.isConnected || !token || panel.hidden || document.hidden) return;
+          if (!busy) {
+            try {
+              await loadHistory();
+              if (pollDelay !== 2500) status.textContent = '';
+              pollDelay = 2500;
+            } catch (error) {
+              status.textContent = token ? t('Live updates are retrying.') : t(error.message);
+              pollDelay = Math.min(pollDelay * 2, 20000);
+              controls();
+            }
           }
-        }
-        schedulePoll();
-      }, pollDelay);
+          schedulePoll();
+        },
+        Math.max(pollDelay, retryDeadline - Date.now()),
+      );
     }
 
     async function perform(action, fallback) {

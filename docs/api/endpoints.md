@@ -353,6 +353,8 @@ The pilot surface uses `/api/chat/v1/<widget-uuid>/` on a configured workspace h
 
 Use the session bearer token in the `Authorization` header for session and message operations. The origin-bound config and session creation routes accept requests without a token. Sessions expire after two hours. Messages are limited to 2,000 characters, request bodies to 16 KiB, and accepted messages to 100 per session. A widget can create up to 250 sessions per UTC day. A chat appears in the staff inbox when a visitor sends the first message. Visitor history includes channel messages and omits internal staff notes.
 
+Approved-origin requests may receive `429` with a `Retry-After` delay in seconds. A change to the widget's enablement or allowed origins revokes previously issued sessions. Production access also depends on the release switch and HTTPS. [Deployment controls](../deployment/README.md#chat-pilot-provisioning)
+
 Support managers use the staff-authenticated `GET/POST /api/chat-settings/` and `GET/PATCH /api/chat-settings/<widget-uuid>/` endpoints. Updates carry the last observed revision. A stale revision gets `409`. Enablement still requires the separate API pilot switch.
 
 The staff-authenticated `GET /api/conversations/<uuid>/chat/` endpoint returns the current ownership state and up to 30 recent channel messages. With the normal staff CSRF token and conversation and message permissions, send `{"action":"takeover"}` or `{"action":"reply","client_id":"<uuid>","text":"..."}` via POST. The active assignee can send a reply after taking over. The visitor and staff panels poll while visible and retry transient read failures.

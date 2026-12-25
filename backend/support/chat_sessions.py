@@ -4,13 +4,14 @@ from hashlib import sha256
 from secrets import compare_digest, token_urlsafe
 from uuid import UUID
 
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 
 from accounts.roles import SUPPORT_GROUPS
 from config.workspace import workspace_atomic
 
 from .channels import accept_inbound_message
+from .chat_limits import reserve_workspace_reply
 from .models import (
     ChannelDirection,
     ChannelMessage,
@@ -35,9 +36,10 @@ TOKEN_PATTERN = re.compile(r"[A-Za-z0-9_-]{43}")
 
 
 class ChatError(ValueError):
-    def __init__(self, status, code):
+    def __init__(self, status, code, *, retry_after=None):
         self.status = status
         self.code = code
+        self.retry_after = retry_after
         super().__init__(code)
 
 
@@ -76,6 +78,7 @@ def create_chat_session(widget, origin):
         widget=current,
         origin=origin,
         token_digest=_digest(token),
+        access_revision=current.access_revision,
         expires_at=now + SESSION_TTL,
     )
     return session, token
@@ -93,9 +96,14 @@ def current_session(widget, origin, authorization, *, lock=False):
         raise ChatError(401, "invalid_session")
     query = _live_sessions()
     if lock:
-        query = query.select_for_update()
+        query = query.select_for_update(of=("self",))
     session = query.filter(
-        widget=widget, origin=origin, token_digest=_digest(token)
+        widget=widget,
+        widget__enabled=True,
+        widget__allowed_origins__contains=[origin],
+        origin=origin,
+        token_digest=_digest(token),
+        access_revision=F("widget__access_revision"),
     ).first()
     if session is None:
         raise ChatError(401, "invalid_session")
@@ -124,7 +132,16 @@ def verified_chat_customer(session):
 
 @workspace_atomic
 def issue_chat_proof(session_id, link_id):
-    session = _live_sessions().select_for_update().filter(pk=session_id).first()
+    session = (
+        _live_sessions()
+        .select_for_update(of=("self",))
+        .filter(
+            pk=session_id,
+            widget__enabled=True,
+            access_revision=F("widget__access_revision"),
+        )
+        .first()
+    )
     link = _active_links().filter(pk=link_id).first()
     if session is None or link is None or session.verified_link_id is not None:
         raise ChatError(400, "proof_unavailable")
@@ -244,6 +261,8 @@ def _enqueue_chat_reply(session, event):
         widget.reply_day = today
         widget.replies_enqueued = 0
     if widget.replies_enqueued >= MAX_WIDGET_DAILY_REPLIES:
+        return
+    if not reserve_workspace_reply():
         return
     ChatReplyJob.objects.create(session=session, source=event)
     session.replies_enqueued += 1

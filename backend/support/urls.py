@@ -5,6 +5,7 @@ from .email_webhooks import postmark_delivery, postmark_inbound
 from .views import (
     AnalysisJobView,
     AutomationSettingsView,
+    ChatAnalyticsView,
     ChatSettingsDetailView,
     ChatSettingsListView,
     ConversationDetailView,
@@ -33,6 +34,7 @@ app_name = "support"
 
 # DRF validates UUID lookups after permission checks and returns JSON 404s.
 urlpatterns = [
+    path("chat-analytics/", ChatAnalyticsView.as_view(), name="chat-analytics"),
     path("conversations/<uuid:pk>/chat/", StaffChatView.as_view(), name="staff-chat"),
     path("chat-settings/", ChatSettingsListView.as_view(), name="chat-settings-list"),
     path(

@@ -2,7 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import { AuthenticationError, getCurrentUser } from '@/lib/auth-api';
-import { Dashboard, DashboardError, getDashboard } from '@/lib/dashboard-api';
+import {
+  type ChatAnalytics,
+  type ChatReportDays,
+  Dashboard,
+  DashboardError,
+  getChatAnalytics,
+  getDashboard,
+} from '@/lib/dashboard-api';
 
 type State =
   | { status: 'loading' }
@@ -37,6 +44,123 @@ function MetricGroup({ title, metrics }: { title: string; metrics: [string, numb
           </div>
         ))}
       </dl>
+    </section>
+  );
+}
+
+function rateLabel(value: ChatAnalytics['handoff_rate']): string {
+  return value.percent === null
+    ? 'No eligible records'
+    : `${number.format(value.percent)}% (${number.format(value.numerator)} of ${number.format(value.denominator)})`;
+}
+
+export function ChatAnalyticsPanel({ onSessionExpired }: { onSessionExpired: () => void }) {
+  const [days, setDays] = useState<ChatReportDays>(30);
+  const [data, setData] = useState<ChatAnalytics>();
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void getChatAnalytics(days, controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) setData(result);
+      })
+      .catch(async (cause) => {
+        if (controller.signal.aborted) return;
+        if (cause instanceof DashboardError && cause.code === 'forbidden') {
+          try {
+            await getCurrentUser();
+            if (!controller.signal.aborted) setError('You do not have chatbot analytics access.');
+            return;
+          } catch (sessionError) {
+            if (controller.signal.aborted) return;
+            if (
+              sessionError instanceof AuthenticationError &&
+              sessionError.code === 'unauthenticated'
+            ) {
+              onSessionExpired();
+              return;
+            }
+          }
+        }
+        setError('Chatbot analytics are temporarily unavailable.');
+      });
+    return () => controller.abort();
+  }, [days, onSessionExpired, retry]);
+
+  return (
+    <section className="space-y-4" aria-label="Chatbot analytics">
+      <label className="block text-sm">
+        Reporting period
+        <select
+          className="mt-1 block rounded-md border border-slate-400 px-3 py-2"
+          value={days}
+          onChange={(event) => {
+            setData(undefined);
+            setError('');
+            setDays(Number(event.target.value) as ChatReportDays);
+          }}
+        >
+          <option value="7">Last 7 days</option>
+          <option value="30">Last 30 days</option>
+          <option value="90">Last 90 days</option>
+        </select>
+      </label>
+      {error && (
+        <div>
+          <p role="alert">{error}</p>
+          <button
+            type="button"
+            className="mt-2 rounded border border-slate-400 px-3 py-2"
+            onClick={() => {
+              setError('');
+              setRetry((value) => value + 1);
+            }}
+          >
+            Retry analytics
+          </button>
+        </div>
+      )}
+      {!data && !error && <p role="status">Loading chatbot analytics…</p>}
+      {data && (
+        <>
+          <p className="text-sm text-slate-700">
+            {time.format(new Date(data.period.start))} to {time.format(new Date(data.period.end))}{' '}
+            UTC
+          </p>
+          <div className="grid gap-4 lg:grid-cols-3">
+            <MetricGroup
+              title="Volume"
+              metrics={[
+                ['Visitor sessions started', data.sessions],
+                ['Chats started', data.chats],
+                ['Visitor messages', data.visitor_messages],
+                ['Staff replies', data.staff_replies],
+              ]}
+            />
+            <MetricGroup
+              title="Resolution and handoff"
+              metrics={[
+                ['Resolved or closed chats', data.resolved],
+                ['Chats that reached handoff', rateLabel(data.handoff_rate)],
+                ['Human takeovers', data.takeovers],
+                ['Resolved with bot reply and no handoff', rateLabel(data.containment_rate)],
+                ['Average first substantive reply', durationLabel(data.first_reply_time)],
+              ]}
+            />
+            <MetricGroup
+              title="Automatic replies"
+              metrics={[
+                ['Pending jobs', data.automatic.pending],
+                ['Completed jobs', data.automatic.completed],
+                ['Skipped jobs', data.automatic.skipped],
+                ['Fallback reply rate', rateLabel(data.automatic.fallback_rate)],
+              ]}
+            />
+          </div>
+        </>
+      )}
     </section>
   );
 }

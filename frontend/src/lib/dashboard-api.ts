@@ -1,6 +1,22 @@
 import { API_BASE_URL } from '@/lib/api-config';
 
 type Duration = { average_seconds: number | null; samples: number };
+type Rate = { numerator: number; denominator: number; percent: number | null };
+export type ChatReportDays = 7 | 30 | 90;
+
+export type ChatAnalytics = {
+  period: { start: string; end: string; days: ChatReportDays };
+  sessions: number;
+  chats: number;
+  resolved: number;
+  visitor_messages: number;
+  staff_replies: number;
+  takeovers: number;
+  handoff_rate: Rate;
+  containment_rate: Rate;
+  first_reply_time: Duration;
+  automatic: { pending: number; completed: number; skipped: number; fallback_rate: Rate };
+};
 
 export type Dashboard = {
   period: { start: string; end: string };
@@ -118,6 +134,80 @@ export async function getDashboard(signal: AbortSignal): Promise<Dashboard> {
   if (!response.ok) throw new DashboardError('unavailable');
   try {
     return parseDashboard(await response.json());
+  } catch {
+    throw new DashboardError('invalid_response');
+  }
+}
+
+function rate(value: unknown): Rate {
+  const data = record(value);
+  const numerator = count(data.numerator);
+  const denominator = count(data.denominator);
+  if (!denominator && !numerator && data.percent === null)
+    return { numerator, denominator, percent: null };
+  if (
+    !denominator ||
+    numerator > denominator ||
+    typeof data.percent !== 'number' ||
+    !Number.isFinite(data.percent) ||
+    Math.abs(data.percent - (100 * numerator) / denominator) > 0.006
+  )
+    throw new DashboardError('invalid_response');
+  return { numerator, denominator, percent: data.percent };
+}
+
+export async function getChatAnalytics(
+  days: ChatReportDays,
+  signal: AbortSignal,
+): Promise<ChatAnalytics> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/chat-analytics/?days=${days}`, {
+      credentials: 'include',
+      cache: 'no-store',
+      signal,
+    });
+  } catch {
+    throw new DashboardError('unavailable');
+  }
+  if (response.status === 401 || response.status === 403) throw new DashboardError('forbidden');
+  if (!response.ok) throw new DashboardError('unavailable');
+  try {
+    const data = record(await response.json());
+    const period = record(data.period);
+    const start = utcTimestamp(period.start);
+    const end = utcTimestamp(period.end);
+    if (period.days !== days || Date.parse(end) - Date.parse(start) !== days * 86400000)
+      throw new DashboardError('invalid_response');
+    const automatic = record(data.automatic);
+    const result = {
+      period: { start, end, days },
+      sessions: count(data.sessions),
+      chats: count(data.chats),
+      resolved: count(data.resolved),
+      visitor_messages: count(data.visitor_messages),
+      staff_replies: count(data.staff_replies),
+      takeovers: count(data.takeovers),
+      handoff_rate: rate(data.handoff_rate),
+      containment_rate: rate(data.containment_rate),
+      first_reply_time: duration(data.first_reply_time),
+      automatic: {
+        pending: count(automatic.pending),
+        completed: count(automatic.completed),
+        skipped: count(automatic.skipped),
+        fallback_rate: rate(automatic.fallback_rate),
+      },
+    };
+    if (
+      result.resolved > result.chats ||
+      result.takeovers > result.handoff_rate.numerator ||
+      result.handoff_rate.denominator !== result.chats ||
+      result.containment_rate.denominator !== result.resolved ||
+      result.first_reply_time.samples > result.chats ||
+      result.automatic.fallback_rate.denominator !== result.automatic.completed
+    )
+      throw new DashboardError('invalid_response');
+    return result;
   } catch {
     throw new DashboardError('invalid_response');
   }

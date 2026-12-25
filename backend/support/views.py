@@ -56,6 +56,7 @@ from .automation_rules import (
 )
 from .channels import ChannelConflict
 from .chat_admin import WidgetSettingsSerializer
+from .chat_analytics import REPORT_DAYS, chat_analytics
 from .chat_handoff import (
     handoff_state,
     publish_staff_reply,
@@ -168,6 +169,27 @@ class SupportDashboardView(SupportAPIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
         return Response(dashboard)
+
+
+class ChatAnalyticsView(SupportAPIView):
+    permission_classes = (HasSupportManagerPermissions,)
+    support_permissions = {"GET": (VIEW_CONVERSATION, VIEW_MESSAGE)}
+
+    def get(self, request):
+        periods = request.query_params.getlist("days")
+        if periods and (
+            len(periods) != 1 or periods[0] not in {str(days) for days in REPORT_DAYS}
+        ):
+            raise ValidationError(
+                {"days": "Choose a reporting window of 7, 30 or 90 days."}
+            )
+        try:
+            return Response(chat_analytics(days=int(periods[0]) if periods else 30))
+        except DatabaseError:
+            return Response(
+                {"detail": "Chat analytics are temporarily unavailable."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
 
 
 class KnowledgeDocumentListView(SupportAPIView, generics.ListAPIView):

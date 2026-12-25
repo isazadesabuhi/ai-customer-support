@@ -134,7 +134,9 @@ def test_postmark_mailbox_credentials_and_receipts_are_scoped(companies):
 
     with workspace_scope(HOSTS[ALPHA]):
         EmailMailbox.objects.create(
-            recipient=MAILBOX, credential_hash=make_password(TEST_PASSWORD)
+            recipient=MAILBOX,
+            credential_hash=make_password(TEST_PASSWORD),
+            analysis_actor_id=21,
         )
     event = _payload()
     for host, status in ((BETA, 401), (ALPHA, 200)):
@@ -142,9 +144,11 @@ def test_postmark_mailbox_credentials_and_receipts_are_scoped(companies):
         response = client.post(URL, event, format="json", HTTP_AUTHORIZATION=_basic())
         assert response.status_code == status
     with workspace_scope(HOSTS[ALPHA]):
-        assert ChannelMessage.objects.filter(external_id=event["MessageID"]).exists()
+        receipt = ChannelMessage.objects.get(external_id=event["MessageID"])
+        assert receipt.automatic_analysis_job.requested_by_id == 21
     with workspace_scope(HOSTS[BETA]):
         assert not ChannelMessage.objects.exists()
+        assert not AnalysisJob.objects.exists()
 
 
 def test_customer_directory_and_profile_are_scoped(companies):

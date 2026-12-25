@@ -9,6 +9,7 @@ import {
   getAnalysisJob,
   submitMessageAnalysis,
 } from '@/lib/analysis-api';
+import type { AutomaticAnalysis } from '@/lib/conversations-api';
 import { DraftLanguage, draftLanguageLabel, isDraftLanguage } from '@/lib/support-languages';
 
 type Props = {
@@ -17,6 +18,7 @@ type Props = {
   messageOrdinal?: number;
   onSessionExpired: () => void;
   onAnalysisReady?: () => void;
+  automatic?: AutomaticAnalysis;
 };
 type Phase =
   | 'idle'
@@ -86,8 +88,12 @@ export function AiAnalysisPanel({
   messageOrdinal,
   onSessionExpired,
   onAnalysisReady,
+  automatic,
 }: Props) {
-  const [phase, setPhase] = useState<Phase>('idle');
+  const automaticJobId = automatic && 'job_id' in automatic ? automatic.job_id : undefined;
+  const skipReason = automatic && 'reason' in automatic ? automatic.reason : undefined;
+  const [phase, setPhase] = useState<Phase>(automaticJobId ? 'polling' : 'idle');
+  const [followingAutomatic, setFollowingAutomatic] = useState(Boolean(automaticJobId));
   const [job, setJob] = useState<AnalysisJob | null>(null);
   const [existing, setExisting] = useState<AnalysisLabels | null>(null);
   const [error, setError] = useState('');
@@ -95,13 +101,13 @@ export function AiAnalysisPanel({
   const [language, setLanguage] = useState<DraftLanguage | undefined>();
   const requestLock = useRef(false);
   const submissionController = useRef<AbortController | null>(null);
-  const pollingJobId = job?.id;
-  const pollingJobStatus = job?.status;
+  const pollingJobId = job?.id ?? (followingAutomatic ? automaticJobId : undefined);
   const canRetryJob =
     phase === 'failed' &&
-    ['provider_unavailable', 'timeout', 'worker_timeout', 'internal'].includes(
-      job?.error_code ?? '',
-    );
+    (followingAutomatic ||
+      ['provider_unavailable', 'timeout', 'worker_timeout', 'internal'].includes(
+        job?.error_code ?? '',
+      ));
 
   useEffect(() => {
     return () => {
@@ -112,12 +118,7 @@ export function AiAnalysisPanel({
   }, [conversationId, messageId]);
 
   useEffect(() => {
-    if (
-      phase !== 'polling' ||
-      !pollingJobId ||
-      (pollingJobStatus !== 'queued' && pollingJobStatus !== 'running')
-    )
-      return;
+    if (phase !== 'polling' || !pollingJobId) return;
     const controller = new AbortController();
     let active = true;
     let attempts = 0;
@@ -187,7 +188,6 @@ export function AiAnalysisPanel({
     phase,
     pollAttempt,
     pollingJobId,
-    pollingJobStatus,
   ]);
 
   async function startAnalysis() {
@@ -195,6 +195,7 @@ export function AiAnalysisPanel({
     requestLock.current = true;
     const controller = new AbortController();
     submissionController.current = controller;
+    setFollowingAutomatic(false);
     setPhase('submitting');
     setError('');
     setJob(null);
@@ -262,7 +263,7 @@ export function AiAnalysisPanel({
   }
 
   async function retryStatus() {
-    if (job) {
+    if (pollingJobId) {
       setPhase('polling');
       setPollAttempt((value) => value + 1);
       setError('');
@@ -280,7 +281,14 @@ export function AiAnalysisPanel({
       aria-busy={phase === 'submitting' || phase === 'polling'}
     >
       <h4 className="font-semibold text-slate-900">AI analysis</h4>
-      {(phase === 'idle' || canRetryJob || (phase === 'error' && !job)) && (
+      {phase === 'idle' && skipReason && (
+        <p role="status" className="mt-2 text-sm">
+          {skipReason === 'quota'
+            ? 'Automatic analysis reached its quota. Try manually when capacity is available.'
+            : 'Automatic analysis was unavailable. You can try analyzing manually.'}
+        </p>
+      )}
+      {(phase === 'idle' || canRetryJob || (phase === 'error' && !pollingJobId)) && (
         <label className="mt-2 flex w-fit flex-col text-sm font-medium text-slate-700">
           Reply language
           <select
@@ -366,7 +374,7 @@ export function AiAnalysisPanel({
             onClick={retryStatus}
             className="mt-2 rounded-md border border-slate-400 px-3 py-2 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
           >
-            {job ? 'Retry status check' : 'Retry analysis request'}
+            {pollingJobId ? 'Retry status check' : 'Retry analysis request'}
           </button>
         </div>
       )}

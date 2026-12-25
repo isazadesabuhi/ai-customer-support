@@ -310,6 +310,7 @@ export function ConversationDetail({
                             conversationId={conversationId}
                             messageId={message.id}
                             messageOrdinal={messageIndex + 1}
+                            automatic={message.automatic_analysis}
                             onSessionExpired={onSessionExpired}
                             onAnalysisReady={() => refreshDraft(message.id)}
                           />

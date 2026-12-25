@@ -26,6 +26,45 @@ const running = {
 
 afterEach(() => vi.restoreAllMocks());
 
+test('polls an automatic job without submitting a new analysis', async () => {
+  const submit = vi.spyOn(analysisApi, 'submitMessageAnalysis');
+  const get = vi.spyOn(analysisApi, 'getAnalysisJob').mockResolvedValue({
+    ...running,
+    status: 'succeeded',
+    analysis,
+    finished_at: running.created_at,
+  });
+  render(
+    <AiAnalysisPanel
+      conversationId="27a8754e-3156-46c9-b205-21e18fe8a42a"
+      messageId={messageId}
+      automatic={{ job_id: running.id }}
+      onSessionExpired={vi.fn()}
+    />,
+  );
+  expect(await screen.findByText(/Analysis complete/, {}, { timeout: 3500 })).toBeInTheDocument();
+  expect(get).toHaveBeenCalledWith(
+    '27a8754e-3156-46c9-b205-21e18fe8a42a',
+    messageId,
+    running.id,
+    expect.any(AbortSignal),
+  );
+  expect(submit).not.toHaveBeenCalled();
+});
+
+test('explains an automatic quota rejection and allows a manual attempt', () => {
+  render(
+    <AiAnalysisPanel
+      conversationId="27a8754e-3156-46c9-b205-21e18fe8a42a"
+      messageId={messageId}
+      automatic={{ reason: 'quota' }}
+      onSessionExpired={vi.fn()}
+    />,
+  );
+  expect(screen.getByText(/reached its quota/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Analyze message' })).toBeEnabled();
+});
+
 test('submits once and renders validated result labels without draft text', async () => {
   const submit = vi
     .spyOn(analysisApi, 'submitMessageAnalysis')

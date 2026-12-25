@@ -2,18 +2,18 @@
 
 ## Overview
 
-- Overall progress is 54 of 73 tasks completed.
+- Overall progress is 56 of 73 tasks completed.
 - Current phase is Phase 9 — Embeddable Chatbot.
-- Latest completed roadmap task is TASK-072 — Customer satisfaction feedback.
+- Latest completed portfolio task is TASK-034 — Portfolio documentation.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-035 through TASK-053, and TASK-066 through TASK-072 |
+| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-034 through TASK-053, and TASK-066 through TASK-072 |
 | In progress | None |
 | Not started | TASK-054 through TASK-065 and TASK-073 |
-| Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, and TASK-034 |
+| Partially completed | TASK-024, TASK-025, TASK-032, and TASK-033 |
 | Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary) |
 
 The [commercial delivery plan](commercial-delivery-plan.md) covers customer communication, the embeddable chatbot, business integrations, and commercial launch.
@@ -240,7 +240,9 @@ The [root README](../../README.md) introduces the support workflow, local setup,
 
 Local verification resolved 169 links across the six changed Markdown files, including 37 anchors. Mermaid CLI 11.17.1 rendered the architecture diagram. Prettier and `git diff --check` passed. The independent reviewer found no critical documentation defects and identified clarifications to app responsibility, verified context, and the TASK-033 merge record. No application behavior changed or needed local regression tests.
 
-TASK-034 remains **Partially Completed**. [PR #7 CI run 46692508593](https://github.com/isazadesabuhi/ai-customer-support/actions/runs/46692508593) passed the backend jobs and secret scan. The frontend passed lint, formatting, type checking, 96 tests, and the production build. `npm audit --audit-level=high` failed locally and in CI on inherited [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) in the frontend development dependency `cross-spawn` at 7.0.6. The aggregate check failed. A separate compatible lockfile fix is available in `ff6a375` on the local TASK-024 branch. The portfolio PR changes documentation and awaits passing CI and merge verification.
+The [original CI run](https://github.com/isazadesabuhi/ai-customer-support/actions/runs/46692508593) failed the aggregate check because of the inherited `cross-spawn` advisory. On 2026-12-26, the GitHub PR record and `git merge-base --is-ancestor 001fe6a origin/main` confirmed that PR #7 had been merged. [PR #13](https://github.com/isazadesabuhi/ai-customer-support/pull/13) fixed the dependency, and [main CI run 51864614926](https://github.com/isazadesabuhi/ai-customer-support/actions/runs/51864614926) passed the full check suite with the original portfolio changes present.
+
+TASK-034 is **Completed**. The portfolio now describes the merged accessibility work, language selection, knowledge retrieval, customer and order lookups, and separate email send action. A same-session review checked these claims against the implementation and task specifications. A local production-image browser check confirmed that the simulated demo responds without authentication, supports keyboard editing and review, resets on reload, and makes no API or external requests. Public reachability, hosted deployment, the hands-on accessibility review, and human dataset adjudication remain open.
 
 ## TASK-025 follow-up audit — 2026-12-01
 

@@ -14,3 +14,7 @@ def draft_document_allowlist() -> frozenset[UUID]:
         raise LLMConfigurationError(
             "Invalid draft knowledge document allowlist."
         ) from None
+
+
+def draft_semantic_search_enabled() -> bool:
+    return os.getenv("AI_DRAFT_SEMANTIC_SEARCH", "").strip().lower() == "true"

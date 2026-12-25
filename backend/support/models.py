@@ -2,12 +2,15 @@ import math
 import uuid
 
 from django.conf import settings
+from django.contrib.postgres.fields import ArrayField
 from django.contrib.postgres.indexes import GinIndex
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxLengthValidator, RegexValidator
 from django.db import models
 from django.db.models.functions import Lower
 from django.utils import timezone
+
+from ai.embeddings import EMBEDDING_DIMENSIONS
 
 BODY_MAX_LENGTH = 10_000
 DOCUMENT_FILENAME_MAX_LENGTH = 200
@@ -132,6 +135,26 @@ class KnowledgePassage(models.Model):
             )
         ]
         indexes = [GinIndex(fields=["vector"], name="knowledge_passage_terms")]
+
+
+class KnowledgePassageEmbedding(models.Model):
+    passage = models.OneToOneField(
+        KnowledgePassage,
+        on_delete=models.CASCADE,
+        primary_key=True,
+        related_name="embedding",
+    )
+    version = models.CharField(max_length=64)
+    text_sha256 = models.CharField(max_length=64)
+    vector = ArrayField(models.FloatField(), size=EMBEDDING_DIMENSIONS)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(vector__len=EMBEDDING_DIMENSIONS),
+                name="support_embedding_dimensions",
+            )
+        ]
 
 
 class Customer(models.Model):

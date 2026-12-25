@@ -134,6 +134,11 @@ staff need binary uploads. The extractor runs for up to 10 seconds in a separate
 process before any database write. Linux also applies a 384 MiB child address
 space limit. [Supported formats and error responses](../api/endpoints.md#upload-and-list-knowledge-documents).
 
+For TASK-071, apply migration 0014 before deploying the upgraded API and worker.
+The release keeps lexical retrieval until a workspace explicitly indexes
+allowlisted documents and enables semantic draft retrieval on its worker.
+[Semantic index setup](../development/setup.md#semantic-knowledge-index).
+
 Arrange external routing through the authorized TLS proxy. If Django admin
 static files are exposed, make the shared volume available to the trusted proxy
 or a dedicated static server. The example does not provision PostgreSQL, TLS, a

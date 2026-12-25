@@ -168,6 +168,13 @@ normalized-text digest. Passages preserve one-based source pages or sections
 when available and retain zero-based index positions for retrieval. The original
 binary is discarded after extraction. [PDF parser security configuration](https://pypdf.readthedocs.io/en/latest/user/security.html).
 
+Semantic embeddings use a one-to-one passage record with a version, a digest
+of the embedded passage text and a 256-element PostgreSQL float array. Retrieval
+checks the version and text digest before scoring a vector. An explicit,
+bounded scan avoids a database extension for the current workspace sizes.
+Deleting a passage removes its embedding. Withdrawal leaves the index available
+for an eligible future publication and excludes the source from retrieval.
+
 `KnowledgeDocument` stores internal reference text uploaded through the [manager knowledge API](../api/endpoints.md#upload-and-list-knowledge-documents). Each row has a UUID, original basename, normalized UTF-8 text, its SHA-256 digest, an uploader reference that is cleared on account deletion, and a creation timestamp. A unique constraint on filename and digest makes matching uploads replayable and protects concurrent inserts. The listing selects metadata columns only. Each document owns ordered knowledge passages with a sparse word-count vector stored in PostgreSQL JSONB. A GIN index supports term matching. Document deletion cascades to its passages. See the [search contract](../api/endpoints.md#search-knowledge-documents). Multi-company isolation remains planned in TASK-040.
 
 ## Indexes and integrity

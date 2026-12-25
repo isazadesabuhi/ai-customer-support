@@ -323,6 +323,30 @@ After applying support migrations, upload a policy document through the private 
 
 The staff panel defaults to automatic reply language selection. Set `AI_DRAFT_DEFAULT_LANGUAGE` to `en` or `fr` in each standalone worker's environment to select that workspace's fallback for unknown detection. An unset value defaults to English. Worker startup rejects invalid values. Keep the setting consistent across workers for one workspace. [Reply language policy](../architecture/ai-pipeline.md#reply-language).
 
+### Semantic knowledge index
+
+Semantic draft retrieval is off by default. With the standalone workspace
+environment configured, add eligible document IDs to
+`AI_DRAFT_KNOWLEDGE_DOCUMENT_IDS` and explicitly authorize indexing with:
+
+```text
+python manage.py index_knowledge_embeddings --document <uuid> --live
+```
+
+Only active, allowlisted passages are sent to the configured OpenAI workspace
+using `text-embedding-3-small` and 256 dimensions. Each run processes at most
+512 passages from one document in batches of 16. Repeating the command skips
+unchanged indexed passages and resumes after a failed batch. Use `--rebuild`
+to replace existing vectors explicitly. Staff can inspect the indexed passage
+count in the knowledge workspace. [Embeddings API contract](https://developers.openai.com/api/reference/resources/embeddings/methods/create).
+
+Set `AI_DRAFT_SEMANTIC_SEARCH=true` only in the standalone workspace analysis
+workers that should use the index. Every eligible draft may make one extra
+provider request using the bounded message prefix. Indexing and query embeddings
+are billed separately from draft output tokens. Review which workspace text
+can be sent for embedding before enabling the flag. The API and current
+chatbot-approved preview continue to use lexical search.
+
 Approve a document only if its entire contents may be sent to the configured LLM provider and paraphrased for customers and staff who can view drafts. Exclude confidential instructions, secrets, and customer records. Apply allowlist changes to every worker by replacing or restarting its process with the updated environment. Use the same approval standard for local and deployed workers. See the [worker retrieval contract](../architecture/ai-pipeline.md#knowledge-evidence-for-drafts).
 
 ### Provision synthetic customer lookup records

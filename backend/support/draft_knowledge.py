@@ -8,12 +8,13 @@ from ai.knowledge_evidence import (
     EvidencePassage,
     KnowledgeEvidence,
 )
-from config.knowledge import draft_document_allowlist
+from config.knowledge import draft_document_allowlist, draft_semantic_search_enabled
 
 from .document_search import MAX_SEARCH_CHARACTERS, rank_document_passages
 from .document_vectors_v1 import term_counts
 from .models import KnowledgePassage, KnowledgePublication
 from .permissions import MANAGER_ROLES
+from .semantic_knowledge import hybrid_rank, rank_semantic_passages
 
 
 def _can_use_knowledge(requester_id) -> bool:
@@ -29,15 +30,24 @@ def _can_use_knowledge(requester_id) -> bool:
 
 def retrieve_draft_evidence(content: str, requester_id) -> KnowledgeEvidence:
     approved = draft_document_allowlist()
-    terms = term_counts(content[:MAX_SEARCH_CHARACTERS])
+    query = content[:MAX_SEARCH_CHARACTERS]
+    terms = term_counts(query)
     if not approved or not terms or not _can_use_knowledge(requester_id):
         return ()
 
+    matches = rank_document_passages(
+        terms, document_ids=approved, limit=MAX_EVIDENCE_PASSAGES
+    )
+    semantic_enabled = draft_semantic_search_enabled()
+    if semantic_enabled:
+        semantic = rank_semantic_passages(
+            query, document_ids=approved, limit=MAX_EVIDENCE_PASSAGES
+        )
+        matches = hybrid_rank(matches, semantic, limit=MAX_EVIDENCE_PASSAGES)
+
     evidence = []
     remaining = MAX_EVIDENCE_CHARACTERS
-    for match in rank_document_passages(
-        terms, document_ids=approved, limit=MAX_EVIDENCE_PASSAGES
-    ):
+    for match in matches:
         text = match["text"][:remaining]
         if text.strip():
             evidence.append(
@@ -46,26 +56,45 @@ def retrieve_draft_evidence(content: str, requester_id) -> KnowledgeEvidence:
             remaining -= len(text)
         if not remaining:
             break
+    if semantic_enabled and evidence:
+        current = _eligible_passage_text(evidence, requester_id, lock=False)
+        evidence = [
+            passage
+            for passage in evidence
+            if current.get((passage.document_id, passage.position), "").startswith(
+                passage.text
+            )
+        ]
     return tuple(evidence)
+
+
+def _eligible_passage_text(evidence, requester_id, *, lock):
+    if not _can_use_knowledge(requester_id):
+        return {}
+    approved = draft_document_allowlist()
+    selected = Q(pk__in=[])
+    for passage in evidence:
+        selected |= Q(document_id=passage.document_id, position=passage.position)
+    queryset = (
+        KnowledgePassage.objects.filter(selected, document_id__in=approved)
+        .exclude(document__publication=KnowledgePublication.WITHDRAWN)
+        .order_by("document_id", "position")
+    )
+    if lock:
+        queryset = queryset.select_for_update()
+    return {
+        (document_id, position): text
+        for document_id, position, text in queryset.values_list(
+            "document_id", "position", "text"
+        )
+    }
 
 
 def draft_evidence_still_eligible(evidence: KnowledgeEvidence, requester_id) -> bool:
     """Revalidate selected passages under row locks in the final save transaction."""
-    selected = Q(pk__in=[])
-    for passage in evidence:
-        selected |= Q(document_id=passage.document_id, position=passage.position)
-    current = {
-        (document_id, position): text
-        for document_id, position, text in KnowledgePassage.objects.select_for_update()
-        .filter(selected)
-        .exclude(document__publication=KnowledgePublication.WITHDRAWN)
-        .order_by("document_id", "position")
-        .values_list("document_id", "position", "text")
-    }
-    approved = draft_document_allowlist()
-    return _can_use_knowledge(requester_id) and all(
-        passage.document_id in approved
-        and current.get((passage.document_id, passage.position), "").startswith(
+    current = _eligible_passage_text(evidence, requester_id, lock=True)
+    return all(
+        current.get((passage.document_id, passage.position), "").startswith(
             passage.text
         )
         for passage in evidence

@@ -251,7 +251,7 @@ class KnowledgeDocumentPassagesView(SupportAPIView, generics.ListAPIView):
         self.check_object_permissions(self.request, document)
         return (
             KnowledgePassage.objects.filter(document=document)
-            .only("position", "text")
+            .only("position", "text", "source_label")
             .order_by("position")
         )
 

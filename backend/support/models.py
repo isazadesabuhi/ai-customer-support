@@ -89,6 +89,7 @@ class KnowledgeDocument(models.Model):
     filename = models.CharField(max_length=DOCUMENT_FILENAME_MAX_LENGTH)
     content = models.TextField()
     content_sha256 = models.CharField(max_length=64, editable=False)
+    source_size = models.PositiveIntegerField(null=True, editable=False)
     uploaded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -122,6 +123,7 @@ class KnowledgePassage(models.Model):
     position = models.PositiveIntegerField()
     text = models.TextField()
     vector = models.JSONField()
+    source_label = models.CharField(max_length=24, null=True, editable=False)
 
     class Meta:
         constraints = [

@@ -21,17 +21,20 @@ test('uploads a source, inspects text and saves chatbot approval', async () => {
   vi.spyOn(api, 'listKnowledgeDocuments').mockResolvedValue(page(document));
   vi.spyOn(api, 'getKnowledgeDocument').mockResolvedValue(document);
   vi.spyOn(api, 'listKnowledgePassages').mockResolvedValue(
-    page({ position: 0, text: '<em>Refund policy</em>' }),
+    page({ position: 0, text: '<em>Refund policy</em>', source_label: 'Page 1' }),
   );
   const publish = vi
     .spyOn(api, 'setKnowledgePublication')
     .mockResolvedValue({ ...document, publication: 'chatbot_approved' });
   render(<KnowledgeManager canUpload canChange />);
-  const file = new File(['Refund policy'], 'refund.md');
-  fireEvent.change(screen.getByLabelText('File (.txt or .md)'), { target: { files: [file] } });
+  const file = new File(['Refund policy'], 'refund.pdf');
+  fireEvent.change(screen.getByLabelText('File (.txt, .md, .pdf, or .docx)'), {
+    target: { files: [file] },
+  });
   expect(screen.getByRole('button', { name: 'Upload' })).toBeEnabled();
-  fireEvent.submit(screen.getByLabelText('File (.txt or .md)').closest('form')!);
+  fireEvent.submit(screen.getByLabelText('File (.txt, .md, .pdf, or .docx)').closest('form')!);
   expect(await screen.findByText('<em>Refund policy</em>')).toBeInTheDocument();
+  expect(screen.getByText('Page 1')).toBeInTheDocument();
   expect(uploaded).toHaveBeenCalledWith(file);
   fireEvent.change(screen.getByLabelText('Publication'), { target: { value: 'chatbot_approved' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save publication' }));
@@ -53,10 +56,10 @@ test('provides a private approved-only preview and displays upload failures', as
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   await waitFor(() => expect(search).toHaveBeenCalledWith('refund', 'chatbot_approved'));
   expect(await screen.findByText('No matching passages.')).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText('File (.txt or .md)'), {
+  fireEvent.change(screen.getByLabelText('File (.txt, .md, .pdf, or .docx)'), {
     target: { files: [new File(['test'], 'invalid.md')] },
   });
-  fireEvent.submit(screen.getByLabelText('File (.txt or .md)').closest('form')!);
+  fireEvent.submit(screen.getByLabelText('File (.txt, .md, .pdf, or .docx)').closest('form')!);
   expect(await screen.findByRole('alert')).toHaveTextContent('Upload a valid UTF-8 text file.');
   expect(screen.queryByRole('button', { name: 'Save publication' })).not.toBeInTheDocument();
 });

@@ -14,7 +14,7 @@
 
 The application has production-aware Django settings, database-backed asynchronous analysis jobs, a separate Next.js frontend and worker process, health endpoints, PostgreSQL usage limits, and CI. Provider-neutral API and frontend images and a single-host Compose example are now present. No hosting provider, domain, deployment credentials, or deployment cost budget is configured. The example uses an externally managed PostgreSQL service and does not create a public deployment.
 
-TASK-001, TASK-002, TASK-024, and TASK-025 remain partially complete. TASK-001's Node.js 24 runtime is now exercised by hosted CI; its outstanding frontend advisory remediation remains tracked. TASK-002's local Compose persistence check remains outstanding. TASK-024 accessibility verification and TASK-025 independent evaluation-label review do not establish deployment infrastructure and must not be represented as complete.
+TASK-001 and TASK-002 are complete for their local development scope. Persistence and restore still need verification on the selected deployment host. TASK-024 accessibility verification and TASK-025 human dataset adjudication remain partially complete.
 
 ## Objective
 
@@ -152,7 +152,7 @@ The real deployment gate cannot be replaced by Docker image builds, mocked tests
 
 ## Dependencies and Follow-up Tasks
 
-TASK-033 requires a verified hosting and data-isolation strategy, but remains a separate safe-demo task. TASK-034 documents only verified deployment facts. TASK-001 frontend dependency remediation and TASK-002 persistence verification remain tracked separately; TASK-002's production-host persistence/restore criterion must be satisfied for deployment completion. TASK-024 and TASK-025 do not block deployment but must remain accurately labeled in portfolio claims.
+TASK-033 requires a verified hosting and data-isolation strategy. TASK-034 documents verified deployment facts. TASK-032 tracks production-host persistence and restore. TASK-024 and TASK-025 do not block deployment and remain open in the progress tracker.
 
 ## Implementation Notes
 

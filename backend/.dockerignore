@@ -7,9 +7,12 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .ruff_cache/
+.task-cache/
 .coverage
 .coverage.*
 htmlcov/
 staticfiles/
 media/
+db.sqlite3
+db.sqlite3-*
 *.log

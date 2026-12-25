@@ -82,7 +82,7 @@ The [TASK-012 through TASK-018 audit](progress.md#task-012-through-task-018-audi
 | [TASK-038](TASK-038.md) | Add authorized customer/order lookup tools with a verified customer identity boundary. | Completed |
 | [TASK-039](TASK-039.md) | Build the AI quality and customer support performance dashboard. | Completed |
 | [TASK-040](TASK-040.md) | Add multi-company SaaS capabilities. | Completed |
-| TASK-066 | Implement automatic language detection and end-to-end multilingual support. | Not Started |
+| [TASK-066](TASK-066.md) | Implement automatic language detection and end-to-end multilingual support. | Completed |
 | TASK-067 | Implement AI conversation summarization. | Not Started |
 | TASK-068 | Implement complete customer profile management and conversation history views. | Not Started |
 | TASK-069 | Build the knowledge-base management interface. | Not Started |

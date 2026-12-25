@@ -107,6 +107,14 @@ API, worker, and frontend services on the private Compose network:
 docker compose -f deployment.compose.example.yaml up -d api worker frontend
 ```
 
+For the TASK-066 upgrade, pause analysis submissions, allow in-flight jobs to
+finish, and stop workers before applying the migration in every workspace
+database. Bring up the matching API
+and worker versions before resuming submissions so quota reservations include
+the detection stage. Jobs already queued can resume with their original
+English target and reservation. Set the optional worker fallback through
+`AI_DRAFT_DEFAULT_LANGUAGE` in each workspace's environment.
+
 Arrange external routing through the authorized TLS proxy. If Django admin
 static files are exposed, make the shared volume available to the trusted proxy
 or a dedicated static server. The example does not provision PostgreSQL, TLS, a

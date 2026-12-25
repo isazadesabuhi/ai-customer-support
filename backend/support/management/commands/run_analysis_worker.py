@@ -4,7 +4,9 @@ from time import sleep
 from django.core.management.base import BaseCommand, CommandError
 from django.db import close_old_connections
 
+from ai.errors import LLMConfigurationError
 from config.workspace import shared_workspace_mode
+from support.analysis import workspace_reply_language
 from support.analysis_jobs import process_next_analysis_job
 
 
@@ -27,6 +29,10 @@ class Command(BaseCommand):
         delay = options["poll_interval"]
         if not isfinite(delay) or delay <= 0:
             raise CommandError("--poll-interval must be a finite positive number.")
+        try:
+            workspace_reply_language()
+        except LLMConfigurationError as error:
+            raise CommandError(str(error)) from None
         try:
             while True:
                 close_old_connections()

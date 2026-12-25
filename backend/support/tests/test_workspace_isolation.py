@@ -229,6 +229,7 @@ def test_worker_claims_jobs_and_preserves_quotas_in_the_company_database(
     ]
     monkeypatch.setenv("AI_DRAFT_KNOWLEDGE_DOCUMENT_IDS", ",".join(approved_documents))
     payloads = [
+        {"language": "und"},
         {"category": "shipping", "explanation": "Shipping."},
         {
             "sentiment": "neutral",
@@ -254,6 +255,7 @@ def test_worker_claims_jobs_and_preserves_quotas_in_the_company_database(
 
     fake = Mock(generate=Mock(side_effect=generate))
     monkeypatch.setattr(workflow_service, "get_llm_client", Mock(return_value=fake))
+    monkeypatch.setenv("AI_DRAFT_DEFAULT_LANGUAGE", "fr")
     with (
         override_settings(SUPPORT_WORKSPACE_HOSTS={}),
         workspace_scope("workspace_beta"),
@@ -263,10 +265,36 @@ def test_worker_claims_jobs_and_preserves_quotas_in_the_company_database(
     assert AnalysisJob.objects.using("default").get().status == "queued"
     assert DraftResponse.objects.using("workspace_beta").count() == 1
     assert DraftResponse.objects.using("default").count() == 0
-    assert fake.generate.call_count == 4
-    for call in fake.generate.call_args_list[2:]:
-        passages = json.loads(call.args[0][-1].content)["knowledge_passages"]
-        assert passages == [f"refund policy for {BETA}"]
+    assert fake.generate.call_count == 5
+    for call in fake.generate.call_args_list[3:]:
+        data = json.loads(call.args[0][-1].content)
+        assert data["knowledge_passages"] == [f"refund policy for {BETA}"]
+        assert data["language"] == "fr"
+
+    alpha_client = Mock(
+        generate=Mock(
+            side_effect=[
+                LLMResponse(json.dumps(item), "fake", "test-model") for item in payloads
+            ]
+        )
+    )
+    monkeypatch.setattr(
+        workflow_service, "get_llm_client", Mock(return_value=alpha_client)
+    )
+    monkeypatch.setenv("AI_DRAFT_DEFAULT_LANGUAGE", "en")
+    with override_settings(SUPPORT_WORKSPACE_HOSTS={}):
+        assert analysis_jobs.process_next_analysis_job()
+    for host, language in ((ALPHA, "en"), (BETA, "fr")):
+        client, conversation, message, _ = companies[host]
+        result = client.get(
+            reverse(
+                "support:analysis-job",
+                args=[conversation.pk, message.pk, job_ids[host]],
+            )
+        )
+        assert result.status_code == 200
+        assert result.json()["analysis"]["detected_language"] == "und"
+        assert result.json()["draft"]["language"] == language
 
 
 def test_verified_customer_order_lookup_follows_the_host(

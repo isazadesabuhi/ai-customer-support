@@ -29,6 +29,7 @@ from accounts.roles import (
     VIEW_MESSAGE,
     VIEW_MESSAGE_DRAFT_PERMISSIONS,
 )
+from ai.languages import LANGUAGES
 from config.api import api_exception_handler
 from config.observability import emit_event
 from config.workspace import workspace_atomic
@@ -206,13 +207,19 @@ class MessageAnalysisView(MessageTargetAPIView):
     serializer_class = AnalysisJobSerializer
 
     def post(self, request, conversation_id, message_id):
-        if request.data != {}:
+        data = request.data
+        if not isinstance(data, dict) or data.keys() - {"language"}:
             raise ValidationError(
-                {"non_field_errors": ["Provide an empty JSON object or omit the body."]}
+                {"non_field_errors": ["Provide only the optional language field."]}
             )
+        language = data.get("language")
+        if "language" in data and language not in LANGUAGES:
+            raise ValidationError({"language": ["Choose en or fr."]})
         message = self.get_target(conversation_id, message_id)
         try:
-            result = enqueue_analysis(message, requested_by=request.user)
+            result = enqueue_analysis(
+                message, requested_by=request.user, requested_language=language
+            )
         except AnalysisLimitExceeded as error:
             emit_event(
                 logger,

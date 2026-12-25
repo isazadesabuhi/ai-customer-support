@@ -81,7 +81,9 @@ def _observe_stage(job_id: UUID, event: StageExecution) -> None:
 
 
 @workspace_atomic
-def enqueue_analysis(message, *, requested_by) -> AnalysisJob | MessageAnalysisResult:
+def enqueue_analysis(
+    message, *, requested_by, requested_language: str | None = None
+) -> AnalysisJob | MessageAnalysisResult:
     current = Message.objects.select_for_update().get(
         pk=message.pk, conversation_id=message.conversation_id
     )
@@ -109,6 +111,7 @@ def enqueue_analysis(message, *, requested_by) -> AnalysisJob | MessageAnalysisR
         message=current,
         conversation_id=current.conversation_id,
         requested_by=requested_by,
+        requested_language=requested_language,
     )
     workspace_on_commit(
         lambda job_id=str(job.pk): emit_event(
@@ -183,7 +186,10 @@ def _process_claimed_job(job: AnalysisJob) -> bool:
             if _lock_live_job(job.pk) is None:
                 return True
         inferred = infer_message_analysis(
-            snapshot, on_stage=partial(_observe_stage, job.pk), evidence=evidence
+            snapshot,
+            on_stage=partial(_observe_stage, job.pk),
+            evidence=evidence,
+            requested_language=job.requested_language,
         )
         with workspace_atomic():
             current = Message.objects.select_for_update().get(

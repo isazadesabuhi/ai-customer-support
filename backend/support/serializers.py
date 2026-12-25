@@ -64,7 +64,15 @@ class AIAnalysisSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = AIAnalysis
-        fields = ("id", "message_id", "category", "sentiment", "urgency", "confidence")
+        fields = (
+            "id",
+            "message_id",
+            "category",
+            "sentiment",
+            "urgency",
+            "confidence",
+            "detected_language",
+        )
         read_only_fields = fields
 
 
@@ -77,7 +85,7 @@ class PendingDraftSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = DraftResponse
-        fields = ("id", "text", "status", "requires_human_review")
+        fields = ("id", "text", "status", "requires_human_review", "language")
         read_only_fields = fields
 
 

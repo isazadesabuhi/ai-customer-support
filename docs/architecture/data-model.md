@@ -93,6 +93,7 @@ A structured analysis associated with one customer-authored message. A message m
 | `category` | Required TextChoices value of `shipping`, `refund`, `billing`, `product`, `account`, `general`, or `other`. |
 | `sentiment` | Required TextChoices value of `positive`, `neutral`, or `negative`. |
 | `urgency` | Required TextChoices value of `low`, `normal`, or `high`. |
+| `detected_language` | `en`, `fr`, or `und` when detected. NULL identifies analyses with no recorded detection. |
 | `confidence` | Optional FloatField. Accepts NULL or a finite value from 0 to 1 inclusive. This is an uncalibrated score. |
 | `reason` | Optional TextField, represented by an empty string when omitted. |
 | `model_name` | Required CharField, up to 200 characters, with a non-whitespace character. Stores a provider/model identifier. |
@@ -120,6 +121,7 @@ A proposed reply associated with a message. One message can have several proposa
 | `message` | Required foreign key to Message. |
 | `content` | Required TextField with at least one non-whitespace character. Model validation limits it to 10,000 characters. |
 | `status` | Required TextChoices value of `pending`, `approved`, or `rejected`. Defaults to `pending`. |
+| `language` | The original draft generation target, `en` or `fr`. NULL identifies historical drafts without a recorded target. |
 | `source_references` | Internal JSON array of ranked document UUID and zero-based passage position pairs supplied for the original draft. Existing drafts and evidence-free drafts have an empty array. |
 | `reviewed_by` | Optional foreign key to the configured Django user model. Its database type follows that model's primary key. It is the built-in integer key in the current project. |
 | `reviewed_at` | Optional timezone-aware DateTimeField. |
@@ -137,6 +139,8 @@ draft.save()
 ## Analysis jobs and stage executions
 
 `AnalysisJob` records the target, requesting user, status, and timestamps for the background workflow. It can reference its saved analysis and draft. A partial unique index permits only one queued or running job per message. The database checks that terminal statuses have completion timestamps, and that failures carry an error code.
+
+`requested_language` stores the winning submission's optional `en` or `fr` override. NULL selects automatic detection. The migration marks earlier jobs internally as `legacy` to preserve their original English reply target and quota reservation.
 
 `AIStageExecution` uses an internal integer ID and a unique job-and-stage key. It stores elapsed milliseconds, a recording timestamp, optionally available provider identifiers and token counts, and safe failure information. Job deletion cascades to the execution rows. Prompts, message contents, candidate drafts, and exception text are kept outside these rows. See the [execution tracking contract](ai-pipeline.md#execution-and-usage-records).
 

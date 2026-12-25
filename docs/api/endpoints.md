@@ -208,9 +208,9 @@ Content-Type: application/json
 
 ## Analyze a customer message
 
-`POST /api/conversations/{conversation_id}/messages/{message_id}/analysis/` queues the workflow for a stored customer-authored message in the named conversation. Use an authenticated session and a fresh CSRF token. Omit the body or send the JSON object `{}`. The worker supplies the message text, bounded earlier turns, and workflow defaults. See the [context selection rules](../architecture/ai-pipeline.md#conversation-history).
+`POST /api/conversations/{conversation_id}/messages/{message_id}/analysis/` queues the workflow for a stored customer-authored message in the named conversation. Use an authenticated session and a fresh CSRF token. Omit the body or send `{}` for automatic reply language selection. Send `{"language":"en"}` or `{"language":"fr"}` to choose a reply language. Other fields, null, and unrecognized values return `400`. The worker supplies the stored message text and bounded earlier turns. See the [language selection policy](../architecture/ai-pipeline.md#reply-language).
 
-An accepted submission returns `202` with a job object and a relative `Location` header. An active job for the same message is reused. After analysis has been saved, the same POST returns `200` with the existing `analysis` and `"draft": null`. Poll the original job to retrieve its own result.
+An accepted submission returns `202` with a job object and a relative `Location` header. An active job for the same message is reused with its original language choice. After analysis has been saved, the same POST returns `200` with the existing `analysis` and `"draft": null`. Poll the original job to retrieve its own result.
 
 New jobs are subject to shared PostgreSQL-backed per-user and application-wide request and output-token budgets. A limit response is `429` with a sanitized `code` (`analysis_rate_limit_exceeded` or `analysis_budget_exhausted`) and a `Retry-After` header. The retry time refers to the next UTC minute for a per-minute limit or the next UTC day for daily budgets. Invalid LLM retry/output configuration fails closed with `503` and code `analysis_limits_unavailable`. Reusing an existing job, returning a saved analysis, and polling an accepted job do not consume new quota. See the [AI workflow limit policy](../architecture/ai-pipeline.md#endpoint-and-persistence).
 
@@ -230,16 +230,20 @@ New jobs are subject to shared PostgreSQL-backed per-user and application-wide r
     "category": "shipping",
     "sentiment": "neutral",
     "urgency": "normal",
-    "confidence": null
+    "confidence": null,
+    "detected_language": "en"
   },
   "draft": {
     "id": "83f6545f-13ab-4709-a133-8f5086c1b3cf",
     "text": "Could you share your order reference so we can check?",
     "status": "pending",
-    "requires_human_review": true
+    "requires_human_review": true,
+    "language": "en"
   }
 }
 ```
+
+The analysis's `detected_language` is `en`, `fr`, `und` (unknown), or null when detection was not recorded. The draft's `language` records the generation target and is `en`, `fr`, or null for historical drafts without a recorded target.
 
 The statuses are `queued`, `running`, `succeeded`, and `failed`. Queued or running jobs have null results. A failed job has null results and a safe `error_code`. Examples include `draft_withheld`, `target_changed`, `invalid_target`, `invalid_output`, `configuration`, `provider_unavailable`, `timeout`, `worker_timeout`, and `internal`. Failed jobs stay available for polling. A new authorized POST can queue another attempt. Deleting the message removes the job.
 
@@ -257,7 +261,7 @@ Responses are private and uncached. The submission endpoint supports POST and th
 
 ## Edit and review a draft
 
-Use `/api/conversations/{conversation_id}/messages/{message_id}/drafts/` as the draft collection. GET returns a paginated list ordered newest first. GET on `{draft_id}/` returns one draft from that message. The representation contains `id`, `message_id`, `text`, `status`, `requires_human_review`, `created_at`, `updated_at`, and nullable `reviewed_by_id` and `reviewed_at` fields.
+Use `/api/conversations/{conversation_id}/messages/{message_id}/drafts/` as the draft collection. GET returns a paginated list ordered newest first. GET on `{draft_id}/` returns one draft from that message. The representation contains `id`, `message_id`, `text`, `status`, `requires_human_review`, `created_at`, `updated_at`, and nullable `language`, `reviewed_by_id`, and `reviewed_at` fields. The generation language is read-only and stays associated with the draft through human edits and review.
 
 PATCH a pending draft with `text` and the last observed `updated_at` value as `expected_updated_at`. The server preserves text whitespace and requires nonblank content of at most 10,000 characters.
 

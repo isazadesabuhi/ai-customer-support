@@ -9,6 +9,7 @@ import {
   getAnalysisJob,
   submitMessageAnalysis,
 } from '@/lib/analysis-api';
+import { DraftLanguage, draftLanguageLabel, isDraftLanguage } from '@/lib/support-languages';
 
 type Props = {
   conversationId: string;
@@ -40,7 +41,13 @@ function messageFor(code: string | null): string {
   return 'Analysis could not be completed. You can retry when the message is eligible.';
 }
 
-function Labels({ analysis }: { analysis: AnalysisLabels }) {
+function Labels({
+  analysis,
+  draftLanguage,
+}: {
+  analysis: AnalysisLabels;
+  draftLanguage?: DraftLanguage | null;
+}) {
   return (
     <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
       <div>
@@ -55,6 +62,20 @@ function Labels({ analysis }: { analysis: AnalysisLabels }) {
         <dt className="font-medium text-slate-600">Urgency</dt>
         <dd>{analysis.urgency}</dd>
       </div>
+      <div>
+        <dt className="font-medium text-slate-600">Detected language</dt>
+        <dd>
+          {analysis.detected_language === 'und'
+            ? 'Unknown'
+            : draftLanguageLabel(analysis.detected_language)}
+        </dd>
+      </div>
+      {draftLanguage !== undefined && (
+        <div>
+          <dt className="font-medium text-slate-600">Draft language</dt>
+          <dd>{draftLanguageLabel(draftLanguage)}</dd>
+        </div>
+      )}
     </dl>
   );
 }
@@ -71,10 +92,16 @@ export function AiAnalysisPanel({
   const [existing, setExisting] = useState<AnalysisLabels | null>(null);
   const [error, setError] = useState('');
   const [pollAttempt, setPollAttempt] = useState(0);
+  const [language, setLanguage] = useState<DraftLanguage | undefined>();
   const requestLock = useRef(false);
   const submissionController = useRef<AbortController | null>(null);
   const pollingJobId = job?.id;
   const pollingJobStatus = job?.status;
+  const canRetryJob =
+    phase === 'failed' &&
+    ['provider_unavailable', 'timeout', 'worker_timeout', 'internal'].includes(
+      job?.error_code ?? '',
+    );
 
   useEffect(() => {
     return () => {
@@ -173,7 +200,12 @@ export function AiAnalysisPanel({
     setJob(null);
     setExisting(null);
     try {
-      const result = await submitMessageAnalysis(conversationId, messageId, controller.signal);
+      const result = await submitMessageAnalysis(
+        conversationId,
+        messageId,
+        controller.signal,
+        language,
+      );
       if (controller.signal.aborted) return;
       if (result.kind === 'existing') {
         setExisting(result.analysis);
@@ -248,6 +280,23 @@ export function AiAnalysisPanel({
       aria-busy={phase === 'submitting' || phase === 'polling'}
     >
       <h4 className="font-semibold text-slate-900">AI analysis</h4>
+      {(phase === 'idle' || canRetryJob || (phase === 'error' && !job)) && (
+        <label className="mt-2 flex w-fit flex-col text-sm font-medium text-slate-700">
+          Reply language
+          <select
+            value={language ?? ''}
+            onChange={(event) => {
+              const value = event.target.value;
+              setLanguage(isDraftLanguage(value) ? value : undefined);
+            }}
+            className="mt-1 min-h-11 rounded-md border border-slate-400 bg-white px-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+          >
+            <option value="">Automatic</option>
+            <option value="en">English</option>
+            <option value="fr">French</option>
+          </select>
+        </label>
+      )}
       {phase === 'idle' && (
         <button
           type="button"
@@ -271,7 +320,10 @@ export function AiAnalysisPanel({
             Analysis complete.{' '}
             {job.draft ? 'A draft is available for human review.' : 'No draft is available.'}
           </p>
-          <Labels analysis={job.analysis} />
+          <Labels
+            analysis={job.analysis}
+            draftLanguage={job.draft ? (job.draft.language ?? null) : undefined}
+          />
         </>
       )}
       {phase === 'existing' && existing && (
@@ -285,18 +337,15 @@ export function AiAnalysisPanel({
       {phase === 'failed' && (
         <div role="alert" className="mt-2 text-sm text-rose-900">
           <p>{messageFor(job?.error_code ?? null)}</p>
-          {job?.error_code &&
-            ['provider_unavailable', 'timeout', 'worker_timeout', 'internal'].includes(
-              job.error_code,
-            ) && (
-              <button
-                type="button"
-                onClick={startAnalysis}
-                className="mt-2 rounded-md border border-rose-800 px-3 py-2 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-              >
-                Start a new analysis attempt
-              </button>
-            )}
+          {canRetryJob && (
+            <button
+              type="button"
+              onClick={startAnalysis}
+              className="mt-2 rounded-md border border-rose-800 px-3 py-2 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            >
+              Start a new analysis attempt
+            </button>
+          )}
         </div>
       )}
       {phase === 'expired' && (

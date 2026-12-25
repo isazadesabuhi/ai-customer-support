@@ -266,6 +266,15 @@ class Message(models.Model):
         return f"{self.sender} message {self.pk}"
 
 
+REPLY_LANGUAGE_CHOICES = (("en", "English"), ("fr", "French"))
+DETECTED_LANGUAGE_CHOICES = (*REPLY_LANGUAGE_CHOICES, ("und", "Unknown"))
+LEGACY_REPLY_LANGUAGE = "legacy"
+JOB_REPLY_LANGUAGE_CHOICES = (
+    *REPLY_LANGUAGE_CHOICES,
+    (LEGACY_REPLY_LANGUAGE, "Legacy English"),
+)
+
+
 class AIAnalysis(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     message = models.OneToOneField(
@@ -274,6 +283,9 @@ class AIAnalysis(models.Model):
     category = models.CharField(max_length=8, choices=AnalysisCategory.choices)
     sentiment = models.CharField(max_length=8, choices=Sentiment.choices)
     urgency = models.CharField(max_length=6, choices=Urgency.choices)
+    detected_language = models.CharField(
+        max_length=3, choices=DETECTED_LANGUAGE_CHOICES, null=True, blank=True
+    )
     confidence = models.FloatField(
         null=True, blank=True, validators=[validate_confidence]
     )
@@ -283,6 +295,10 @@ class AIAnalysis(models.Model):
 
     class Meta:
         constraints = [
+            models.CheckConstraint(
+                condition=models.Q(detected_language__in=["en", "fr", "und"]),
+                name="support_analysis_language_valid",
+            ),
             models.CheckConstraint(
                 condition=models.Q(category__in=AnalysisCategory.values),
                 name="support_analysis_category_valid",
@@ -337,6 +353,9 @@ class DraftResponse(models.Model):
     status = models.CharField(
         max_length=8, choices=DraftStatus.choices, default=DraftStatus.PENDING
     )
+    language = models.CharField(
+        max_length=2, choices=REPLY_LANGUAGE_CHOICES, null=True, blank=True
+    )
     source_references = models.JSONField(default=list, blank=True, editable=False)
     reviewed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -364,6 +383,10 @@ class DraftResponse(models.Model):
             ),
         ]
         constraints = [
+            models.CheckConstraint(
+                condition=models.Q(language__in=["en", "fr"]),
+                name="support_draft_language_valid",
+            ),
             models.CheckConstraint(
                 condition=models.Q(content__regex=r"\S"),
                 name="support_draft_content_nonblank",
@@ -407,6 +430,9 @@ class AnalysisJob(models.Model):
     requested_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, editable=False
     )
+    requested_language = models.CharField(
+        max_length=6, choices=JOB_REPLY_LANGUAGE_CHOICES, null=True, blank=True
+    )
     status = models.CharField(
         max_length=9,
         choices=AnalysisJobStatus.choices,
@@ -431,6 +457,10 @@ class AnalysisJob(models.Model):
             ),
         ]
         constraints = [
+            models.CheckConstraint(
+                condition=models.Q(requested_language__in=["en", "fr", "legacy"]),
+                name="support_job_language_valid",
+            ),
             models.UniqueConstraint(
                 fields=["message"],
                 condition=models.Q(

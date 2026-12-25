@@ -10,6 +10,8 @@ The shared HTTP application selects a PostgreSQL database from an explicit hostn
 4. Route the frontend and `/api/` through the same HTTPS origin for each company. Build the frontend with `NEXT_PUBLIC_API_BASE_URL=/api`. Configure the trusted proxy to preserve and validate the incoming `Host`, and forward HTTPS information according to the existing proxy settings. Limit direct API listener access to that proxy.
 5. Start one or more analysis workers per company using the standalone environment for that database. Leave `SUPPORT_WORKSPACE_DATABASES` unset in each worker and use that company's provider credentials and `AI_DRAFT_KNOWLEDGE_DOCUMENT_IDS` approval list. Keep the worker's request timeout, transport retries and output-token settings compatible with the shared API's quota reservations. Quota counters are stored in the company database.
 
+Use the same `AI_DRAFT_DEFAULT_LANGUAGE` setting across a company's workers. It accepts `en` or `fr` and defaults to `en` when unset. Other workspaces can use a different fallback. Worker startup rejects an invalid value.
+
 The following JSON is the shape of the secret value. Supply actual database passwords through the secret manager. `DB_SSLMODE` uses the ordinary Django database setting rules.
 
 ```json

@@ -33,6 +33,7 @@ def monitoring_snapshot(*, now=None) -> dict:
 
     stages = {}
     stage_names = (
+        WorkflowStage.LANGUAGE_DETECTION.value,
         WorkflowStage.CLASSIFICATION.value,
         WorkflowStage.SENTIMENT_URGENCY.value,
         WorkflowStage.DRAFT_GENERATION.value,

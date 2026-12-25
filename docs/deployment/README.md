@@ -234,6 +234,8 @@ The application limits approved-origin traffic to 1,500 requests per workspace, 
 
 The server uses the direct peer by default. If a privately reachable reverse proxy must pass the browser's address, set `CHAT_TRUSTED_PROXIES` to its exact IP address or comma-delimited addresses and configure it to overwrite `X-Real-IP` with exactly one client address. Other forwarding headers are ignored for these limits. Run `python manage.py prune_chat_limits` daily per standalone workspace to remove counters older than two days. [MDN guidance on trusted forwarding headers](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Forwarded-For)
 
+For a resolved email ticket, use **Create feedback link** and share it with the customer through an approved email reply. Treat the link as a customer credential. Host the feedback page on the workspace frontend and use the same API host mapping as the inbox. Resolved chats can present an optional rating in the widget while the visitor session remains active. **Chatbot analytics** shows email and chat response rates and CSAT separately.
+
 ## Deployment prerequisites and limitations
 
 - TASK-001's Node.js 24 runtime is exercised by hosted CI. Its outstanding

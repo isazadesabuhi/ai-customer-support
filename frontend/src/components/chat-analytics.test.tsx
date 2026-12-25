@@ -39,6 +39,29 @@ test('switches periods and distinguishes unanswered chats and empty denominators
   expect(fetcher.mock.calls[1][0]).toMatch(/days=7$/);
 });
 
+test('shows CSAT and invitation response rate as separate measures', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(
+      Response.json({
+        ...data(30),
+        feedback: {
+          chat: {
+            response_rate: { numerator: 1, denominator: 2, percent: 50 },
+            csat: { numerator: 1, denominator: 1, percent: 100 },
+          },
+          email: { response_rate: none, csat: none },
+        },
+      }),
+    ),
+  );
+  render(<ChatAnalyticsPanel onSessionExpired={vi.fn()} />);
+  expect(await screen.findByRole('heading', { name: 'Chat feedback' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Email feedback' })).toBeVisible();
+  expect(screen.getByText('100% (1 of 1)')).toBeVisible();
+  expect(screen.getAllByText('CSAT (ratings of 4 or 5)')).toHaveLength(2);
+});
+
 test('rejects a rate with an inconsistent numerator', async () => {
   vi.stubGlobal(
     'fetch',

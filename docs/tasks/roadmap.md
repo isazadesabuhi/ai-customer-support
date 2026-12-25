@@ -111,7 +111,7 @@ The [TASK-012 through TASK-018 audit](progress.md#task-012-through-task-018-audi
 | [TASK-051](TASK-051.md) | Implement real-time messaging and human takeover. | Completed |
 | [TASK-052](TASK-052.md) | Harden chatbot security, domain restrictions, and abuse prevention. | Completed |
 | [TASK-053](TASK-053.md) | Build chatbot analytics. | Completed |
-| TASK-072 | Implement customer satisfaction feedback and reporting. | Not Started |
+| [TASK-072](TASK-072.md) | Implement customer satisfaction feedback and reporting. | Completed |
 
 ## Phase 10 — Business Integrations
 

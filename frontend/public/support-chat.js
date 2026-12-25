@@ -61,6 +61,21 @@
     'This chat is closed.': 'Cette conversation est terminée.',
     'An agent is unavailable right now.': 'Aucun agent n’est disponible pour le moment.',
     'Live updates are retrying.': 'Reconnexion pour actualiser les messages.',
+    'How satisfied were you with your support?':
+      'Dans quelle mesure êtes-vous satisfait de l’assistance ?',
+    'Select a rating': 'Choisissez une note',
+    '1 · Very dissatisfied': '1 · Très insatisfait',
+    '2 · Dissatisfied': '2 · Insatisfait',
+    '3 · Neutral': '3 · Neutre',
+    '4 · Satisfied': '4 · Satisfait',
+    '5 · Very satisfied': '5 · Très satisfait',
+    'Comment (optional)': 'Commentaire (facultatif)',
+    'Send feedback': 'Envoyer mon avis',
+    'Thank you for sharing your feedback.': 'Merci pour votre avis.',
+    'Could not confirm your feedback. Please try again.':
+      'Impossible de confirmer votre avis. Veuillez réessayer.',
+    'This feedback invitation is no longer available.':
+      'Cette invitation à donner votre avis n’est plus disponible.',
   };
 
   function mount() {
@@ -137,6 +152,17 @@
       element('button', 'Verify', { type: 'submit' }),
     );
     verification.append(element('summary', 'Verify your identity'), reference, proofForm);
+    const feedbackForm = element('form', '', {
+      class: 'feedback',
+      'aria-label': 'Customer feedback',
+    });
+    const ratingLabel = element('label', '', { for: 'chat-rating' });
+    const rating = element('select', '', { id: 'chat-rating', required: '' });
+    const commentLabel = element('label', '', { for: 'chat-comment' });
+    const comment = element('textarea', '', { id: 'chat-comment', maxlength: '1000', rows: '2' });
+    const sendFeedback = element('button', '', { type: 'submit' });
+    const feedbackNotice = element('p', '', { role: 'status' });
+    feedbackForm.append(ratingLabel, rating, commentLabel, comment, sendFeedback);
     panel.append(
       top,
       welcome,
@@ -150,6 +176,8 @@
       identity,
       handoffNotice,
       verification,
+      feedbackForm,
+      feedbackNotice,
     );
     shadow.append(style, launch, panel);
 
@@ -166,6 +194,10 @@
     let pollTimer;
     let pollDelay = 2500;
     let retryDeadline = 0;
+    let feedbackAvailable = false;
+    let feedbackSubmitted = false;
+    let feedbackProof;
+    let feedbackRequest;
     const shownIds = new Set();
     const t = (value) => (language === 'fr' ? (french[value] ?? value) : value);
 
@@ -188,6 +220,21 @@
       proofForm.querySelector('label').textContent = t('Verification code');
       proofForm.querySelector('button').textContent = t('Verify');
       identity.textContent = verified ? t('Identity verified.') : '';
+      ratingLabel.textContent = t('How satisfied were you with your support?');
+      commentLabel.textContent = t('Comment (optional)');
+      sendFeedback.textContent = t('Send feedback');
+      const selectedRating = rating.value;
+      rating.replaceChildren(
+        ...[
+          'Select a rating',
+          '1 · Very dissatisfied',
+          '2 · Dissatisfied',
+          '3 · Neutral',
+          '4 · Satisfied',
+          '5 · Very satisfied',
+        ].map((text, index) => element('option', t(text), { value: index ? String(index) : '' })),
+      );
+      rating.value = selectedRating;
     }
 
     function applyConfig(value) {
@@ -224,6 +271,8 @@
       refresh.hidden = end.hidden = !connected;
       form.hidden = !connected || delivery.state === 'closed';
       handoff.hidden = !connected || !delivery.available;
+      feedbackForm.hidden = !connected || !feedbackAvailable || feedbackSubmitted;
+      if (feedbackSubmitted) feedbackNotice.textContent = t('Thank you for sharing your feedback.');
       const notice = t(
         {
           waiting: 'Waiting for an agent.',
@@ -243,6 +292,9 @@
         send,
         proof,
         languageSelect,
+        rating,
+        comment,
+        sendFeedback,
         ...proofForm.querySelectorAll('button'),
       ]) {
         control.disabled = busy;
@@ -261,6 +313,11 @@
       deliveryRevision += 1;
       retryDeadline = 0;
       identity.textContent = '';
+      feedbackNotice.textContent = '';
+      comment.value = '';
+      rating.value = '';
+      feedbackAvailable = feedbackSubmitted = false;
+      feedbackProof = feedbackRequest = undefined;
       reference.textContent = '';
       text.value = proof.value = '';
       transcript.replaceChildren();
@@ -297,6 +354,10 @@
           throw new Error('This verification code is invalid or expired.');
         if (response.status === 409 && path === 'handoff/')
           throw new Error('An agent is unavailable right now.');
+        if (response.status === 404 && path === 'feedback/') {
+          feedbackProof = undefined;
+          throw new Error('This feedback invitation is no longer available.');
+        }
         if (!response.ok) throw new Error('The chat request could not be completed.');
         return response.status === 204 ? null : await response.json();
       } finally {
@@ -331,6 +392,38 @@
       }
     }
 
+    function ensureFeedbackToken() {
+      if (feedbackProof) return Promise.resolve(feedbackProof);
+      if (feedbackRequest) return feedbackRequest;
+      const expectedToken = token;
+      const pendingRequest = request('feedback-token/', 'POST', {})
+        .then((result) => {
+          if (
+            token !== expectedToken ||
+            !feedbackAvailable ||
+            !/^[\w-]{43}$/.test(result?.proof ?? '')
+          )
+            throw new Error('Could not confirm your feedback. Please try again.');
+          feedbackProof = result.proof;
+          return feedbackProof;
+        })
+        .finally(() => {
+          if (feedbackRequest === pendingRequest) feedbackRequest = undefined;
+        });
+      feedbackRequest = pendingRequest;
+      return pendingRequest;
+    }
+
+    function updateFeedback(data) {
+      const available = data?.available === true;
+      const firstOffer = available && !feedbackAvailable;
+      feedbackAvailable = available;
+      feedbackSubmitted = data?.submitted === true || feedbackSubmitted;
+      if (!available) feedbackProof = undefined;
+      if (firstOffer && !feedbackSubmitted) void ensureFeedbackToken().catch(() => {});
+      controls();
+    }
+
     async function readHistory(expectedToken) {
       for (let page = 0; page < 10; page += 1) {
         const observedRevision = deliveryRevision;
@@ -339,6 +432,7 @@
         if (!Array.isArray(result?.results) || !/^\d{1,19}$/.test(result.cursor))
           throw new Error('Messages could not be read. Refresh to try again.');
         if (deliveryRevision === observedRevision) updateHandoff(result.handoff);
+        updateFeedback(result.feedback);
         if (typeof result.verified === 'boolean' && result.verified !== verified) {
           verified = result.verified;
           applyLanguage();
@@ -368,14 +462,7 @@
 
     function schedulePoll() {
       clearTimeout(pollTimer);
-      if (
-        !host.isConnected ||
-        !token ||
-        panel.hidden ||
-        document.hidden ||
-        delivery.state === 'closed'
-      )
-        return;
+      if (!host.isConnected || !token || panel.hidden || document.hidden) return;
       pollTimer = setTimeout(
         async () => {
           if (!host.isConnected || !token || panel.hidden || document.hidden) return;
@@ -392,7 +479,7 @@
           }
           schedulePoll();
         },
-        Math.max(pollDelay, retryDeadline - Date.now()),
+        Math.max(delivery.state === 'closed' ? 10000 : pollDelay, retryDeadline - Date.now()),
       );
     }
 
@@ -513,6 +600,22 @@
       }, 'Could not verify your identity. Try again.');
     });
     controls();
+    feedbackForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (!feedbackAvailable || feedbackSubmitted || !rating.value || busy) return;
+      void perform(async () => {
+        const proof = await ensureFeedbackToken();
+        await request('feedback/', 'POST', {
+          proof,
+          rating: Number(rating.value),
+          comment: comment.value,
+        });
+        feedbackProof = undefined;
+        feedbackSubmitted = true;
+        comment.value = '';
+      }, 'Could not confirm your feedback. Please try again.');
+    });
+    applyLanguage();
     const configRequest = request('config/')
       .then(applyConfig)
       .catch(() => {});

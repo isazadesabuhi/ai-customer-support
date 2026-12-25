@@ -80,6 +80,7 @@ from .customer_profiles import (
 from .dashboard import support_dashboard
 from .document_ingestion import KnowledgeDocumentUploadParser, ingest_document
 from .document_search import search_documents
+from .feedback import feedback_state, issue_feedback
 from .knowledge_management import (
     StaleKnowledgeDocument,
     managed_documents,
@@ -89,6 +90,7 @@ from .models import (
     AnalysisJob,
     ChatSession,
     ChatWidget,
+    CommunicationChannel,
     Conversation,
     Customer,
     DraftResponse,
@@ -487,6 +489,34 @@ class ConversationDetailView(SupportAPIView, generics.RetrieveAPIView):
     support_permissions = {"GET": (VIEW_CONVERSATION,)}
     queryset = Conversation.objects.select_related("customer", "chatsession")
     serializer_class = ConversationSerializer
+
+
+class StaffFeedbackView(SupportAPIView):
+    support_permissions = {
+        "GET": (VIEW_CONVERSATION, VIEW_MESSAGE, ADD_MESSAGE),
+        "POST": (VIEW_CONVERSATION, VIEW_MESSAGE, ADD_MESSAGE),
+    }
+
+    def _email_ticket(self, pk):
+        ticket = generics.get_object_or_404(
+            Conversation, pk=pk, channel=CommunicationChannel.EMAIL
+        )
+        self.check_object_permissions(self.request, ticket)
+        return ticket
+
+    def get(self, request, pk):
+        return Response(feedback_state(self._email_ticket(pk)))
+
+    def post(self, request, pk):
+        ticket = self._email_ticket(pk)
+        if request.data:
+            raise ValidationError({"detail": "This request takes no fields."})
+        try:
+            return Response(
+                issue_feedback(ticket.pk, CommunicationChannel.EMAIL), status=201
+            )
+        except ChatError as error:
+            return Response({"code": error.code}, status=error.status)
 
 
 class StaffChatView(SupportAPIView):

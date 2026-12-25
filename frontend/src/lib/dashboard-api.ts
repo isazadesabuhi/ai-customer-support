@@ -16,6 +16,7 @@ export type ChatAnalytics = {
   containment_rate: Rate;
   first_reply_time: Duration;
   automatic: { pending: number; completed: number; skipped: number; fallback_rate: Rate };
+  feedback?: Record<'chat' | 'email', { response_rate: Rate; csat: Rate }>;
 };
 
 export type Dashboard = {
@@ -156,6 +157,14 @@ function rate(value: unknown): Rate {
   return { numerator, denominator, percent: data.percent };
 }
 
+function feedbackRates(value: unknown) {
+  const data = record(value);
+  const result = { response_rate: rate(data.response_rate), csat: rate(data.csat) };
+  if (result.csat.denominator !== result.response_rate.numerator)
+    throw new DashboardError('invalid_response');
+  return result;
+}
+
 export async function getChatAnalytics(
   days: ChatReportDays,
   signal: AbortSignal,
@@ -180,6 +189,7 @@ export async function getChatAnalytics(
     if (period.days !== days || Date.parse(end) - Date.parse(start) !== days * 86400000)
       throw new DashboardError('invalid_response');
     const automatic = record(data.automatic);
+    const feedback = data.feedback === undefined ? undefined : record(data.feedback);
     const result = {
       period: { start, end, days },
       sessions: count(data.sessions),
@@ -197,6 +207,9 @@ export async function getChatAnalytics(
         skipped: count(automatic.skipped),
         fallback_rate: rate(automatic.fallback_rate),
       },
+      ...(feedback && {
+        feedback: { chat: feedbackRates(feedback.chat), email: feedbackRates(feedback.email) },
+      }),
     };
     if (
       result.resolved > result.chats ||

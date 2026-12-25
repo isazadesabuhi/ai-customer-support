@@ -2,6 +2,7 @@ from django.urls import path
 
 from .chat_views import CHAT_METHODS, chat_api
 from .email_webhooks import postmark_delivery, postmark_inbound
+from .feedback_views import customer_feedback
 from .views import (
     AnalysisJobView,
     AutomationSettingsView,
@@ -25,6 +26,7 @@ from .views import (
     MessageDraftReviewView,
     MessageDraftSendView,
     StaffChatView,
+    StaffFeedbackView,
     SupportDashboardView,
     TicketEventsView,
     TicketWorkflowView,
@@ -34,6 +36,12 @@ app_name = "support"
 
 # DRF validates UUID lookups after permission checks and returns JSON 404s.
 urlpatterns = [
+    path("customer-feedback/", customer_feedback, name="customer-feedback"),
+    path(
+        "conversations/<uuid:pk>/feedback/",
+        StaffFeedbackView.as_view(),
+        name="staff-feedback",
+    ),
     path("chat-analytics/", ChatAnalyticsView.as_view(), name="chat-analytics"),
     path("conversations/<uuid:pk>/chat/", StaffChatView.as_view(), name="staff-chat"),
     path("chat-settings/", ChatSettingsListView.as_view(), name="chat-settings-list"),

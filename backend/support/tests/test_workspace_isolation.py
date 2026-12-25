@@ -215,6 +215,37 @@ def test_chat_analytics_reads_only_selected_workspace(companies):
     assert companies[BETA][0].get(url).json()["sessions"] == 0
 
 
+def test_email_feedback_proof_cannot_cross_workspaces(companies, django_user_model):
+    from support.feedback import issue_feedback
+    from support.ticket_workflow import change_ticket
+
+    with workspace_scope(HOSTS[ALPHA]):
+        base = companies[ALPHA][1]
+        ticket = Conversation.objects.create(
+            customer=base.customer,
+            subject="Email",
+            channel="email",
+            channel_account="support@example.test",
+            external_thread_id="test-feedback",
+        )
+        change_ticket(
+            ticket.pk,
+            actor=django_user_model.objects.get(pk=21),
+            action="resolve",
+            expected_updated_at=ticket.updated_at,
+        )
+        proof = issue_feedback(ticket.pk, "email")["proof"]
+    url = reverse("support:customer-feedback")
+    for host, expected in ((BETA, 404), (ALPHA, 201)):
+        response = APIClient(HTTP_HOST=host, enforce_csrf_checks=True).post(
+            url,
+            {"proof": proof, "rating": 4},
+            format="json",
+            HTTP_ORIGIN=f"http://{host}",
+        )
+        assert response.status_code == expected
+
+
 def test_customer_directory_and_profile_are_scoped(companies):
     alpha, alpha_conversation, _, _ = companies[ALPHA]
     beta, _, _, beta_csrf = companies[BETA]

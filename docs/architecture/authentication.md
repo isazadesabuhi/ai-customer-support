@@ -48,6 +48,16 @@ Run `python manage.py provision_support_roles` after `migrate`. Django installs 
 
 If a user belongs to both groups, the profile reports `support_manager`. An active superuser is explicitly eligible and reports `superuser`. The profile lists the supported permission codes the current account holds. Unassigned users, including ordinary staff, are denied even if they have direct grants. The group assignments never set `is_staff`, and the built-in staff flag does not determine support access. Individual endpoints still require their mapped permissions. A nested route checks the parent conversation and scopes messages to it. All authorized roles share the single-company dataset.
 
+## Verified customer lookup
+
+The internal lookup service requires a live Django session carrying a customer lookup grant and an active `CustomerAccountLink`. An operator provisions the one-to-one link only after verifying ownership through an authoritative account record. An email match, a submitted order number, and an existing conversation cannot establish this link. Support-role accounts, Django staff, and superusers are ineligible even if a link exists.
+
+The trusted customer sign-in flow calls `grant_customer_lookup_session(request)` after authenticating and signing in the account with Django. Django stores the grant in the server-side session and binds it to the verified link and customer. Existing staff sign-in does not issue this grant. Relinking requires a fresh customer sign-in.
+
+Call `support.customer_lookup.lookup_customer(request)` with a Django request processed by session middleware to read the linked customer's display name. Call `lookup_order(request, reference)` to read the status and source timestamp for one exact reference within that customer's scope. Both return `None` if they cannot supply facts. Use that result for the same generic fallback regardless of whether a reference is unknown, belongs to another customer, or the source is unavailable. The application rechecks the live session, account and link after the order source returns.
+
+The PostgreSQL source reads trusted records provisioned outside the lookup. A future adapter can implement `OrderSource.lookup(customer_id=..., reference=...)`, which must scope its lookup to the verified owner and translate expected provider errors to `OrderSourceUnavailable`. The service validates the returned owner, reference, status and timestamp before exposing minimal order facts. Keep source records and failure details out of logs. Customer session issuance and public use of this service belong to TASK-047 and TASK-050. See the [lookup data model](data-model.md#verified-customer-lookup).
+
 ## CSRF, cookies, and origins
 
 On unsafe requests Django verifies the CSRF cookie, the `X-CSRFToken` header, and the request origin when present. The login endpoint applies Django’s `csrf_protect` to anonymous requests. DRF Session Authentication enforces CSRF on authenticated writes and logout. The bootstrap endpoint returns the masked token and marks the response private and uncached. JavaScript can keep the token in memory and fetch a fresh one from the bootstrap endpoint after login. [Django CSRF protection](https://docs.djangoproject.com/en/5.2/ref/csrf/) · [DRF Session Authentication](https://www.django-rest-framework.org/api-guide/authentication/#sessionauthentication)

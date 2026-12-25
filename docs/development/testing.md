@@ -197,6 +197,10 @@ Run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tes
 
 From `backend/`, run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_knowledge_documents.py` against isolated PostgreSQL. The tests cover real sessions and CSRF, Manager permissions and revocation, validation and size limits, metadata pagination, retries, competing inserts, and rollback. The database-free ingestion and browser-security suites check bounded reads, truncated uploads, and trusted-origin preflight. Use synthetic documents for local verification.
 
+## Verified customer and order lookups
+
+From `backend/`, run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_customer_lookup.py` against isolated PostgreSQL. The tests use Django-authenticated sessions with synthetic accounts and orders. They cover ownership, overlapping references, unavailable and malformed adapter results, database constraints, expired and revoked sessions, and access that changes during an order lookup. The focused suite uses the PostgreSQL source and injected fake order sources.
+
 ## Analysis-to-review integration
 
 Run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_analysis_review_flow.py` from `backend/`. The integration test uses authenticated API requests and the real worker with a fake LLM client. It covers queued submission, stage failure, safety withholding, rollback on a stage-recording failure, and a passing draft that an agent edits and a reviewer finalizes after refreshing a stale revision. Related API tests exercise late workers with and without an expiry sweep and prove that an expired stage records no usage or additional calls.

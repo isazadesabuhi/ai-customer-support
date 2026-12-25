@@ -1,6 +1,7 @@
 import { getCsrfToken, AuthenticationError } from '@/lib/auth-api';
 import { API_BASE_URL } from '@/lib/api-config';
 import { isConversationId } from '@/lib/conversations-api';
+import { DetectedLanguage, DraftLanguage, isDraftLanguage } from '@/lib/support-languages';
 
 export const ANALYSIS_JOB_STATUSES = ['queued', 'running', 'succeeded', 'failed'] as const;
 export type AnalysisJobStatus = (typeof ANALYSIS_JOB_STATUSES)[number];
@@ -25,6 +26,7 @@ export type AnalysisLabels = {
   sentiment: 'positive' | 'neutral' | 'negative';
   urgency: 'low' | 'normal' | 'high';
   confidence: number | null;
+  detected_language?: DetectedLanguage | null;
 };
 
 export type AnalysisDraftSummary = {
@@ -32,6 +34,7 @@ export type AnalysisDraftSummary = {
   text: string;
   status: 'pending' | 'approved' | 'rejected';
   requires_human_review: boolean;
+  language?: DraftLanguage | null;
 };
 
 export type AnalysisJob = {
@@ -99,6 +102,9 @@ function validateAnalysis(value: unknown, expectedMessageId: string): AnalysisLa
     ) ||
     !['positive', 'neutral', 'negative'].includes(String(value.sentiment)) ||
     !['low', 'normal', 'high'].includes(String(value.urgency)) ||
+    (value.detected_language != null &&
+      value.detected_language !== 'und' &&
+      !isDraftLanguage(value.detected_language)) ||
     !(
       value.confidence === null ||
       (typeof value.confidence === 'number' &&
@@ -116,6 +122,7 @@ function validateAnalysis(value: unknown, expectedMessageId: string): AnalysisLa
     sentiment: value.sentiment as AnalysisLabels['sentiment'],
     urgency: value.urgency as AnalysisLabels['urgency'],
     confidence: value.confidence,
+    ...(value.detected_language !== undefined && { detected_language: value.detected_language }),
   };
 }
 
@@ -125,6 +132,7 @@ function validateDraft(value: unknown): AnalysisDraftSummary {
     !uuid(value.id) ||
     typeof value.text !== 'string' ||
     !value.text.trim() ||
+    (value.language != null && !isDraftLanguage(value.language)) ||
     (value.status !== 'pending' && value.status !== 'approved' && value.status !== 'rejected') ||
     typeof value.requires_human_review !== 'boolean' ||
     value.requires_human_review !== (value.status === 'pending')
@@ -136,6 +144,7 @@ function validateDraft(value: unknown): AnalysisDraftSummary {
     text: value.text,
     status: value.status,
     requires_human_review: value.requires_human_review,
+    ...(value.language !== undefined && { language: value.language }),
   };
 }
 
@@ -248,6 +257,7 @@ export async function submitMessageAnalysis(
   conversationId: string,
   messageId: string,
   signal?: AbortSignal,
+  language?: DraftLanguage,
 ): Promise<AnalysisSubmission> {
   const path = apiPath(conversationId, messageId);
   let csrf: string;
@@ -272,7 +282,7 @@ export async function submitMessageAnalysis(
   const response = await request(`${API_BASE_URL}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
-    body: JSON.stringify({}),
+    body: JSON.stringify(language ? { language } : {}),
     signal,
   });
   if (response.status !== 200 && response.status !== 202) return throwForResponse(response);

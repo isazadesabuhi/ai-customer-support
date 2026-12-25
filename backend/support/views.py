@@ -2,7 +2,7 @@ import logging
 from datetime import timedelta
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import DatabaseError, transaction
+from django.db import DatabaseError
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -29,8 +29,10 @@ from accounts.roles import (
     VIEW_MESSAGE,
     VIEW_MESSAGE_DRAFT_PERMISSIONS,
 )
+from ai.languages import LANGUAGES
 from config.api import api_exception_handler
 from config.observability import emit_event
+from config.workspace import workspace_atomic
 
 from .analysis import InvalidAnalysisTarget, MessageAnalysisResult
 from .analysis_jobs import enqueue_analysis
@@ -205,13 +207,19 @@ class MessageAnalysisView(MessageTargetAPIView):
     serializer_class = AnalysisJobSerializer
 
     def post(self, request, conversation_id, message_id):
-        if request.data != {}:
+        data = request.data
+        if not isinstance(data, dict) or data.keys() - {"language"}:
             raise ValidationError(
-                {"non_field_errors": ["Provide an empty JSON object or omit the body."]}
+                {"non_field_errors": ["Provide only the optional language field."]}
             )
+        language = data.get("language")
+        if "language" in data and language not in LANGUAGES:
+            raise ValidationError({"language": ["Choose en or fr."]})
         message = self.get_target(conversation_id, message_id)
         try:
-            result = enqueue_analysis(message, requested_by=request.user)
+            result = enqueue_analysis(
+                message, requested_by=request.user, requested_language=language
+            )
         except AnalysisLimitExceeded as error:
             emit_event(
                 logger,
@@ -368,7 +376,7 @@ class MessageDraftDetailView(DraftTargetAPIView):
             ).data
         )
 
-    @transaction.atomic
+    @workspace_atomic
     def patch(self, request, conversation_id, message_id, draft_id):
         inputs = DraftEditSerializer(data=request.data)
         inputs.is_valid(raise_exception=True)
@@ -386,7 +394,7 @@ class MessageDraftReviewView(DraftTargetAPIView):
     review_permissions = (*VIEW_MESSAGE_DRAFT_PERMISSIONS, REVIEW_DRAFT_RESPONSE)
     support_permissions = {"POST": review_permissions, "GET": review_permissions}
 
-    @transaction.atomic
+    @workspace_atomic
     def post(self, request, conversation_id, message_id, draft_id):
         inputs = DraftReviewSerializer(data=request.data)
         inputs.is_valid(raise_exception=True)

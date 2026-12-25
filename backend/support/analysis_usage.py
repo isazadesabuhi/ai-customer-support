@@ -1,11 +1,10 @@
 import logging
 from uuid import UUID
 
-from django.db import transaction
-
 from ai.schemas import valid_model
 from ai.workflow import StageExecution
 from config.observability import emit_event
+from config.workspace import workspace_on_commit
 
 from .models import AIStageExecution
 
@@ -53,7 +52,7 @@ def record_stage_execution(job_id: UUID, event: StageExecution) -> None:
             output_tokens=usage.output_tokens,
             total_tokens=usage.total_tokens,
         )
-    transaction.on_commit(
+    workspace_on_commit(
         lambda: emit_event(
             logger,
             "ai.workflow.stage.failed"

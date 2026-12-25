@@ -42,6 +42,7 @@ test('submits once and renders validated result labels without draft text', asyn
     await screen.findByText('Previously saved analysis. No new draft is available.'),
   ).toBeInTheDocument();
   expect(screen.getByText('shipping')).toBeInTheDocument();
+  expect(screen.getByText('Not recorded')).toBeInTheDocument();
   expect(submit).toHaveBeenCalledOnce();
 });
 
@@ -55,6 +56,11 @@ test('gives repeated analysis controls message-specific names and visible keyboa
     />,
   );
   const button = screen.getByRole('button', { name: 'Analyze customer message 4' });
+  const select = screen.getByRole('combobox', { name: 'Reply language' });
+  expect(select).toHaveValue('');
+  select.focus();
+  expect(select).toHaveFocus();
+  expect(select.className).toContain('focus-visible:outline');
   button.focus();
   expect(button).toHaveFocus();
   expect(button.className).toContain('focus-visible:outline');
@@ -86,18 +92,21 @@ test('does not expose safety candidate text for withheld result', async () => {
   expect(submit).toHaveBeenCalledOnce();
 });
 
-test('polls one known job and renders its successful result', async () => {
-  vi.spyOn(analysisApi, 'submitMessageAnalysis').mockResolvedValue({ kind: 'job', job: running });
+test('submits the selected reply language and displays both languages after polling', async () => {
+  const submit = vi
+    .spyOn(analysisApi, 'submitMessageAnalysis')
+    .mockResolvedValue({ kind: 'job', job: running });
   vi.spyOn(analysisApi, 'getAnalysisJob').mockResolvedValue({
     ...running,
     status: 'succeeded',
     finished_at: '2026-01-02T10:00:02Z',
-    analysis,
+    analysis: { ...analysis, detected_language: 'und' },
     draft: {
       id: '67a8754e-3156-46c9-b205-21e18fe8a42a',
       text: 'private draft text',
       status: 'pending',
       requires_human_review: true,
+      language: 'fr',
     },
   });
   render(
@@ -107,7 +116,16 @@ test('polls one known job and renders its successful result', async () => {
       onSessionExpired={vi.fn()}
     />,
   );
+  fireEvent.change(screen.getByRole('combobox', { name: 'Reply language' }), {
+    target: { value: 'fr' },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Analyze message' }));
+  expect(submit).toHaveBeenCalledWith(
+    '27a8754e-3156-46c9-b205-21e18fe8a42a',
+    messageId,
+    expect.any(AbortSignal),
+    'fr',
+  );
   expect(await screen.findByText('Analysis is processing…')).toBeInTheDocument();
   await waitFor(
     () =>
@@ -116,6 +134,8 @@ test('polls one known job and renders its successful result', async () => {
       ).toBeInTheDocument(),
     { timeout: 2500 },
   );
+  expect(screen.getByText('Unknown')).toBeInTheDocument();
+  expect(screen.getByText('French')).toBeInTheDocument();
   expect(screen.queryByText('private draft text')).not.toBeInTheDocument();
 });
 

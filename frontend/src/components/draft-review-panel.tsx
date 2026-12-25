@@ -9,6 +9,7 @@ import {
   SupportDraft,
   updateDraft,
 } from '@/lib/drafts-api';
+import { draftLanguageLabel } from '@/lib/support-languages';
 
 type Props = {
   conversationId: string;
@@ -190,6 +191,7 @@ export function DraftReviewPanel({
         Status: {draft.status}.{' '}
         {draft.requires_human_review ? 'Human review required.' : 'Review complete.'}
       </p>
+      <p className="text-sm text-slate-700">Draft language: {draftLanguageLabel(draft.language)}</p>
       {draft.reviewed_at && (
         <p className="text-sm text-slate-700">
           Reviewed {formatDate(draft.reviewed_at)}

@@ -1,9 +1,10 @@
 from collections.abc import Mapping
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import transaction
 from rest_framework import serializers
 from rest_framework.serializers import as_serializer_error
+
+from config.workspace import workspace_atomic
 
 from .models import (
     BODY_MAX_LENGTH,
@@ -63,7 +64,15 @@ class AIAnalysisSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = AIAnalysis
-        fields = ("id", "message_id", "category", "sentiment", "urgency", "confidence")
+        fields = (
+            "id",
+            "message_id",
+            "category",
+            "sentiment",
+            "urgency",
+            "confidence",
+            "detected_language",
+        )
         read_only_fields = fields
 
 
@@ -76,7 +85,7 @@ class PendingDraftSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = DraftResponse
-        fields = ("id", "text", "status", "requires_human_review")
+        fields = ("id", "text", "status", "requires_human_review", "language")
         read_only_fields = fields
 
 
@@ -170,7 +179,7 @@ class SupportCreateSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         instance = self.Meta.model(**validated_data)
         try:
-            with transaction.atomic():
+            with workspace_atomic():
                 instance.full_clean()
                 instance.save(force_insert=True)
         except DjangoValidationError as exc:

@@ -2,25 +2,56 @@
 
 ## Overview
 
-- Overall progress is 34 of 73 tasks completed.
+- Overall progress is 36 of 73 tasks completed.
 - Current phase is Phase 7 — Advanced Features.
-- Latest completed roadmap task is TASK-039 — AI quality and support performance dashboard.
+- Latest completed roadmap task is TASK-066 — Automatic language detection and multilingual support.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, and TASK-035 through TASK-039 |
+| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-035 through TASK-040, and TASK-066 |
 | In progress | None |
-| Not started | TASK-040 through TASK-073 |
+| Not started | TASK-041 through TASK-065 and TASK-067 through TASK-073 |
 | Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, and TASK-034 |
 | Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary) |
 
 The [commercial delivery plan](commercial-delivery-plan.md) covers TASK-041 through TASK-065 across customer communication, the embeddable chatbot, business integrations, and commercial launch. All 25 tasks remain Not Started.
 
-Support and chatbot gap review: TASK-066 through TASK-073 add language detection and multilingual support, conversation summaries, customer profiles, knowledge-base management UI, PDF/DOCX ingestion, semantic retrieval, customer satisfaction feedback, and conditional carrier tracking. The plan refines TASK-038, TASK-039, TASK-047, TASK-049, TASK-050, TASK-055 and TASK-056 and documents the required release gates. All eight new tasks are Not Started. The active scope is limited to Customer Support and AI Chatbot.
+TASK-066 adds language detection and multilingual support to the staff workflow. TASK-067 through TASK-073 cover conversation summaries, customer profiles, knowledge-base management UI, PDF/DOCX ingestion, semantic retrieval, customer satisfaction feedback, and conditional carrier tracking. The commercial delivery plan documents the associated release gates.
 
 Historical task entries reflect their recorded verification dates. The current TASK-001 state and any later resolution are recorded in its latest follow-up section below.
+
+## TASK-066 — Automatic language detection and multilingual support
+
+[TASK-066](TASK-066.md) is **Completed**. The staff workflow detects English, French, or unknown from the stored target message. A new job uses the agent's selection, the detected supported language, or the workspace worker's fallback, in that order. Successful results store the detected and draft languages and enter human review. Migration 0010 preserves historical results and the English reply target and quota reservation for earlier queued jobs.
+
+| Verification | Result |
+| --- | --- |
+| `python -m pytest -m "not postgres"` | 827 passed, 470 deselected. |
+| `python -m pytest -m postgres --ds=config.postgres_test_settings` | 470 passed, 827 deselected on disposable PostgreSQL 17.12 with a non-superuser role. Coverage includes legacy migration, language selection, worker failures and leases, concurrent overrides, and different defaults in two isolated workspace databases. |
+| Backend quality | Ruff lint and format, Django checks, migration drift, and `python -m pip check` passed. |
+| Frontend | ESLint, Prettier, type checking, and 107 tests across 14 files passed on Node 24.22.3. Turbopack production builds passed on Windows and Linux. The first Debian container install lacked the glibc SWC binding. Rerunning the locked install with `npm ci --libc=glibc` supplied that binding and the Linux build passed. |
+| Browser | Local Chrome with synthetic API responses verified the accessible name, visible keyboard focus, French selection and submission, English detection, and the French draft still pending review after reload. |
+| Release configuration and docs | The example Compose configuration accepted and passed through a French fallback with synthetic settings. Changed Markdown links and Git whitespace checks passed. |
+
+Same-session review inspected the specification, diff, tests, provider inputs, API grants and CSRF handling, scope and quota checks, migration behavior, and preservation of inference metadata through staff review. Provider and browser fixtures exercised the workflow. Live detection accuracy and draft quality are unverified. No paid provider requests were made.
+
+## TASK-040 — Multi-company SaaS capabilities
+
+[TASK-040](TASK-040.md) is **Completed**. An opt-in shared API routes verified hostnames to separate company databases before loading sessions. Standalone workers use their company's database and provider configuration. Existing standalone installations retain the same schema and environment contract. The [workspace guide](../architecture/workspaces.md) describes provisioning and same-origin application routing.
+
+| Verification | Result |
+| --- | --- |
+| Database-free backend suite | 814 passed, 455 deselected. |
+| Full PostgreSQL backend suite | 455 passed, 814 deselected against PostgreSQL 17.12. |
+| Focused workspace regression | Six dual-database integration tests and 53 configuration, health and browser-security tests passed on the final focused rerun. |
+| Shared runtime smoke | Configured two real database aliases with dedicated non-superuser roles in a disposable PostgreSQL container. Each role connected to its own database and was denied access to the other. Both companies migrated in standalone mode. Real login, inbox, dashboard and readiness requests routed correctly in shared mode. Cross-host session replay and unknown hosts were denied. |
+| Frontend | 106 tests passed on Node.js 24.22.3 using a single threads worker. The new test verifies same-origin browser API requests. ESLint and Prettier passed on the new test file. |
+| Backend quality and documentation | Ruff lint and format, Django checks, migration drift, dependency consistency, local Markdown links and Git whitespace checks passed. |
+| Hosted CI | All eight jobs passed, including the two-database PostgreSQL suite, frontend, dependency audits, secret scanning, and the aggregate check. [PR #21](https://github.com/isazadesabuhi/ai-customer-support/pull/21) · [CI run](https://github.com/isazadesabuhi/ai-customer-support/actions/runs/51831622569) |
+
+Same-session review checked router choice, transaction boundaries, cookie and origin handling, and worker configuration. Review made the public health probes independent of staff session authentication. The focused test confirmed liveness made no database query and readiness queried only the selected company's database, even with a session cookie. Earlier focused runs exposed test fixture and assertion errors that were corrected before the final passes. Testing used synthetic data and fake model responses. A hosted proxy and production database provisioning remain outside this verification.
 
 ## TASK-039 — AI quality and support performance dashboard
 
@@ -763,4 +794,4 @@ ESLint 9.39.5 currently emits npm's deprecation warning. The installed Next.js R
 
 ## Next planned task
 
-TASK-040 is the next Not Started task in roadmap order.
+TASK-067 is the next Not Started task in the displayed roadmap order.

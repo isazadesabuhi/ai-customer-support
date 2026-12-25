@@ -3,12 +3,17 @@ from datetime import datetime, timedelta
 from functools import partial
 from uuid import UUID
 
-from django.db import transaction
+from django.core.exceptions import ImproperlyConfigured
 from django.utils import timezone
 
 from ai.errors import LLMConfigurationError
 from ai.workflow import AIWorkflowError, StageExecution
 from config.observability import emit_event, reset_job_id, set_job_id
+from config.workspace import (
+    shared_workspace_mode,
+    workspace_atomic,
+    workspace_on_commit,
+)
 
 from .analysis import (
     AnalysisDraftWithheld,
@@ -37,7 +42,7 @@ def _fail_job(job: AnalysisJob, code: str, now: datetime) -> None:
     event = (
         "analysis.job.expired" if code == "worker_timeout" else "analysis.job.failed"
     )
-    transaction.on_commit(
+    workspace_on_commit(
         lambda job_id=str(job.pk), error_code=code, event_name=event: emit_event(
             logger,
             event_name,
@@ -67,7 +72,7 @@ def _lock_live_job(job_id: UUID) -> AnalysisJob | None:
 
 
 def _observe_stage(job_id: UUID, event: StageExecution) -> None:
-    with transaction.atomic():
+    with workspace_atomic():
         if _lock_live_job(job_id) is not None:
             record_stage_execution(job_id, event)
             return
@@ -75,8 +80,10 @@ def _observe_stage(job_id: UUID, event: StageExecution) -> None:
     raise RuntimeError("Analysis job is no longer running within its lease.")
 
 
-@transaction.atomic
-def enqueue_analysis(message, *, requested_by) -> AnalysisJob | MessageAnalysisResult:
+@workspace_atomic
+def enqueue_analysis(
+    message, *, requested_by, requested_language: str | None = None
+) -> AnalysisJob | MessageAnalysisResult:
     current = Message.objects.select_for_update().get(
         pk=message.pk, conversation_id=message.conversation_id
     )
@@ -93,7 +100,7 @@ def enqueue_analysis(message, *, requested_by) -> AnalysisJob | MessageAnalysisR
         .first()
     )
     if job is not None and not _expire_if_due(job, timezone.now()):
-        transaction.on_commit(
+        workspace_on_commit(
             lambda job_id=str(job.pk): emit_event(
                 logger, "analysis.job.reused", job_id=job_id
             )
@@ -104,8 +111,9 @@ def enqueue_analysis(message, *, requested_by) -> AnalysisJob | MessageAnalysisR
         message=current,
         conversation_id=current.conversation_id,
         requested_by=requested_by,
+        requested_language=requested_language,
     )
-    transaction.on_commit(
+    workspace_on_commit(
         lambda job_id=str(job.pk): emit_event(
             logger, "analysis.job.queued", job_id=job_id
         )
@@ -113,7 +121,7 @@ def enqueue_analysis(message, *, requested_by) -> AnalysisJob | MessageAnalysisR
     return job
 
 
-@transaction.atomic
+@workspace_atomic
 def _claim_next_job() -> AnalysisJob | None:
     now = timezone.now()
     expired = AnalysisJob.objects.select_for_update(skip_locked=True).filter(
@@ -124,7 +132,7 @@ def _claim_next_job() -> AnalysisJob | None:
         status=AnalysisJobStatus.FAILED, error_code="worker_timeout", finished_at=now
     )
     if expired_ids:
-        transaction.on_commit(
+        workspace_on_commit(
             lambda count=len(expired_ids): emit_event(
                 logger,
                 "analysis.jobs.expired_sweep",
@@ -147,6 +155,10 @@ def _claim_next_job() -> AnalysisJob | None:
 
 def process_next_analysis_job() -> bool:
     """Claim one job, run inference, and finalize it outside the claim transaction."""
+    if shared_workspace_mode():
+        raise ImproperlyConfigured(
+            "Analysis workers require standalone workspace settings."
+        )
     job = _claim_next_job()
     if job is None:
         return False
@@ -166,17 +178,20 @@ def _process_claimed_job(job: AnalysisJob) -> bool:
         if snapshot.conversation_id != job.conversation_id:
             raise InvalidAnalysisTarget
         validate_analysis_target(snapshot)
-        with transaction.atomic():
+        with workspace_atomic():
             if _lock_live_job(job.pk) is None:
                 return True
         evidence = retrieve_draft_evidence(snapshot.content, job.requested_by_id)
-        with transaction.atomic():
+        with workspace_atomic():
             if _lock_live_job(job.pk) is None:
                 return True
         inferred = infer_message_analysis(
-            snapshot, on_stage=partial(_observe_stage, job.pk), evidence=evidence
+            snapshot,
+            on_stage=partial(_observe_stage, job.pk),
+            evidence=evidence,
+            requested_language=job.requested_language,
         )
-        with transaction.atomic():
+        with workspace_atomic():
             current = Message.objects.select_for_update().get(
                 pk=snapshot.pk, conversation_id=snapshot.conversation_id
             )
@@ -223,7 +238,7 @@ def _process_claimed_job(job: AnalysisJob) -> bool:
         )
         error_code = "internal"
 
-    with transaction.atomic():
+    with workspace_atomic():
         running = _lock_live_job(job.pk)
         if running is not None:
             _fail_job(running, error_code, timezone.now())

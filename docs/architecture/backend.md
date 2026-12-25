@@ -34,7 +34,7 @@ The `seed_support_data` management command writes fictional customers, conversat
 
 `config/urls.py` mounts `support/urls.py` at `/api/`. The URL patterns dispatch to DRF generic list, create, and retrieve views. Django's model UUID lookup validates the path identifier after the permission check and maps malformed and missing UUIDs to the same JSON 404.
 
-The views use DRF Session Authentication and check both role eligibility and the permissions mapped to the HTTP method. The nested messages view resolves and authorizes the parent once per request, then uses its related manager for list queries or passes it to the create serializer. Support roles share the single company's support data.
+The views use DRF Session Authentication and check both role eligibility and the permissions mapped to the HTTP method. The nested messages view resolves and authorizes the parent once per request, then uses its related manager for list queries or passes it to the create serializer. The [workspace middleware](workspaces.md) establishes the company database scope before authentication in shared mode.
 
 Read serializers select public fields. Conversation list, detail, and creation responses share a schema with a read-only customer summary. Create serializers accept only specific fields, reuse model validators, and run `full_clean()` before the atomic insert. They translate domain validation errors to HTTP 400. Scoped error handling returns a generic 500 for unexpected exceptions. API responses are private and disable caching.
 

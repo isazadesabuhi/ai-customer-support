@@ -294,7 +294,7 @@ $env:AI_ANALYSIS_MAX_REQUESTS_PER_DAY = '100'
 $env:AI_ANALYSIS_MAX_OUTPUT_TOKENS_PER_DAY = '500000'
 ```
 
-All values must be positive whole numbers within their documented maximum. The output budget reserves the sum of the four configured stage ceilings for every possible SDK attempt (`LLM_MAX_RETRIES + 1`); it is not a billing estimate. Reservations are conservative and are not refunded for failed jobs or missing usage metadata. Consequently, a low daily output budget can reject work before any provider request is made. Limit exhaustion returns `429`; request admission recovers at the next UTC minute/day boundary. Saved-analysis replays, active-job deduplication, and job polling do not use additional quota. Misconfigured LLM retry/output settings fail closed with `503`. These limits protect the asynchronous analysis endpoint; locally invoked, explicitly live developer commands remain separate opt-in operations.
+All values must be positive whole numbers within their documented maximum. The output budget reserves the sum of the five configured stage ceilings for every possible SDK attempt (`LLM_MAX_RETRIES + 1`). Reservations are conservative and are not refunded for failed jobs or missing usage metadata. Consequently, a low daily output budget can reject work before any provider request is made. Limit exhaustion returns `429`; request admission recovers at the next UTC minute/day boundary. Saved-analysis replays, active-job deduplication, and job polling do not use additional quota. Misconfigured LLM retry/output settings fail closed with `503`. These limits protect the asynchronous analysis endpoint; locally invoked, explicitly live developer commands remain separate opt-in operations.
 
 The starting values are development defaults. Operators should set values for their expected volume before deployment and monitor the reserved-token budget alongside actual nullable provider usage. The budget does not count input tokens or estimate monetary cost.
 
@@ -320,6 +320,8 @@ The default check validates syntax locally and confirms that no request was sent
 ### Approve knowledge documents for draft replies
 
 After applying support migrations, upload a policy document through the private knowledge API and copy its UUID. Set `AI_DRAFT_KNOWLEDGE_DOCUMENT_IDS` in the analysis worker's environment to the comma-separated UUIDs of approved documents. An empty value disables retrieval. An invalid UUID fails the job with the existing configuration error before any model request.
+
+The staff panel defaults to automatic reply language selection. Set `AI_DRAFT_DEFAULT_LANGUAGE` to `en` or `fr` in each standalone worker's environment to select that workspace's fallback for unknown detection. An unset value defaults to English. Worker startup rejects invalid values. Keep the setting consistent across workers for one workspace. [Reply language policy](../architecture/ai-pipeline.md#reply-language).
 
 Approve a document only if its entire contents may be sent to the configured LLM provider and paraphrased for customers and staff who can view drafts. Exclude confidential instructions, secrets, and customer records. Apply allowlist changes to every worker by replacing or restarting its process with the updated environment. Use the same approval standard for local and deployed workers. See the [worker retrieval contract](../architecture/ai-pipeline.md#knowledge-evidence-for-drafts).
 

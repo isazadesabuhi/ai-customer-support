@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from dataclasses import replace
+from functools import partial
 from time import perf_counter_ns
 from typing import Protocol, cast
 
@@ -45,6 +46,8 @@ from ..errors import (
     LLMInvalidResponseError,
     LLMTimeoutError,
 )
+from ..language_detection import LanguageDetectionResult, detect_language
+from ..languages import DetectedLanguage
 from ..sentiment_urgency.errors import (
     InvalidSentimentUrgencyInput,
     InvalidSentimentUrgencyOutput,
@@ -59,6 +62,7 @@ type StageResult = (
     | SentimentUrgencyResult
     | DraftGenerationResult
     | DraftSafetyResult
+    | LanguageDetectionResult
 )
 type StageObserver = Callable[[StageExecution], None]
 
@@ -86,17 +90,22 @@ class AIWorkflow:
         analyze: _Stage[str, SentimentUrgencyResult],
         generate_draft: _Stage[DraftGenerationRequest, DraftGenerationResult],
         check_draft: _Stage[DraftSafetyRequest, DraftSafetyResult],
+        detect: Callable[[str], LanguageDetectionResult] | None = None,
     ):
         self._classify = classify
         self._analyze = analyze
         self._generate_draft = generate_draft
         self._check_draft = check_draft
+        self._detect = detect
 
     @classmethod
     def from_client(
         cls, client: LLMClient, *, max_output_tokens: int = DEFAULT_OUTPUT_TOKENS
     ) -> "AIWorkflow":
         return cls(
+            detect=partial(
+                detect_language, client, max_output_tokens=max_output_tokens
+            ),
             classify=CustomerMessageClassifier(
                 client,
                 max_output_tokens=min(max_output_tokens, CLASSIFICATION_OUTPUT_TOKENS),
@@ -111,6 +120,17 @@ class AIWorkflow:
                 client, max_output_tokens=min(max_output_tokens, SAFETY_OUTPUT_TOKENS)
             ).check,
         )
+
+    def detect_reply_language(
+        self, message: str, *, on_stage: StageObserver
+    ) -> DetectedLanguage:
+        if self._detect is None:
+            raise AIWorkflowError(
+                WorkflowStage.LANGUAGE_DETECTION, WorkflowFailure.CONFIGURATION
+            )
+        return _run_stage(
+            on_stage, WorkflowStage.LANGUAGE_DETECTION, self._detect, message
+        ).language
 
     def run(
         self,

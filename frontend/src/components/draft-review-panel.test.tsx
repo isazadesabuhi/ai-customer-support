@@ -24,12 +24,14 @@ const props = {
 afterEach(() => vi.restoreAllMocks());
 
 test('allows authorized edits and submits the observed server revision', async () => {
-  vi.spyOn(draftsApi, 'getMessageDrafts').mockResolvedValue([draft]);
+  const frenchDraft = { ...draft, language: 'fr' as const };
+  vi.spyOn(draftsApi, 'getMessageDrafts').mockResolvedValue([frenchDraft]);
   const update = vi
     .spyOn(draftsApi, 'updateDraft')
-    .mockResolvedValue({ ...draft, text: 'Updated draft' });
+    .mockResolvedValue({ ...frenchDraft, text: 'Updated draft' });
   render(<DraftReviewPanel {...props} permissions={['support.change_draftresponse']} />);
   const field = await screen.findByRole('textbox', { name: 'Draft text' });
+  expect(screen.getByText('Draft language: French')).toBeInTheDocument();
   fireEvent.change(field, { target: { value: 'Updated draft' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
   await waitFor(() =>
@@ -42,6 +44,7 @@ test('allows authorized edits and submits the observed server revision', async (
     ),
   );
   expect(await screen.findByText('Draft saved.')).toBeInTheDocument();
+  expect(screen.getByText('Draft language: French')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Approve draft' })).not.toBeInTheDocument();
 });
 

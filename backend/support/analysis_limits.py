@@ -4,12 +4,12 @@ from datetime import UTC, datetime, time, timedelta
 from math import ceil
 
 from django.conf import settings
-from django.db import transaction
 from django.utils import timezone
 
 from ai.configuration import output_budget_configuration
 from ai.errors import LLMConfigurationError
 from ai.workflow.budget import max_analysis_output_reservation
+from config.workspace import workspace_atomic
 
 from .models import AIAnalysisQuota
 
@@ -41,7 +41,7 @@ def _locked_daily_quota(*, user, period_start) -> AIAnalysisQuota:
     return AIAnalysisQuota.objects.select_for_update().get(pk=counter.pk)
 
 
-@transaction.atomic
+@workspace_atomic
 def reserve_analysis_quota(user, *, now: datetime | None = None) -> int:
     """Reserve one new workflow's request and worst-case output budget.
 

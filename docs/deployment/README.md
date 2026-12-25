@@ -58,6 +58,10 @@ commitment. Do not enable HSTS subdomains or preload until
 every subdomain is permanently HTTPS. Production PostgreSQL uses persistent
 connections with health checks; `DB_CONN_MAX_AGE` accepts 0–3600 seconds.
 
+## Shared company workspaces
+
+The Compose example below configures a standalone workspace. For a shared HTTP application, use the [company workspace deployment procedure](../architecture/workspaces.md) to provision each database, bind exact company hostnames at the proxy, and run migrations and workers with the corresponding standalone environment. Send requests to each hostname's readiness path to verify its database connection. Build the frontend with a same-origin API path and keep provider credentials in company worker environments.
+
 ## Build and release example
 
 Builds require Docker and a Node.js API base URL at frontend build time. Compose
@@ -102,6 +106,14 @@ API, worker, and frontend services on the private Compose network:
 ```powershell
 docker compose -f deployment.compose.example.yaml up -d api worker frontend
 ```
+
+For the TASK-066 upgrade, pause analysis submissions, allow in-flight jobs to
+finish, and stop workers before applying the migration in every workspace
+database. Bring up the matching API
+and worker versions before resuming submissions so quota reservations include
+the detection stage. Jobs already queued can resume with their original
+English target and reservation. Set the optional worker fallback through
+`AI_DRAFT_DEFAULT_LANGUAGE` in each workspace's environment.
 
 Arrange external routing through the authorized TLS proxy. If Django admin
 static files are exposed, make the shared volume available to the trusted proxy

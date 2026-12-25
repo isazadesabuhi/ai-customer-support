@@ -2,18 +2,18 @@
 
 ## Overview
 
-- Overall progress is 32 of 73 tasks completed.
+- Overall progress is 33 of 73 tasks completed on this branch.
 - Current phase is Phase 7 — Advanced Features.
-- Latest completed roadmap task is TASK-037 — RAG-powered responses.
+- Latest completed roadmap task is TASK-039 — AI quality and support performance dashboard.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, and TASK-035 through TASK-037 |
+| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-035 through TASK-037, and TASK-039 |
 | In progress | None |
 | Not started | TASK-040 through TASK-073 |
-| Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, TASK-034, and TASK-039 |
+| Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, and TASK-034 |
 | Tracked on a separate branch | TASK-038, completed on [PR #19](https://github.com/isazadesabuhi/ai-customer-support/pull/19) |
 | Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary) |
 
@@ -25,7 +25,7 @@ Historical task entries reflect their recorded verification dates. The current T
 
 ## TASK-039 — AI quality and support performance dashboard
 
-[TASK-039](TASK-039.md) is **Partially Completed** pending hosted CI. It adds a dashboard for authorized managers and superusers with current ticket status, 30-day analysis outcomes and human draft decisions, and sample-aware processing and review times. It uses existing PostgreSQL records and a private read-only API. The task branch starts from `main`.
+[TASK-039](TASK-039.md) is **Completed**. It adds a dashboard for authorized managers and superusers with current ticket status, 30-day analysis outcomes and human draft decisions, and sample-aware processing and review times. It uses existing PostgreSQL records and a private read-only API. The task branch starts from `main`.
 
 | Verification | Result |
 | --- | --- |
@@ -35,7 +35,7 @@ Historical task entries reflect their recorded verification dates. The current T
 | Ruff, Django, and dependencies | Ruff lint and formatting, Django checks, migration drift and `python -m pip check` passed. |
 | Frontend | Lint, formatting, type checking, 105 tests across 13 files, and production build passed on Node.js 24.22.3. The build generated `/dashboard`. |
 | Documentation and Git | Local links and Git whitespace checks passed. |
-| Hosted CI | Pending before merge. |
+| Hosted CI | All eight jobs passed, including frontend, PostgreSQL 17, dependency audits, secret scanning, and the aggregate check. [PR #20](https://github.com/isazadesabuhi/ai-customer-support/pull/20) · [CI run](https://github.com/isazadesabuhi/ai-customer-support/actions/runs/51821002180) |
 
 The first parallel frontend run hit test deadlines. Review adjusted the dashboard test to wait for the mocked render lifecycle. The serial rerun passed on both Linux and Windows on Node.js 24.22.3. The Linux container also built the production bundle. The Windows fork pool timed out during startup, so the Windows rerun used the threads pool. No repository test timeouts were changed.
 

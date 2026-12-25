@@ -6,7 +6,7 @@
 | --- | --- |
 | Phase | Phase 7 — Advanced Features |
 | Priority | Next in roadmap order |
-| Status | Partially Completed |
+| Status | Completed |
 | Dependencies | Conversations, analysis jobs, draft review, and staff authentication on main |
 | Related documents | [Support data model](../architecture/data-model.md), [observability](../architecture/observability.md), and [commercial delivery plan](commercial-delivery-plan.md) |
 
@@ -41,7 +41,7 @@ Give Support Managers and active superusers a read-only workspace view of ticket
 
 Run the database-free and isolated PostgreSQL backend suites, Ruff, Django checks, migration drift, frontend lint, formatting, type checks, tests, and production build. Use Django sessions and synthetic records for API tests and mocked API responses in component tests. Review the actual diff against the access and metric boundaries. Run hosted CI before any merge.
 
-Local implementation and review checks passed. Hosted CI remains pending. See the [verification record](progress.md#task-039--ai-quality-and-support-performance-dashboard).
+Local implementation, review, and hosted CI checks passed. See the [verification record](progress.md#task-039--ai-quality-and-support-performance-dashboard).
 
 ## Documentation and follow-up
 

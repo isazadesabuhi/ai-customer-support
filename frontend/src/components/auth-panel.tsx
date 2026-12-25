@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { AuthenticationError, CurrentUser, getCurrentUser, signIn, signOut } from '@/lib/auth-api';
 import { ConversationsInbox } from '@/components/conversations-inbox';
 import { ConversationDetail } from '@/components/conversation-detail';
-import { SupportDashboard } from '@/components/support-dashboard';
+import { ChatAnalyticsPanel, SupportDashboard } from '@/components/support-dashboard';
 import { CustomerProfileView, CustomersDirectory } from '@/components/customer-profiles';
 import { KnowledgeManager } from '@/components/knowledge-manager';
 import { AutomationSettingsPanel } from '@/components/automation-settings';
@@ -19,6 +19,7 @@ type AuthPanelProps = {
   knowledge?: boolean;
   automation?: boolean;
   chatbot?: boolean;
+  chatAnalytics?: boolean;
 };
 
 function canViewDashboard(user: CurrentUser) {
@@ -57,6 +58,14 @@ function canManageChatbot(user: CurrentUser) {
   );
 }
 
+function canViewChatAnalytics(user: CurrentUser) {
+  return (
+    (user.role === 'support_manager' || user.role === 'superuser') &&
+    user.permissions.includes('support.view_conversation') &&
+    user.permissions.includes('support.view_message')
+  );
+}
+
 export function AuthPanel({
   conversationId,
   dashboard = false,
@@ -65,6 +74,7 @@ export function AuthPanel({
   knowledge = false,
   automation = false,
   chatbot = false,
+  chatAnalytics = false,
 }: AuthPanelProps) {
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
@@ -262,6 +272,7 @@ export function AuthPanel({
           !knowledge &&
           !automation &&
           !chatbot &&
+          !chatAnalytics &&
           !customers &&
           !dashboard &&
           !conversationId &&
@@ -297,6 +308,14 @@ export function AuthPanel({
             Chatbot settings
           </Link>
         )}
+        {user && !chatAnalytics && canViewChatAnalytics(user) && (
+          <Link
+            className="mt-4 block w-fit font-medium text-teal-900 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            href="/chat-analytics"
+          >
+            Chatbot analytics
+          </Link>
+        )}
         {user && !customers && user.permissions.includes('support.view_customer') && (
           <Link
             className="mt-4 ml-0 block w-fit font-medium text-teal-900 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
@@ -317,6 +336,14 @@ export function AuthPanel({
         ) : (
           <p className="mt-6 text-slate-700" role="alert">
             You do not have dashboard access.
+          </p>
+        )
+      ) : user && chatAnalytics ? (
+        canViewChatAnalytics(user) ? (
+          <ChatAnalyticsPanel key={user.id} onSessionExpired={handleSessionExpired} />
+        ) : (
+          <p className="mt-6 text-slate-700" role="alert">
+            You do not have chatbot analytics access.
           </p>
         )
       ) : user && chatbot ? (

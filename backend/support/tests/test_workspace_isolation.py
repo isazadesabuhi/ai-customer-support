@@ -197,6 +197,24 @@ def test_chat_manager_settings_are_workspace_scoped(companies):
     )
 
 
+def test_chat_analytics_reads_only_selected_workspace(companies):
+    from django.utils import timezone
+
+    from support.models import ChatSession, ChatWidget
+
+    with workspace_scope(HOSTS[ALPHA]):
+        widget = ChatWidget.objects.create()
+        ChatSession.objects.create(
+            widget=widget,
+            origin="https://shop.example.test",
+            token_digest="synthetic-aggr-only",
+            expires_at=timezone.now(),
+        )
+    url = reverse("support:chat-analytics")
+    assert companies[ALPHA][0].get(url).json()["sessions"] == 1
+    assert companies[BETA][0].get(url).json()["sessions"] == 0
+
+
 def test_customer_directory_and_profile_are_scoped(companies):
     alpha, alpha_conversation, _, _ = companies[ALPHA]
     beta, _, _, beta_csrf = companies[BETA]

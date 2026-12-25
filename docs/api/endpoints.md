@@ -358,3 +358,16 @@ Approved-origin requests may receive `429` with a `Retry-After` delay in seconds
 Support managers use the staff-authenticated `GET/POST /api/chat-settings/` and `GET/PATCH /api/chat-settings/<widget-uuid>/` endpoints. Updates carry the last observed revision. A stale revision gets `409`. Enablement still requires the separate API pilot switch.
 
 The staff-authenticated `GET /api/conversations/<uuid>/chat/` endpoint returns the current ownership state and up to 30 recent channel messages. With the normal staff CSRF token and conversation and message permissions, send `{"action":"takeover"}` or `{"action":"reply","client_id":"<uuid>","text":"..."}` via POST. The active assignee can send a reply after taking over. The visitor and staff panels poll while visible and retry transient read failures.
+
+## Chatbot analytics
+
+`GET /api/chat-analytics/?days=30` requires a Support Manager or superuser with conversation and message read permissions. The supported periods are 7, 30 and 90 days. The report uses a rolling UTC interval with an inclusive start and an exclusive end. The conversation cohort is chat tickets created during that period. The session count includes sessions that started during the period and never produced a ticket.
+
+| Metric | Definition |
+| --- | --- |
+| Handoff | Chats with a recorded visitor handoff request or human takeover divided by chats in the cohort. |
+| Containment | Currently resolved or closed chats with a substantive automatic reply and no handoff or staff reply, divided by currently resolved or closed chats in the cohort. Reopened chats are excluded from this denominator. |
+| First substantive reply time | Mean elapsed time from the first visitor channel message to the first recorded staff reply or grounded automatic reply. Fallbacks and unanswered chats do not enter the timing sample. |
+| Automatic fallback rate | Completed automatic jobs that published a fallback divided by completed automatic jobs. |
+
+Rates return their numerator, denominator and percentage. A zero denominator returns a null percentage. Timing returns a sample count and a null average when no timing is known. The report is aggregated within the selected workspace and contains no transcripts, account identifiers or session credentials.

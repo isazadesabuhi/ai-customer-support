@@ -6,7 +6,7 @@
 | --- | --- |
 | Phase | Phase 7 — Advanced Features |
 | Priority | Next in roadmap order |
-| Status | Partially Completed |
+| Status | Completed |
 | Dependencies | PostgreSQL, Django authentication and sessions, and the existing Customer model |
 | Related documents | [Authentication](../architecture/authentication.md), [support data model](../architecture/data-model.md), and [commercial delivery plan](commercial-delivery-plan.md) |
 
@@ -53,7 +53,7 @@ The public visitor and account-linking flows belong to TASK-047, chatbot answer 
 
 Run the database-free backend suite, full isolated PostgreSQL suite, Ruff lint and format, Django system checks, migration drift and Markdown checks. Use synthetic customer accounts, Django sessions, and an injected fake adapter for failure cases. Test the default data source, same-reference orders owned by different customers, the identity and revocation paths, database constraints, and output minimization. Review the actual diff and tests after implementation. Run hosted CI before any merge.
 
-Local implementation and review checks passed. Hosted CI remains pending before merge. See the [verification record](progress.md#task-038--authorized-customer-and-order-lookups).
+Local implementation and review checks and hosted CI passed. See the [verification record](progress.md#task-038--authorized-customer-and-order-lookups).
 
 ## Documentation
 

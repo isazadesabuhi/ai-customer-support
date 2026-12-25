@@ -135,6 +135,13 @@ function DocumentDetail({
             {document.index_status === 'ready' ? 'Indexed' : 'No searchable text'} ·{' '}
             {document.passage_count} passages
           </p>
+          {document.source_format && (
+            <p className="mt-1 text-sm text-slate-600">
+              {document.source_format.toUpperCase()}
+              {document.source_size != null &&
+                ' · ' + document.source_size.toLocaleString() + ' bytes'}
+            </p>
+          )}
           {canChange && (
             <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={save}>
               <label className="grid gap-1 text-sm font-medium">
@@ -193,6 +200,9 @@ function DocumentDetail({
                     key={passage.position}
                     className="whitespace-pre-wrap break-words py-3 text-sm"
                   >
+                    {passage.source_label && (
+                      <p className="mb-1 font-medium">{passage.source_label}</p>
+                    )}
                     {passage.text}
                   </li>
                 ))}
@@ -301,11 +311,11 @@ export function KnowledgeManager({
           <h2 className="text-lg font-semibold">Upload a document</h2>
           <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={upload}>
             <label className="grid gap-1 text-sm font-medium">
-              File (.txt or .md)
+              File (.txt, .md, .pdf, or .docx)
               <input
                 ref={fileInput}
                 type="file"
-                accept=".txt,.md"
+                accept=".txt,.md,.pdf,.docx"
                 className={control}
                 disabled={uploading}
                 onChange={(event) => setFile(event.target.files?.[0] ?? null)}

@@ -11,9 +11,11 @@ export type KnowledgeDocument = {
   updated_at: string;
   passage_count: number;
   index_status: 'ready' | 'unsearchable';
+  source_format?: string;
+  source_size?: number | null;
 };
 type Page<T> = { results: T[]; next: string | null; previous: string | null };
-export type Passage = { position: number; text: string };
+export type Passage = { position: number; text: string; source_label?: string | null };
 export type SearchResult = Passage & { document_id: string; filename: string; score: number };
 
 export class KnowledgeApiError extends Error {
@@ -47,7 +49,12 @@ function readDocument(value: unknown): KnowledgeDocument {
     typeof value.passage_count !== 'number' ||
     !Number.isInteger(value.passage_count) ||
     value.passage_count < 0 ||
-    (value.index_status !== 'ready' && value.index_status !== 'unsearchable')
+    (value.index_status !== 'ready' && value.index_status !== 'unsearchable') ||
+    (value.source_format !== undefined && typeof value.source_format !== 'string') ||
+    (value.source_size != null &&
+      (typeof value.source_size !== 'number' ||
+        !Number.isSafeInteger(value.source_size) ||
+        value.source_size < 0))
   )
     throw invalid();
   return value as KnowledgeDocument;
@@ -59,10 +66,15 @@ function readPassage(value: unknown): Passage {
     typeof value.position !== 'number' ||
     !Number.isInteger(value.position) ||
     value.position < 0 ||
-    typeof value.text !== 'string'
+    typeof value.text !== 'string' ||
+    (value.source_label != null && typeof value.source_label !== 'string')
   )
     throw invalid();
-  return { position: value.position, text: value.text };
+  return {
+    position: value.position,
+    text: value.text,
+    ...(value.source_label !== undefined && { source_label: value.source_label }),
+  };
 }
 
 function readPage<T>(value: unknown, read: (item: unknown) => T): Page<T> {

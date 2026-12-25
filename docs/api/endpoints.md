@@ -100,13 +100,15 @@ Each support operation requires an active user in a support group or an active s
 
 ## Upload and list knowledge documents
 
-`POST /api/knowledge-documents/` accepts one UTF-8 `.txt` or `.md` file of up to 256 KiB. Send the original file bytes with `Content-Type: application/octet-stream` and an attachment header such as `Content-Disposition: attachment; filename="returns.md"`. Send the session cookie and `X-CSRFToken` using the regular [CSRF bootstrap](#obtain-a-csrf-token). The filename must be a basename of up to 200 characters. The API accepts a UTF-8 BOM and normalizes line endings to LF before storage.
+`POST /api/knowledge-documents/` accepts one UTF-8 `.txt` or `.md` file of up to 256 KiB, or one text-based `.pdf` or `.docx` file of up to 1 MiB. Send the original file bytes with `Content-Type: application/octet-stream` and an attachment header such as `Content-Disposition: attachment; filename="returns.pdf"`. Send the session cookie and `X-CSRFToken` using the regular [CSRF bootstrap](#obtain-a-csrf-token). The filename must be a basename of up to 200 characters. The API accepts a UTF-8 BOM and normalizes line endings to LF before storage.
+
+Binary extraction rejects encrypted, unreadable, macro-enabled, and textless sources with `400`. Upload or expansion limits return `413`. Binary extraction runs for up to 10 seconds before the write transaction. No document or passage is created for a failed extraction. Identical binary bytes with the same filename replay the first record.
 
 The first successful upload returns HTTP 201 and a metadata object with `id`, `filename`, and `created_at`. An upload with the same filename and normalized content returns HTTP 200 and the original metadata. A changed filename or normalized content creates a distinct record. Missing or invalid input returns 400, an oversized file returns 413, and a non-empty body with an unsupported media type returns 415. Upload content is treated as untrusted text.
 
 `GET /api/knowledge-documents/` returns the standard paginated list of metadata, ordered by descending creation time and then descending UUID. Text, the content digest, and uploader identity stay internal. Support Managers and superusers use the existing single-workspace access boundary.
 
-The staff knowledge workspace is at `/knowledge`. Use `GET /api/knowledge-documents/?management=1` or `GET /api/knowledge-documents/{id}/` for management metadata. It adds `publication`, `updated_at`, `passage_count` and `index_status` (`ready` or `unsearchable`). The paginated `GET /api/knowledge-documents/{id}/passages/` returns zero-based `position` and plain `text`.
+The staff knowledge workspace is at `/knowledge`. Use `GET /api/knowledge-documents/?management=1` or `GET /api/knowledge-documents/{id}/` for management metadata. It adds `publication`, `updated_at`, `passage_count`, `index_status` (`ready` or `unsearchable`), `source_format`, and `source_size` in bytes when recorded. The paginated `GET /api/knowledge-documents/{id}/passages/` returns zero-based `position`, plain `text`, and nullable `source_label` such as `Page 2` or `Section 1`.
 
 PATCH the detail with `publication` and `expected_updated_at` under session CSRF. Set `internal`, `chatbot_approved`, or `withdrawn`. Newly uploaded and existing documents start internal. The server returns `409 stale_document` if a newer publication revision exists. Withdrawn documents are retained for private inspection and omitted from future search.
 

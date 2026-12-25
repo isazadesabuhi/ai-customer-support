@@ -128,6 +128,12 @@ For TASK-069, apply migration 0012 and rerun `provision_support_roles` so
 Support Managers can update document publication. Restart the API and worker on
 the upgraded version so both enforce withdrawal.
 
+For TASK-070, apply migration 0013 and deploy the API image with the pinned PDF
+parser. Set the upload body limit in the trusted proxy to allow up to 1 MiB if
+staff need binary uploads. The extractor runs for up to 10 seconds in a separate
+process before any database write. Linux also applies a 384 MiB child address
+space limit. [Supported formats and error responses](../api/endpoints.md#upload-and-list-knowledge-documents).
+
 Arrange external routing through the authorized TLS proxy. If Django admin
 static files are exposed, make the shared volume available to the trusted proxy
 or a dedicated static server. The example does not provision PostgreSQL, TLS, a

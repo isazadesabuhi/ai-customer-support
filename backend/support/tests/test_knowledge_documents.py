@@ -14,6 +14,7 @@ from support.document_ingestion import MAX_DOCUMENT_BYTES
 from support.models import KnowledgeDocument, KnowledgePassage
 
 from . import postgres_model_tests
+from .document_samples import docx_sample, pdf_sample
 
 pytestmark = postgres_model_tests
 DOCUMENTS = reverse("support:knowledge-document-list")
@@ -193,6 +194,40 @@ def test_unsearchable_document_is_visible_in_management(manager_client):
     assert created.status_code == 201
     url = reverse("support:knowledge-document-detail", args=[created.json()["id"]])
     assert manager_client.get(url).json()["index_status"] == "unsearchable"
+
+
+@pytest.mark.parametrize(
+    ("kind", "sample", "second_source"),
+    [("pdf", pdf_sample, "Page 2"), ("docx", docx_sample, "Section 2")],
+)
+def test_binary_upload_search_and_retry(manager_client, kind, sample, second_source):
+    csrf = _csrf(manager_client)
+    payload = sample()
+    filename = f"reference.{kind}"
+    assert _upload(manager_client, b"wrong type", filename, **csrf).status_code == 400
+    assert (
+        not KnowledgeDocument.objects.exists() and not KnowledgePassage.objects.exists()
+    )
+    created = _upload(manager_client, payload, filename, **csrf)
+    assert created.status_code == 201
+    assert _upload(manager_client, payload, filename, **csrf).json() == created.json()
+    assert KnowledgeDocument.objects.count() == 1
+    doc_id = created.json()["id"]
+    metadata = manager_client.get(
+        reverse("support:knowledge-document-detail", args=[doc_id])
+    ).json()
+    assert metadata["source_format"] == kind and metadata["source_size"] == len(payload)
+    source = manager_client.get(
+        reverse("support:knowledge-document-passages", args=[doc_id])
+    ).json()
+    assert source["results"][1]["source_label"] == second_source
+    assert [item["position"] for item in source["results"]] == [0, 1]
+    matches = manager_client.post(
+        SEARCH, {"query": "shipping"}, format="json", **csrf
+    ).json()["results"]
+    assert [(item["document_id"], item["position"]) for item in matches] == [
+        (doc_id, 1)
+    ]
 
 
 def test_existing_document_backfill_preserves_text_and_searchable_offsets(

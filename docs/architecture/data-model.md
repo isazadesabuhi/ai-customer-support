@@ -162,6 +162,12 @@ Publication edits compare the last observed document revision under a row lock.
 Withdrawn documents retain their bytes-derived text and passages for authorized
 staff inspection. Active retrieval excludes them.
 
+PDF and DOCX uploads store extracted text, original byte size, and a digest of
+the original bytes for repeat detection. Text and Markdown keep their existing
+normalized-text digest. Passages preserve one-based source pages or sections
+when available and retain zero-based index positions for retrieval. The original
+binary is discarded after extraction. [PDF parser security configuration](https://pypdf.readthedocs.io/en/latest/user/security.html).
+
 `KnowledgeDocument` stores internal reference text uploaded through the [manager knowledge API](../api/endpoints.md#upload-and-list-knowledge-documents). Each row has a UUID, original basename, normalized UTF-8 text, its SHA-256 digest, an uploader reference that is cleared on account deletion, and a creation timestamp. A unique constraint on filename and digest makes matching uploads replayable and protects concurrent inserts. The listing selects metadata columns only. Each document owns ordered knowledge passages with a sparse word-count vector stored in PostgreSQL JSONB. A GIN index supports term matching. Document deletion cascades to its passages. See the [search contract](../api/endpoints.md#search-knowledge-documents). Multi-company isolation remains planned in TASK-040.
 
 ## Indexes and integrity

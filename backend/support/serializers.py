@@ -40,9 +40,13 @@ class KnowledgeDocumentSerializer(serializers.ModelSerializer):
 class ManagedKnowledgeDocumentSerializer(KnowledgeDocumentSerializer):
     passage_count = serializers.IntegerField(read_only=True)
     index_status = serializers.SerializerMethodField()
+    source_format = serializers.SerializerMethodField()
 
     def get_index_status(self, document):
         return "ready" if document.has_index else "unsearchable"
+
+    def get_source_format(self, document):
+        return document.filename.rpartition(".")[2].lower()
 
     class Meta(KnowledgeDocumentSerializer.Meta):
         fields = (
@@ -51,6 +55,8 @@ class ManagedKnowledgeDocumentSerializer(KnowledgeDocumentSerializer):
             "updated_at",
             "passage_count",
             "index_status",
+            "source_format",
+            "source_size",
         )
         read_only_fields = fields
 
@@ -63,7 +69,7 @@ class KnowledgePublicationSerializer(serializers.Serializer):
 class KnowledgePassageSerializer(serializers.ModelSerializer):
     class Meta:
         model = KnowledgePassage
-        fields = ("position", "text")
+        fields = ("position", "text", "source_label")
         read_only_fields = fields
 
 

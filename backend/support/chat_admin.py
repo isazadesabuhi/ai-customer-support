@@ -51,6 +51,7 @@ class WidgetSettingsSerializer(serializers.ModelSerializer):
             "office_start",
             "office_end",
             "handoff_enabled",
+            "automated_replies",
         )
         read_only_fields = ("id",)
 

@@ -417,6 +417,8 @@ class ChannelMessage(models.Model):
     sender_address = models.EmailField(blank=True)
     direction = models.CharField(max_length=8, choices=ChannelDirection.choices)
     delivery_status = models.CharField(max_length=9, choices=DeliveryStatus.choices)
+    audience_customer_id = models.UUIDField(null=True)
+    public_sources = models.JSONField(default=list)
     automatic_analysis_job = models.OneToOneField(
         "AnalysisJob",
         on_delete=models.SET_NULL,
@@ -496,6 +498,9 @@ class ChatWidget(models.Model):
     office_start = models.TimeField(default=time(9))
     office_end = models.TimeField(default=time(17))
     handoff_enabled = models.BooleanField(default=True)
+    automated_replies = models.BooleanField(default=False)
+    reply_day = models.DateField(null=True)
+    replies_enqueued = models.PositiveIntegerField(default=0)
 
 
 class ChatSession(models.Model):
@@ -511,6 +516,7 @@ class ChatSession(models.Model):
     revoked_at = models.DateTimeField(null=True)
     messages_accepted = models.PositiveSmallIntegerField(default=0)
     language = models.CharField(max_length=2, blank=True)
+    replies_enqueued = models.PositiveSmallIntegerField(default=0)
     verified_link = models.ForeignKey(
         CustomerAccountLink, on_delete=models.SET_NULL, null=True, related_name="+"
     )
@@ -519,6 +525,26 @@ class ChatSession(models.Model):
     )
     proof_digest = models.CharField(max_length=64, blank=True, editable=False)
     proof_expires_at = models.DateTimeField(null=True)
+
+
+class ChatReplyJob(models.Model):
+    session = models.ForeignKey(ChatSession, on_delete=models.CASCADE)
+    source = models.OneToOneField(ChannelMessage, on_delete=models.CASCADE)
+    response = models.OneToOneField(
+        ChannelMessage, on_delete=models.SET_NULL, null=True, related_name="+"
+    )
+    status = models.CharField(max_length=9, default="queued")
+    outcome = models.CharField(max_length=12, blank=True)
+    claim = models.UUIDField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    started_at = models.DateTimeField(null=True)
+
+    class Meta:
+        indexes = [
+            models.Index(
+                fields=["status", "created_at"], name="support_chat_reply_queue"
+            )
+        ]
 
 
 class AutomationPolicy(models.Model):

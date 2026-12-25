@@ -104,10 +104,14 @@ def index_knowledge_document(document_id, *, rebuild=False):
     return len(pending)
 
 
-def rank_semantic_passages(query, *, document_ids, limit):
+def rank_semantic_passages(query, *, document_ids, limit, chatbot_only=False):
+    passages = _active_passages(document_ids)
+    if chatbot_only:
+        passages = passages.filter(
+            document__publication=KnowledgePublication.CHATBOT_APPROVED
+        )
     candidates = list(
-        _active_passages(document_ids)
-        .filter(embedding__version=EMBEDDING_VERSION)
+        passages.filter(embedding__version=EMBEDDING_VERSION)
         .order_by("document_id", "position")
         .values_list(
             "document_id",

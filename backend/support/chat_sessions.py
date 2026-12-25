@@ -4,14 +4,17 @@ from hashlib import sha256
 from secrets import compare_digest, token_urlsafe
 from uuid import UUID
 
+from django.db.models import Q
 from django.utils import timezone
 
+from accounts.roles import SUPPORT_GROUPS
 from config.workspace import workspace_atomic
 
 from .channels import accept_inbound_message
 from .models import (
     ChannelDirection,
     ChannelMessage,
+    ChatReplyJob,
     ChatSession,
     ChatWidget,
     CommunicationChannel,
@@ -24,6 +27,8 @@ PROOF_TTL = timedelta(minutes=5)
 SESSION_DAILY_LIMIT = 250
 SESSION_MESSAGE_LIMIT = 100
 CHAT_TEXT_LIMIT = 2000
+MAX_SESSION_REPLIES = 10
+MAX_WIDGET_DAILY_REPLIES = 100
 TOKEN_PATTERN = re.compile(r"[A-Za-z0-9_-]{43}")
 
 
@@ -96,7 +101,12 @@ def current_session(widget, origin, authorization, *, lock=False):
 
 
 def _active_links():
-    return CustomerAccountLink.objects.filter(is_active=True, user__is_active=True)
+    return CustomerAccountLink.objects.filter(
+        is_active=True,
+        user__is_active=True,
+        user__is_staff=False,
+        user__is_superuser=False,
+    ).exclude(user__groups__name__in=SUPPORT_GROUPS)
 
 
 def verified_chat_customer(session):
@@ -148,8 +158,12 @@ def redeem_chat_proof(session, token):
     )
 
 
-def public_chat_events(session):
+def public_chat_events(session, customer_id=None):
+    visible = Q(audience_customer_id__isnull=True)
+    if customer_id is not None:
+        visible |= Q(audience_customer_id=customer_id)
     return ChannelMessage.objects.filter(
+        visible,
         channel=CommunicationChannel.CHAT,
         channel_account=str(session.widget_id),
         message__conversation_id=session.conversation_id,
@@ -196,4 +210,30 @@ def accept_chat_message(session, event_id, text):
     session.conversation_id = message.conversation_id
     session.messages_accepted += 1
     session.save(update_fields=["conversation", "messages_accepted"])
-    return message.channel_event, True
+    event = message.channel_event
+    if session.widget.automated_replies:
+        _enqueue_chat_reply(session, event)
+    return event, True
+
+
+def _enqueue_chat_reply(session, event):
+    if session.replies_enqueued >= MAX_SESSION_REPLIES:
+        return
+    widget = ChatWidget.objects.select_for_update().get(pk=session.widget_id)
+    if (
+        not widget.enabled
+        or not widget.automated_replies
+        or session.origin not in widget.allowed_origins
+    ):
+        return
+    today = timezone.now().date()
+    if widget.reply_day != today:
+        widget.reply_day = today
+        widget.replies_enqueued = 0
+    if widget.replies_enqueued >= MAX_WIDGET_DAILY_REPLIES:
+        return
+    ChatReplyJob.objects.create(session=session, source=event)
+    session.replies_enqueued += 1
+    session.save(update_fields=["replies_enqueued"])
+    widget.replies_enqueued += 1
+    widget.save(update_fields=["reply_day", "replies_enqueued"])

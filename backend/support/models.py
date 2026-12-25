@@ -10,6 +10,8 @@ from django.db.models.functions import Lower
 
 BODY_MAX_LENGTH = 10_000
 DOCUMENT_FILENAME_MAX_LENGTH = 200
+ORDER_REFERENCE_MAX_LENGTH = 64
+ORDER_REFERENCE_PATTERN = r"\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\Z"
 nonblank = RegexValidator(r"\S", "Enter at least one non-whitespace character.")
 
 
@@ -18,6 +20,13 @@ class ConversationStatus(models.TextChoices):
     PENDING = "pending", "Pending"
     RESOLVED = "resolved", "Resolved"
     CLOSED = "closed", "Closed"
+
+
+class OrderStatus(models.TextChoices):
+    PROCESSING = "processing", "Processing"
+    SHIPPED = "shipped", "Shipped"
+    DELIVERED = "delivered", "Delivered"
+    CANCELLED = "cancelled", "Cancelled"
 
 
 class MessageSender(models.TextChoices):
@@ -139,6 +148,47 @@ class Customer(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.pk})"
+
+
+class CustomerAccountLink(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="support_customer_link",
+    )
+    customer = models.OneToOneField(
+        Customer, on_delete=models.CASCADE, related_name="account_link"
+    )
+    is_active = models.BooleanField(default=False)
+
+
+class SupportOrder(models.Model):
+    customer = models.ForeignKey(
+        Customer, on_delete=models.PROTECT, related_name="orders", db_index=False
+    )
+    reference = models.CharField(
+        max_length=ORDER_REFERENCE_MAX_LENGTH,
+        validators=[
+            RegexValidator(ORDER_REFERENCE_PATTERN, "Invalid order reference.")
+        ],
+    )
+    status = models.CharField(max_length=10, choices=OrderStatus.choices)
+    status_as_of = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["customer", "reference"], name="support_order_customer_ref_uniq"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(reference__regex=ORDER_REFERENCE_PATTERN),
+                name="support_order_reference_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=OrderStatus.values),
+                name="support_order_status_valid",
+            ),
+        ]
 
 
 class Conversation(models.Model):

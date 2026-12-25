@@ -6,7 +6,7 @@
 | --- | --- |
 | Phase | Phase 7 — Advanced Features |
 | Priority | Next in roadmap order |
-| Status | Partially Completed |
+| Status | Completed |
 | Dependencies | PostgreSQL, staff sessions, analysis jobs and quotas, knowledge retrieval, verified lookups, and dashboard |
 | Related documents | [Authentication](../architecture/authentication.md), [support data model](../architecture/data-model.md), [deployment guide](../deployment/README.md), and [commercial delivery plan](commercial-delivery-plan.md) |
 
@@ -36,10 +36,10 @@ Serve multiple company workspaces with the existing APIs and frontend while isol
 - [x] Two configured hosts use distinct database connections and valid independent sessions. Forged hosts, forwarded-host headers, replayed sessions and cross-company record IDs cannot expose or write another company's records (FR-01–FR-03).
 - [x] The access boundary covers nested support resources, knowledge, jobs, dashboard metrics, customer/order lookups, quotas and transaction callbacks. Independent workers retrieve and process only their company's data (FR-03–FR-04).
 - [x] Standalone application behavior and migrations are compatible. Operator documentation describes how to configure and verify a new company, how to reuse an existing database as one company, and how to bind workers and API routing (FR-05).
-- [ ] Local verification and review evidence are recorded, and hosted CI passes before merge.
+- [x] Local verification and review evidence are recorded, and hosted CI passes before merge.
 
 ## Verification
 
 Use two isolated PostgreSQL databases, Django session clients and fake LLM clients. Test overlapping identities, host and session boundaries, malformed configuration, scoped locks and writes, replay and queue claims, knowledge lookup, analytics and database readiness. Run the existing database-free and PostgreSQL suites, Ruff, Django checks, migration drift and documentation link checks. Existing frontend APIs and authentication tests remain relevant, including a same-origin configuration check. Hosted CI and synthetic isolation checks do not certify a production deployment.
 
-Local implementation and review checks passed. Hosted CI remains pending. See the [verification record](progress.md#task-040--multi-company-saas-capabilities) and [operator setup](../architecture/workspaces.md).
+Local implementation, review, and hosted CI checks passed. See the [verification record](progress.md#task-040--multi-company-saas-capabilities) and [operator setup](../architecture/workspaces.md).

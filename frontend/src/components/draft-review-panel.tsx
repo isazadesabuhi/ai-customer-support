@@ -4,6 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthenticationError, getCurrentUser } from '@/lib/auth-api';
 import {
   DraftApiError,
+  draftDelivery,
+  type DraftDelivery,
+  emailStatusLabels,
   getMessageDrafts,
   reviewDraft,
   SupportDraft,
@@ -19,6 +22,7 @@ type Props = {
   onSessionExpired: () => void;
   refreshToken?: number;
   hideWhenEmpty?: boolean;
+  email?: boolean;
 };
 const EDIT = 'support.change_draftresponse';
 const REVIEW = 'support.review_draftresponse';
@@ -35,6 +39,7 @@ export function DraftReviewPanel({
   onSessionExpired,
   refreshToken = 0,
   hideWhenEmpty = false,
+  email = false,
 }: Props) {
   const [draft, setDraft] = useState<SupportDraft | null>(null);
   const [text, setText] = useState('');
@@ -198,6 +203,15 @@ export function DraftReviewPanel({
           {draft.reviewed_by_id !== null ? ` by support user ${draft.reviewed_by_id}` : ''}.
         </p>
       )}
+      {email && draft.status === 'approved' && (
+        <EmailDeliveryActions
+          key={draft.id}
+          conversationId={conversationId}
+          messageId={messageId}
+          draftId={draft.id}
+          canSend={permissions.includes('support.add_message')}
+        />
+      )}
       <p className="text-xs text-slate-600">
         Last updated <time dateTime={draft.updated_at}>{formatDate(draft.updated_at)}</time>
       </p>
@@ -266,5 +280,72 @@ export function DraftReviewPanel({
         </div>
       )}
     </section>
+  );
+}
+
+function EmailDeliveryActions({
+  conversationId,
+  messageId,
+  draftId,
+  canSend,
+}: {
+  conversationId: string;
+  messageId: string;
+  draftId: string;
+  canSend: boolean;
+}) {
+  const [delivery, setDelivery] = useState<DraftDelivery>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const request = useCallback(
+    async (send: boolean) => {
+      setBusy(true);
+      setError('');
+      try {
+        setDelivery(await draftDelivery(conversationId, messageId, draftId, send));
+      } catch {
+        setError(
+          send
+            ? 'The send could not be confirmed. Refresh delivery status before retrying.'
+            : 'Could not load delivery status.',
+        );
+      } finally {
+        setBusy(false);
+      }
+    },
+    [conversationId, draftId, messageId],
+  );
+  useEffect(() => {
+    const timer = setTimeout(() => void request(false), 0);
+    return () => clearTimeout(timer);
+  }, [request]);
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 text-sm" aria-busy={busy}>
+      {delivery?.status && (
+        <p role="status">Email delivery · {emailStatusLabels[delivery.status]}</p>
+      )}
+      {delivery && !delivery.status && !delivery.available && <p>Email delivery is unavailable.</p>}
+      {error && <p role="alert">{error}</p>}
+      {!error && delivery?.available && canSend && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void request(true)}
+          className="min-h-11 rounded-md border border-teal-800 px-3 py-2 font-medium disabled:opacity-50"
+        >
+          Send email reply
+        </button>
+      )}
+      {(delivery?.status || error) && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void request(false)}
+          className="min-h-11 rounded-md border border-slate-400 px-3 py-2 disabled:opacity-50"
+        >
+          Refresh delivery status
+        </button>
+      )}
+    </div>
   );
 }

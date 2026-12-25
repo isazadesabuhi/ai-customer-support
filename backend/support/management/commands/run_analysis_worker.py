@@ -1,4 +1,5 @@
 from math import isfinite
+from os import getenv
 from time import sleep
 
 from django.core.management.base import BaseCommand, CommandError
@@ -9,6 +10,7 @@ from config.workspace import shared_workspace_mode
 from support.analysis import workspace_reply_language
 from support.analysis_jobs import process_next_analysis_job
 from support.conversation_summaries import process_next_summary_job
+from support.outbound_email import process_next_email
 
 
 class Command(BaseCommand):
@@ -35,12 +37,13 @@ class Command(BaseCommand):
         except LLMConfigurationError as error:
             raise CommandError(str(error)) from None
         processors = (process_next_analysis_job, process_next_summary_job)
+        if getenv("POSTMARK_SERVER_TOKEN", "").strip():
+            processors += (process_next_email,)
         try:
             while True:
                 close_old_connections()
-                first, second = processors
-                processed = first() or second()
-                processors = second, first
+                processed = any(processor() for processor in processors)
+                processors = (*processors[1:], processors[0])
                 if options["once"]:
                     return
                 if not processed:

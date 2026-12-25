@@ -42,6 +42,8 @@ class DeliveryStatus(models.TextChoices):
     QUEUED = "queued", "Queued"
     SENDING = "sending", "Sending"
     SENT = "sent", "Sent"
+    DELIVERED = "delivered", "Delivered"
+    BOUNCED = "bounced", "Bounced"
     FAILED = "failed", "Failed"
     UNCERTAIN = "uncertain", "Uncertain"
 
@@ -433,6 +435,8 @@ class ChannelMessage(models.Model):
                         "queued",
                         "sending",
                         "sent",
+                        "delivered",
+                        "bounced",
                         "failed",
                         "uncertain",
                     ],
@@ -451,6 +455,7 @@ class EmailMailbox(models.Model):
     recipient = models.EmailField(unique=True)
     credential_hash = models.CharField(max_length=256, editable=False)
     active = models.BooleanField(default=True)
+    outbound_sender = models.EmailField(blank=True)
 
 
 REPLY_LANGUAGE_CHOICES = (("en", "English"), ("fr", "French"))
@@ -606,6 +611,28 @@ class DraftResponse(models.Model):
 
     def __str__(self):
         return f"{self.status} draft {self.pk}"
+
+
+class EmailDelivery(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    event = models.OneToOneField(ChannelMessage, on_delete=models.CASCADE)
+    draft = models.OneToOneField(DraftResponse, on_delete=models.CASCADE)
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True
+    )
+    recipient = models.EmailField()
+    sender = models.EmailField()
+    subject = models.CharField(max_length=255)
+    in_reply_to = models.CharField(max_length=255, blank=True)
+    provider_id = models.UUIDField(null=True, unique=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    next_attempt_at = models.DateTimeField(default=timezone.now)
+    started_at = models.DateTimeField(null=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["next_attempt_at", "id"], name="support_email_queue")
+        ]
 
 
 class AnalysisJob(models.Model):

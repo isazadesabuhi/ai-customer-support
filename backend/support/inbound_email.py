@@ -4,6 +4,7 @@ from uuid import UUID
 
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
+from django.db.models import Q
 from django.db.models.functions import Lower
 
 from config.workspace import workspace_atomic
@@ -17,7 +18,7 @@ from .models import (
     EmailMailbox,
 )
 
-_HEADER_ID = re.compile(r"<[^<>\s]+@[^<>\s]+>")
+_HEADER_ID = re.compile(r"<[!-;=?-~]+@[!-;=?-~]+>")
 _CONTROLS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 
 
@@ -150,7 +151,12 @@ def receive_inbound_email(mailbox, email):
         or current.recipient != mailbox.recipient
     ):
         raise InvalidMailbox
-    if email.automated or EmailMailbox.objects.filter(recipient=email.sender).exists():
+    if (
+        email.automated
+        or EmailMailbox.objects.filter(
+            Q(recipient=email.sender) | Q(outbound_sender=email.sender),
+        ).exists()
+    ):
         return "ignored"
     if not email.content:
         raise ValueError("The email has no plain-text body.")

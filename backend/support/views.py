@@ -48,6 +48,7 @@ from .analysis_limits import (
     AnalysisLimitConfigurationError,
     AnalysisLimitExceeded,
 )
+from .channels import ChannelConflict
 from .conversation_summaries import (
     enqueue_conversation_summary,
     get_conversation_summary,
@@ -76,6 +77,7 @@ from .models import (
     KnowledgePassage,
     Message,
 )
+from .outbound_email import describe_delivery, queue_email_reply
 from .pagination import SupportPagination
 from .permissions import HasSupportManagerPermissions, HasSupportPermissions
 from .serializers import (
@@ -694,4 +696,32 @@ class MessageDraftReviewView(DraftTargetAPIView):
         draft.reviewed_at = timezone.now()
         return self.save_draft(
             draft, update_fields=["status", "reviewed_by", "reviewed_at"]
+        )
+
+
+class MessageDraftSendView(DraftTargetAPIView):
+    support_permissions = {
+        "GET": VIEW_MESSAGE_DRAFT_PERMISSIONS,
+        "POST": (*VIEW_MESSAGE_DRAFT_PERMISSIONS, ADD_MESSAGE),
+    }
+
+    def get(self, request, conversation_id, message_id, draft_id):
+        return Response(
+            describe_delivery(self.get_draft(conversation_id, message_id, draft_id))
+        )
+
+    @workspace_atomic
+    def post(self, request, conversation_id, message_id, draft_id):
+        if request.data:
+            raise ValidationError({"detail": "This request takes no fields."})
+        draft = self.get_draft(conversation_id, message_id, draft_id, for_update=True)
+        try:
+            delivery, created = queue_email_reply(draft, request.user)
+        except (ChannelConflict, ValueError):
+            raise DraftConflict(
+                "An approved draft and an enabled email mailbox are required."
+            ) from None
+        return Response(
+            {"status": delivery.event.delivery_status, "available": False},
+            status=status.HTTP_202_ACCEPTED if created else status.HTTP_200_OK,
         )

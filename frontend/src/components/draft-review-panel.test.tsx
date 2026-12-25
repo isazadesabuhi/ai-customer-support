@@ -23,6 +23,32 @@ const props = {
 };
 afterEach(() => vi.restoreAllMocks());
 
+test('requires a separate send action and refreshes the delivery status', async () => {
+  vi.spyOn(draftsApi, 'getMessageDrafts').mockResolvedValue([
+    {
+      ...draft,
+      status: 'approved',
+      reviewed_by_id: 3,
+      reviewed_at: draft.updated_at,
+      requires_human_review: false,
+    },
+  ]);
+  const delivery = vi
+    .spyOn(draftsApi, 'draftDelivery')
+    .mockResolvedValueOnce({ status: null, available: true })
+    .mockResolvedValueOnce({ status: 'queued', available: false })
+    .mockResolvedValueOnce({ status: 'delivered', available: false });
+  render(<DraftReviewPanel {...props} email permissions={['support.add_message']} />);
+  const send = await screen.findByRole('button', { name: 'Send email reply' });
+  expect(delivery).toHaveBeenCalledTimes(1);
+  expect(delivery).toHaveBeenLastCalledWith(props.conversationId, messageId, draft.id, false);
+  fireEvent.click(send);
+  expect(await screen.findByText('Email delivery · Queued')).toBeInTheDocument();
+  expect(delivery).toHaveBeenLastCalledWith(props.conversationId, messageId, draft.id, true);
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh delivery status' }));
+  expect(await screen.findByText('Email delivery · Delivered')).toBeInTheDocument();
+});
+
 test('allows authorized edits and submits the observed server revision', async () => {
   const frenchDraft = { ...draft, language: 'fr' as const };
   vi.spyOn(draftsApi, 'getMessageDrafts').mockResolvedValue([frenchDraft]);

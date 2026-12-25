@@ -1,9 +1,10 @@
 from collections.abc import Mapping
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import transaction
 from rest_framework import serializers
 from rest_framework.serializers import as_serializer_error
+
+from config.workspace import workspace_atomic
 
 from .models import (
     BODY_MAX_LENGTH,
@@ -170,7 +171,7 @@ class SupportCreateSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         instance = self.Meta.model(**validated_data)
         try:
-            with transaction.atomic():
+            with workspace_atomic():
                 instance.full_clean()
                 instance.save(force_insert=True)
         except DjangoValidationError as exc:

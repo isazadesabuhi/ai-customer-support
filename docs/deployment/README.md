@@ -58,6 +58,10 @@ commitment. Do not enable HSTS subdomains or preload until
 every subdomain is permanently HTTPS. Production PostgreSQL uses persistent
 connections with health checks; `DB_CONN_MAX_AGE` accepts 0–3600 seconds.
 
+## Shared company workspaces
+
+The Compose example below configures a standalone workspace. For a shared HTTP application, use the [company workspace deployment procedure](../architecture/workspaces.md) to provision each database, bind exact company hostnames at the proxy, and run migrations and workers with the corresponding standalone environment. Send requests to each hostname's readiness path to verify its database connection. Build the frontend with a same-origin API path and keep provider credentials in company worker environments.
+
 ## Build and release example
 
 Builds require Docker and a Node.js API base URL at frontend build time. Compose

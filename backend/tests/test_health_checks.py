@@ -7,10 +7,8 @@ from rest_framework.test import APIClient
 
 class HealthCheckTests(SimpleTestCase):
     def test_liveness_succeeds_without_database_access(self):
-        with patch(
-            "config.health.connection",
-            cursor=MagicMock(side_effect=AssertionError),
-        ) as database:
+        database = MagicMock(cursor=MagicMock(side_effect=AssertionError))
+        with patch("config.health.connections", {"default": database}):
             response = APIClient().get("/api/health/live/")
 
         self.assertEqual(response.status_code, 200)
@@ -21,9 +19,8 @@ class HealthCheckTests(SimpleTestCase):
     def test_readiness_executes_one_query_and_returns_generic_result(self):
         cursor_context = MagicMock()
         cursor_context.__enter__.return_value.fetchone.return_value = (1,)
-        with patch(
-            "config.health.connection", cursor=MagicMock(return_value=cursor_context)
-        ) as database:
+        database = MagicMock(cursor=MagicMock(return_value=cursor_context))
+        with patch("config.health.connections", {"default": database}):
             response = APIClient().get("/api/health/ready/")
 
         self.assertEqual(response.status_code, 200)
@@ -36,12 +33,12 @@ class HealthCheckTests(SimpleTestCase):
         )
 
     def test_database_failure_is_sanitized(self):
-        with patch(
-            "config.health.connection",
+        database = MagicMock(
             cursor=MagicMock(
                 side_effect=DatabaseError("password=secret internal database detail")
             ),
-        ):
+        )
+        with patch("config.health.connections", {"default": database}):
             response = APIClient().get("/api/health/ready/")
 
         self.assertEqual(response.status_code, 503)

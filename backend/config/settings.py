@@ -14,6 +14,7 @@ from .base_settings import *  # noqa: F403
 from .base_settings import BASE_DIR
 from .browser import frontend_origins
 from .database import postgres_database
+from .workspace_config import workspace_configuration
 
 debug_value = os.getenv("DJANGO_DEBUG", "false").strip().lower()
 if debug_value not in {"true", "false"}:
@@ -23,6 +24,9 @@ DEBUG = debug_value == "true"
 DJANGO_ENV = os.getenv("DJANGO_ENV")
 local_development = DJANGO_ENV == "development"
 production = DJANGO_ENV == "production"
+SUPPORT_WORKSPACE_HOSTS, workspace_databases = workspace_configuration(
+    os.getenv("SUPPORT_WORKSPACE_DATABASES"), environment=DJANGO_ENV
+)
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "")
 if not SECRET_KEY.strip():
     if not local_development:
@@ -36,9 +40,11 @@ if production and (len(SECRET_KEY.strip()) < 50 or len(set(SECRET_KEY.strip())) 
         "five distinct characters."
     )
 
-if production and DEBUG:
-    raise ImproperlyConfigured("DJANGO_DEBUG must be false in production.")
-if production:
+if DEBUG and (production or SUPPORT_WORKSPACE_HOSTS):
+    raise ImproperlyConfigured(
+        "DJANGO_DEBUG must be false in production or shared workspace mode."
+    )
+if production and not SUPPORT_WORKSPACE_HOSTS:
     try:
         LLMConfig.from_environment()
     except LLMConfigurationError:
@@ -49,6 +55,9 @@ if production:
 default_hosts = "localhost,127.0.0.1,[::1]" if local_development else ""
 allowed_hosts = os.getenv("DJANGO_ALLOWED_HOSTS", default_hosts)
 ALLOWED_HOSTS = [host.strip() for host in allowed_hosts.split(",") if host.strip()]
+if SUPPORT_WORKSPACE_HOSTS:
+    ALLOWED_HOSTS = list(SUPPORT_WORKSPACE_HOSTS)
+    USE_X_FORWARDED_HOST = False
 
 
 def _is_explicit_host(host: str) -> bool:
@@ -77,11 +86,17 @@ if production and (
     )
 
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = not local_development
-CORS_ALLOWED_ORIGINS = frontend_origins(
-    os.getenv("DJANGO_FRONTEND_ORIGINS"), local_development=local_development
-)
+if SUPPORT_WORKSPACE_HOSTS:
+    if os.getenv("DJANGO_FRONTEND_ORIGINS", "").strip():
+        raise ImproperlyConfigured("Shared workspaces require same-origin access.")
+    CORS_ALLOWED_ORIGINS = []
+    CORS_ALLOW_CREDENTIALS = False
+else:
+    CORS_ALLOWED_ORIGINS = frontend_origins(
+        os.getenv("DJANGO_FRONTEND_ORIGINS"), local_development=local_development
+    )
 CSRF_TRUSTED_ORIGINS = CORS_ALLOWED_ORIGINS
-if production and not CORS_ALLOWED_ORIGINS:
+if production and not SUPPORT_WORKSPACE_HOSTS and not CORS_ALLOWED_ORIGINS:
     raise ImproperlyConfigured(
         "Set DJANGO_FRONTEND_ORIGINS to explicit HTTPS production origins."
     )
@@ -136,4 +151,8 @@ if _boolean_setting("DJANGO_TRUST_X_FORWARDED_PROTO", False):
 
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
-DATABASES = {"default": postgres_database()}
+if SUPPORT_WORKSPACE_HOSTS:
+    DATABASES = {"default": {}, **workspace_databases}
+    DATABASE_ROUTERS = ["config.workspace.WorkspaceDatabaseRouter"]
+else:
+    DATABASES = {"default": postgres_database()}

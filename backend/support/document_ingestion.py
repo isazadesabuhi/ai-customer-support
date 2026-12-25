@@ -1,11 +1,12 @@
 import re
 from hashlib import sha256
 
-from django.db import transaction
 from django.utils.http import parse_header_parameters
 from rest_framework import status
 from rest_framework.exceptions import APIException, ParseError
 from rest_framework.parsers import BaseParser
+
+from config.workspace import workspace_atomic
 
 from .document_vectors_v1 import passages
 from .models import DOCUMENT_FILENAME_MAX_LENGTH, KnowledgeDocument, KnowledgePassage
@@ -77,7 +78,7 @@ class KnowledgeDocumentUploadParser(BaseParser):
         }
 
 
-@transaction.atomic
+@workspace_atomic
 def ingest_document(*, filename, content, uploaded_by):
     digest = sha256(content.encode("utf-8")).hexdigest()
     document, created = KnowledgeDocument.objects.get_or_create(

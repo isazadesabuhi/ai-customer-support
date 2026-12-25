@@ -2,7 +2,11 @@
 
 from django.core.exceptions import ImproperlyConfigured
 
-from .database import TEST_DATABASE_NAME, postgres_database
+from .database import (
+    SECONDARY_TEST_DATABASE_NAME,
+    TEST_DATABASE_NAME,
+    postgres_database,
+)
 from .test_settings import *  # noqa: F403
 
 database = postgres_database()
@@ -17,5 +21,14 @@ DATABASES = {
         "NAME": "postgres",
         "OPTIONS": {**database["OPTIONS"], "hostaddr": "127.0.0.1"},
         "TEST": {"NAME": TEST_DATABASE_NAME},
+    },
+    "workspace_beta": {
+        **database,
+        "NAME": "postgres",
+        "OPTIONS": {**database["OPTIONS"], "hostaddr": "127.0.0.1"},
+        "TEST": {
+            "NAME": SECONDARY_TEST_DATABASE_NAME,
+            "DEPENDENCIES": ["default"],
+        },
     },
 }

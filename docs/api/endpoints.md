@@ -57,7 +57,7 @@ The browser includes the session cookie with cross-origin requests using `creden
 
 ## Support endpoint authorization
 
-Each support operation requires an active user in a support group or an active superuser, plus the listed permissions. Missing authentication or authorization returns HTTP 403. Detail and message routes check access to the conversation. Authorization precedes UUID resolution. Authorized roles share the single-company dataset.
+Each support operation requires an active user in a support group or an active superuser, plus the listed permissions. Missing authentication or authorization returns HTTP 403. Detail and message routes check access to the conversation. Authorization precedes UUID resolution. In shared mode, the API resolves the company database from the request hostname before authentication. See the [workspace configuration](../architecture/workspaces.md).
 
 | Method and path | Permission |
 | --- | --- |

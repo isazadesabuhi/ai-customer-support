@@ -4,6 +4,7 @@ from time import sleep
 from django.core.management.base import BaseCommand, CommandError
 from django.db import close_old_connections
 
+from config.workspace import shared_workspace_mode
 from support.analysis_jobs import process_next_analysis_job
 
 
@@ -19,6 +20,10 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        if shared_workspace_mode():
+            raise CommandError(
+                "Analysis workers require standalone workspace settings."
+            )
         delay = options["poll_interval"]
         if not isfinite(delay) or delay <= 0:
             raise CommandError("--poll-interval must be a finite positive number.")

@@ -1,6 +1,6 @@
 # Support data model
 
-The `support` Django app owns the records that make up a support conversation, from the customer's messages through analysis and draft review. It lives in [`backend/support/models.py`](../../backend/support/models.py). The schema is designed for one company. A future multi-company deployment will need an explicit tenant boundary and tenant-scoped queries and uniqueness rules.
+The `support` Django app owns the records that make up a support conversation, from the customer's messages through analysis and draft review. It lives in [`backend/support/models.py`](../../backend/support/models.py). Each [company workspace](workspaces.md) uses an independent copy of the schema in its own PostgreSQL database. Uniqueness rules apply within that database.
 
 ## Relationships
 

@@ -124,6 +124,12 @@ def _dispatch(request, action, widget, origin):
 @never_cache
 def chat_api(request, widget_id, action):
     origin = request.headers.get("Origin", "")
+    if (
+        not origin
+        and request.method == "GET"
+        and request.headers.get("Sec-Fetch-Site") == "same-origin"
+    ):
+        origin = request.build_absolute_uri("/").removesuffix("/")
     widget = (
         ChatWidget.objects.filter(pk=widget_id, enabled=True).first()
         if settings.CHAT_PILOT_ENABLED and 0 < len(origin) <= 254

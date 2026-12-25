@@ -212,6 +212,18 @@ For an authorized pilot environment, run `python manage.py configure_chat_widget
 
 After authenticating a customer through an authorized channel, an operator can run `python manage.py issue_chat_proof --session <visitor-session-id> --verified-link <active-link-id>` with standalone workspace settings. Transfer the one-time output directly to the authenticated customer through the authorized channel. Treat the proof as a credential. It expires in five minutes and a new proof replaces any unused proof for that session.
 
+Add the following script on a site listed in the widget's approved origins. Replace the illustrative host and UUID. Serve the static widget files and proxy `/api/chat/v1/` on the same workspace host. If the storefront sets a Content Security Policy, allow that workspace origin for the widget's scripts, styles, and network connections.
+
+```html
+<script
+  defer
+  src="https://support.example.test/support-chat.js"
+  data-widget="00000000-0000-0000-0000-000000000000"
+></script>
+```
+
+The [external site example](../../frontend/public/support-chat-example.html) can be served from an approved origin using its own HTTP server. The launcher creates a session on open. The widget keeps the token in memory for the page lifetime and uses the existing session for retries. Visitors can copy the chat reference from the verification form when working with an authorized operator.
+
 ## Deployment prerequisites and limitations
 
 - TASK-001's Node.js 24 runtime is exercised by hosted CI. Its outstanding

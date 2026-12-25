@@ -55,6 +55,7 @@ from .automation_rules import (
     update_policy,
 )
 from .channels import ChannelConflict
+from .chat_admin import WidgetSettingsSerializer
 from .conversation_summaries import (
     enqueue_conversation_summary,
     get_conversation_summary,
@@ -75,6 +76,7 @@ from .knowledge_management import (
 )
 from .models import (
     AnalysisJob,
+    ChatWidget,
     Conversation,
     Customer,
     DraftResponse,
@@ -379,6 +381,41 @@ class CustomerConversationsView(SupportAPIView, generics.ListAPIView):
         customer = generics.get_object_or_404(Customer, pk=self.kwargs["pk"])
         self.check_object_permissions(self.request, customer)
         return customer.conversations.select_related("customer")
+
+
+class ChatSettingsListView(SupportListCreateView):
+    permission_classes = (HasSupportManagerPermissions,)
+    grants = (VIEW_CONVERSATION, CHANGE_CONVERSATION)
+    support_permissions = {"GET": grants, "POST": grants}
+    serializer_class = WidgetSettingsSerializer
+    create_serializer_class = WidgetSettingsSerializer
+    queryset = ChatWidget.objects.order_by("id")
+    pagination_class = SupportPagination
+
+
+class ChatSettingsDetailView(SupportAPIView, generics.RetrieveAPIView):
+    permission_classes = (HasSupportManagerPermissions,)
+    support_permissions = {
+        "GET": ChatSettingsListView.grants,
+        "PATCH": ChatSettingsListView.grants,
+    }
+    serializer_class = WidgetSettingsSerializer
+    queryset = ChatWidget.objects.all()
+
+    @workspace_atomic
+    def patch(self, request, pk):
+        widget = generics.get_object_or_404(
+            self.get_queryset().select_for_update(), pk=pk
+        )
+        self.check_object_permissions(request, widget)
+        inputs = self.get_serializer(widget, data=request.data, partial=True)
+        inputs.is_valid(raise_exception=True)
+        if inputs.validated_data.get("revision") != widget.revision:
+            return Response(
+                {"detail": "Widget settings changed. Reload before saving."}, status=409
+            )
+        inputs.save(revision=widget.revision + 1)
+        return Response(inputs.data)
 
 
 class AutomationSettingsView(SupportAPIView):

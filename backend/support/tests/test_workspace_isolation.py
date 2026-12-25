@@ -182,6 +182,21 @@ def test_chat_visitor_cannot_cross_workspace_hosts(companies, settings):
     assert origin_client(HTTP_HOST=BETA).get(uri, **auth).status_code == 401
 
 
+def test_chat_manager_settings_are_workspace_scoped(companies):
+    alpha, _, _, csrf = companies[ALPHA]
+    beta, _, _, _ = companies[BETA]
+    uri = reverse("support:chat-settings-list")
+    created = alpha.post(uri, {"title": "Alpha"}, format="json", **csrf)
+    assert created.status_code == 201
+    assert beta.get(uri).json()["results"] == []
+    assert (
+        beta.get(
+            reverse("support:chat-settings-detail", args=[created.json()["id"]])
+        ).status_code
+        == 404
+    )
+
+
 def test_customer_directory_and_profile_are_scoped(companies):
     alpha, alpha_conversation, _, _ = companies[ALPHA]
     beta, _, _, beta_csrf = companies[BETA]

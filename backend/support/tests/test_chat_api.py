@@ -225,7 +225,7 @@ def test_only_bound_live_proof_verifies_and_link_revocation_is_immediate(
     )
     verified = client.post(uri, {"proof": proof}, format="json", **auth).json()
     assert verified["verified"] is True
-    assert set(verified) == {"verified", "id", "expires_at"}
+    assert set(verified) == {"verified", "id", "expires_at", "language"}
     assert client.post(uri, {"proof": proof}, format="json", **auth).status_code == 400
     link.is_active = False
     link.save(update_fields=["is_active"])

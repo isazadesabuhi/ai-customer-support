@@ -19,13 +19,15 @@ from .chat_sessions import (
     redeem_chat_proof,
     verified_chat_customer,
 )
+from .chat_settings import chat_language, public_chat_settings, supported_chat_languages
 from .models import ChatWidget
 
 MAX_CHAT_PAYLOAD = 16 * 1024
 MESSAGE_PAGE_SIZE = 25
 CHAT_METHODS = {
+    "config": ("GET",),
     "sessions": ("POST",),
-    "session": ("GET", "DELETE"),
+    "session": ("GET", "PATCH", "DELETE"),
     "messages": ("GET", "POST"),
     "verify": ("POST",),
 }
@@ -46,11 +48,12 @@ def _read_fields(request, names):
     return body
 
 
-def _session_data(session):
+def _session_data(session, widget):
     return {
         "id": str(session.pk),
         "expires_at": session.expires_at.isoformat(),
         "verified": verified_chat_customer(session) is not None,
+        "language": chat_language(session, widget),
     }
 
 
@@ -91,28 +94,39 @@ def _history(request, session):
 
 
 def _dispatch(request, action, widget, origin):
+    if action == "config":
+        return JsonResponse(public_chat_settings(widget))
     if action == "sessions":
         _read_fields(request, set())
         session, token = create_chat_session(widget, origin)
-        return JsonResponse({**_session_data(session), "token": token}, status=201)
+        return JsonResponse(
+            {**_session_data(session, widget), "token": token}, status=201
+        )
     authorization = request.headers.get("Authorization", "")
     if request.method == "GET":
         session = current_session(widget, origin, authorization)
         return (
             _history(request, session)
             if action == "messages"
-            else JsonResponse(_session_data(session))
+            else JsonResponse(_session_data(session, widget))
         )
     with workspace_atomic():
         session = current_session(widget, origin, authorization, lock=True)
         if action == "session":
+            if request.method == "PATCH":
+                language = _read_fields(request, {"language"})["language"]
+                if language not in supported_chat_languages(widget):
+                    raise ChatError(400, "invalid_language")
+                session.language = language
+                session.save(update_fields=["language"])
+                return JsonResponse(_session_data(session, widget))
             session.revoked_at = timezone.now()
             session.save(update_fields=["revoked_at"])
             return HttpResponse(status=204)
         if action == "verify":
             proof = _read_fields(request, {"proof"})["proof"]
             redeem_chat_proof(session, proof)
-            return JsonResponse(_session_data(session))
+            return JsonResponse(_session_data(session, widget))
         body = _read_fields(request, {"client_id", "text"})
         event, created = accept_chat_message(
             session, parse_public_uuid(body["client_id"]), body["text"]

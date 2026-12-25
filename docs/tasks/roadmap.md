@@ -106,7 +106,7 @@ The [TASK-012 through TASK-018 audit](progress.md#task-012-through-task-018-audi
 | --- | --- | --- |
 | [TASK-047](TASK-047.md) | Implement a public chatbot API, visitor sessions, and verified customer identity. | Completed |
 | [TASK-048](TASK-048.md) | Build the embeddable JavaScript chatbot widget. | Completed |
-| TASK-049 | Implement chatbot appearance, behavior, and language configuration. | Not Started |
+| [TASK-049](TASK-049.md) | Implement chatbot appearance, behavior, and language configuration. | Completed |
 | TASK-050 | Implement multilingual, RAG-powered chatbot responses with authorized business data. | Not Started |
 | TASK-051 | Implement real-time messaging and human takeover. | Not Started |
 | TASK-052 | Harden chatbot security, domain restrictions, and abuse prevention. | Not Started |

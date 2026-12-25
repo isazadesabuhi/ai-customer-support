@@ -224,6 +224,8 @@ Add the following script on a site listed in the widget's approved origins. Repl
 
 The [external site example](../../frontend/public/support-chat-example.html) can be served from an approved origin using its own HTTP server. The launcher creates a session on open. The widget keeps the token in memory for the page lifetime and uses the existing session for retries. Visitors can copy the chat reference from the verification form when working with an authorized operator.
 
+Support managers can create disabled widgets or update existing installations from **Chatbot settings**. Office hours use the configured IANA timezone and selected weekdays. An empty weekday list means all hours. Customers can choose any enabled language, and the widget uses the installation default if a previous preference is removed.
+
 ## Deployment prerequisites and limitations
 
 - TASK-001's Node.js 24 runtime is exercised by hosted CI. Its outstanding

@@ -17,6 +17,7 @@ export type WidgetSettings = {
   office_start: string;
   office_end: string;
   handoff_enabled: boolean;
+  automated_replies: boolean;
 };
 
 async function request(path: string, method?: 'POST' | 'PATCH', data?: unknown) {

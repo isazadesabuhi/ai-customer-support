@@ -31,6 +31,7 @@
     'Chat ended.': 'Chat terminé.',
     You: 'Vous',
     Support: 'Assistance',
+    Sources: 'Sources',
     Language: 'Langue',
     'During support hours': 'Pendant les heures d’assistance',
     'Outside support hours': 'En dehors des heures d’assistance',
@@ -272,10 +273,16 @@
       if (shownIds.has(message.id)) return;
       shownIds.add(message.id);
       const row = element('li');
+      if (message.private === true) row.dataset.privateMessage = message.id;
       row.append(
         element('strong', t(message.sender === 'customer' ? 'You' : 'Support')),
         element('p', message.content),
       );
+      if (Array.isArray(message.sources)) {
+        const sources = message.sources.filter((source) => typeof source === 'string').slice(0, 3);
+        if (sources.length)
+          row.append(element('p', `${t('Sources')} · ${sources.join(', ')}`, { class: 'sources' }));
+      }
       transcript.append(row);
       transcript.scrollTop = transcript.scrollHeight;
     }
@@ -285,6 +292,16 @@
         const result = await request(`messages/?after=${cursor}`);
         if (!Array.isArray(result?.results) || !/^\d{1,19}$/.test(result.cursor))
           throw new Error('Messages could not be read. Refresh to try again.');
+        if (typeof result.verified === 'boolean' && result.verified !== verified) {
+          verified = result.verified;
+          applyLanguage();
+        }
+        if (result.verified === false) {
+          for (const row of transcript.querySelectorAll('[data-private-message]')) {
+            shownIds.delete(row.dataset.privateMessage);
+            row.remove();
+          }
+        }
         result.results.forEach(appendMessage);
         const previous = cursor;
         cursor = result.cursor;

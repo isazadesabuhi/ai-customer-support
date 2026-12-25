@@ -107,6 +107,28 @@ test('gives a retryable disabled message and clears expired credentials', async 
   expect(shadow.querySelector('form')).toHaveAttribute('hidden');
 });
 
+test('removes private replies when the visitor is no longer verified', async () => {
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(json(config))
+    .mockResolvedValueOnce(json({ token }, 201))
+    .mockResolvedValueOnce(
+      json({
+        results: [{ id: 'private', sender: 'agent', content: 'Private order', private: true }],
+        cursor: '1',
+        has_more: false,
+        verified: true,
+      }),
+    )
+    .mockResolvedValueOnce(json({ results: [], cursor: '1', has_more: false, verified: false }));
+  vi.stubGlobal('fetch', fetcher);
+  const shadow = install();
+  fireEvent.click(shadow.querySelector('.launcher')!);
+  await waitFor(() => expect(shadow.querySelector('ol p')).toHaveTextContent('Private order'));
+  fireEvent.click(shadow.querySelectorAll('.actions button')[1]);
+  await waitFor(() => expect(shadow.querySelector('ol li')).toBeNull());
+});
+
 test('applies plain-text branding and saves the widget language preference', async () => {
   const fetcher = vi
     .fn()

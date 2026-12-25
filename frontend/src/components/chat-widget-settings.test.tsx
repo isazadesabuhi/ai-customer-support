@@ -18,6 +18,7 @@ const widget: api.WidgetSettings = {
   office_end: '17:00',
   office_days: [],
   handoff_enabled: true,
+  automated_replies: false,
 };
 
 afterEach(() => vi.restoreAllMocks());

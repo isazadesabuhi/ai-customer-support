@@ -63,6 +63,8 @@ def _message_data(event):
         "sender": event.message.sender,
         "content": event.message.content,
         "created_at": event.message.created_at.isoformat(),
+        **({"private": True} if event.audience_customer_id else {}),
+        **({"sources": event.public_sources} if event.public_sources else {}),
     }
 
 
@@ -78,8 +80,9 @@ def _history(request, session):
     cursor = int(after[0]) if after else 0
     if cursor > 2**63 - 1:
         raise ChatError(400, "invalid_cursor")
+    customer_id = verified_chat_customer(session)
     events = list(
-        public_chat_events(session)
+        public_chat_events(session, customer_id)
         .filter(pk__gt=cursor)
         .order_by("pk")[: MESSAGE_PAGE_SIZE + 1]
     )
@@ -89,6 +92,7 @@ def _history(request, session):
             "results": [_message_data(event) for event in results],
             "cursor": str(results[-1].pk if results else cursor),
             "has_more": len(events) > MESSAGE_PAGE_SIZE,
+            "verified": customer_id is not None,
         }
     )
 

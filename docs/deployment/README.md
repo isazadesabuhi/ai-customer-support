@@ -226,6 +226,8 @@ The [external site example](../../frontend/public/support-chat-example.html) can
 
 Support managers can create disabled widgets or update existing installations from **Chatbot settings**. Office hours use the configured IANA timezone and selected weekdays. An empty weekday list means all hours. Customers can choose any enabled language, and the widget uses the installation default if a previous preference is removed.
 
+Automatic chat replies require the widget's separate opt-in and `CHAT_PILOT_ENABLED=true` on both the pilot API and its standalone worker. The worker uses only chatbot-approved documents for public answers and the existing curated semantic index where available. Each widget admits up to 100 reply jobs per UTC day and each visitor session up to 10. Visitors can ask `order <reference>` or `commande <reference>` for status from their verified account. The application returns the recorded status and source timestamp and keeps private messages restricted to the verified customer.
+
 ## Deployment prerequisites and limitations
 
 - TASK-001's Node.js 24 runtime is exercised by hosted CI. Its outstanding

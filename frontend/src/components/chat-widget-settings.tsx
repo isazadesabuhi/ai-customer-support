@@ -186,6 +186,17 @@ export function ChatWidgetSettings() {
               />
               Allow human handoff
             </label>
+            <label className="text-sm sm:col-span-2">
+              <input
+                type="checkbox"
+                className="mr-2"
+                checked={selected.automated_replies}
+                onChange={(event) =>
+                  setSelected({ ...selected, automated_replies: event.target.checked })
+                }
+              />
+              Allow automatic replies from approved knowledge
+            </label>
             <label className="text-sm">
               Title
               <input

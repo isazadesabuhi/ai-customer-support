@@ -55,6 +55,12 @@
     'Could not verify your identity. Try again.':
       'Impossible de vérifier votre identité. Réessayez.',
     'Could not change language. Try again.': 'Impossible de changer la langue. Réessayez.',
+    'Talk to an agent': 'Parler à un agent',
+    'Waiting for an agent.': 'En attente d’un agent.',
+    'An agent is handling this chat.': 'Un agent traite cette conversation.',
+    'This chat is closed.': 'Cette conversation est terminée.',
+    'An agent is unavailable right now.': 'Aucun agent n’est disponible pour le moment.',
+    'Live updates are retrying.': 'Reconnexion pour actualiser les messages.',
   };
 
   function mount() {
@@ -101,11 +107,13 @@
     });
     const status = element('p', '', { class: 'status', role: 'status' });
     const identity = element('p', '', { class: 'identity', role: 'status' });
+    const handoffNotice = element('p', '', { class: 'handoff-status', role: 'status' });
     const actions = element('div', '', { class: 'actions' });
     const connect = element('button', 'Connect', { type: 'button' });
     const refresh = element('button', 'Refresh messages', { type: 'button' });
     const end = element('button', 'End chat', { type: 'button' });
-    actions.append(connect, refresh, end);
+    const handoff = element('button', 'Talk to an agent', { type: 'button' });
+    actions.append(connect, refresh, end, handoff);
 
     const form = element('form');
     const label = element('label', 'Message', { for: 'chat-message' });
@@ -140,6 +148,7 @@
       languageSelect,
       form,
       identity,
+      handoffNotice,
       verification,
     );
     shadow.append(style, launch, panel);
@@ -151,6 +160,11 @@
     let verified = false;
     let language = 'en';
     let config = {};
+    let delivery = { state: 'bot', available: false };
+    let deliveryRevision = 0;
+    let historyRequest;
+    let pollTimer;
+    let pollDelay = 2500;
     const shownIds = new Set();
     const t = (value) => (language === 'fr' ? (french[value] ?? value) : value);
 
@@ -163,6 +177,7 @@
       connect.textContent = t('Connect');
       refresh.textContent = t('Refresh messages');
       end.textContent = t('End chat');
+      handoff.textContent = t('Talk to an agent');
       languageLabel.textContent = t('Language');
       languageSelect.value = language;
       office.textContent = config.has_office_hours
@@ -205,13 +220,24 @@
     function controls() {
       const connected = Boolean(token);
       connect.hidden = connected;
-      refresh.hidden = end.hidden = form.hidden = !connected;
+      refresh.hidden = end.hidden = !connected;
+      form.hidden = !connected || delivery.state === 'closed';
+      handoff.hidden = !connected || !delivery.available;
+      const notice = t(
+        {
+          waiting: 'Waiting for an agent.',
+          human: 'An agent is handling this chat.',
+          closed: 'This chat is closed.',
+        }[delivery.state] || '',
+      );
+      if (handoffNotice.textContent !== notice) handoffNotice.textContent = notice;
       verification.hidden = !connected || verified;
       panel.setAttribute('aria-busy', String(busy));
       for (const control of [
         connect,
         refresh,
         end,
+        handoff,
         text,
         send,
         proof,
@@ -226,9 +252,12 @@
 
     function reset() {
       token = '';
+      clearTimeout(pollTimer);
       cursor = '0';
       pending = null;
       verified = false;
+      delivery = { state: 'bot', available: false };
+      deliveryRevision += 1;
       identity.textContent = '';
       reference.textContent = '';
       text.value = proof.value = '';
@@ -261,6 +290,8 @@
           throw new Error('Chat has reached its limit. Try again later.');
         if (response.status === 400 && path === 'verify/')
           throw new Error('This verification code is invalid or expired.');
+        if (response.status === 409 && path === 'handoff/')
+          throw new Error('An agent is unavailable right now.');
         if (!response.ok) throw new Error('The chat request could not be completed.');
         return response.status === 204 ? null : await response.json();
       } finally {
@@ -287,11 +318,22 @@
       transcript.scrollTop = transcript.scrollHeight;
     }
 
-    async function loadHistory() {
+    function updateHandoff(data) {
+      if (data && ['bot', 'waiting', 'human', 'closed'].includes(data.state)) {
+        delivery = { state: data.state, available: data.available === true };
+        deliveryRevision += 1;
+        controls();
+      }
+    }
+
+    async function readHistory(expectedToken) {
       for (let page = 0; page < 10; page += 1) {
+        const observedRevision = deliveryRevision;
         const result = await request(`messages/?after=${cursor}`);
+        if (token !== expectedToken) return;
         if (!Array.isArray(result?.results) || !/^\d{1,19}$/.test(result.cursor))
           throw new Error('Messages could not be read. Refresh to try again.');
+        if (deliveryRevision === observedRevision) updateHandoff(result.handoff);
         if (typeof result.verified === 'boolean' && result.verified !== verified) {
           verified = result.verified;
           applyLanguage();
@@ -309,6 +351,43 @@
       }
     }
 
+    function loadHistory() {
+      if (historyRequest?.token === token) return historyRequest.result;
+      const request = { token, result: readHistory(token) };
+      historyRequest = request;
+      request.result = request.result.finally(() => {
+        if (historyRequest === request) historyRequest = undefined;
+      });
+      return request.result;
+    }
+
+    function schedulePoll() {
+      clearTimeout(pollTimer);
+      if (
+        !host.isConnected ||
+        !token ||
+        panel.hidden ||
+        document.hidden ||
+        delivery.state === 'closed'
+      )
+        return;
+      pollTimer = setTimeout(async () => {
+        if (!host.isConnected || !token || panel.hidden || document.hidden) return;
+        if (!busy) {
+          try {
+            await loadHistory();
+            if (pollDelay !== 2500) status.textContent = '';
+            pollDelay = 2500;
+          } catch (error) {
+            status.textContent = token ? t('Live updates are retrying.') : t(error.message);
+            pollDelay = Math.min(pollDelay * 2, 20000);
+            controls();
+          }
+        }
+        schedulePoll();
+      }, pollDelay);
+    }
+
     async function perform(action, fallback) {
       if (busy) return;
       busy = true;
@@ -323,6 +402,7 @@
       } finally {
         busy = false;
         controls();
+        schedulePoll();
       }
     }
 
@@ -342,6 +422,7 @@
 
     function closePanel() {
       panel.hidden = true;
+      clearTimeout(pollTimer);
       launch.setAttribute('aria-expanded', 'false');
       launch.focus();
     }
@@ -355,6 +436,7 @@
       launch.setAttribute('aria-expanded', 'true');
       close.focus();
       if (!token) void openSession();
+      else schedulePoll();
     });
     close.addEventListener('click', closePanel);
     panel.addEventListener('keydown', (event) => {
@@ -364,6 +446,14 @@
       }
     });
     connect.addEventListener('click', openSession);
+    document.addEventListener('visibilitychange', schedulePoll);
+    handoff.addEventListener(
+      'click',
+      () =>
+        void perform(async () => {
+          updateHandoff(await request('handoff/', 'POST', {}));
+        }, 'An agent is unavailable right now.'),
+    );
     languageSelect.addEventListener('change', () => {
       const selected = languageSelect.value;
       if (!token) {
@@ -401,6 +491,7 @@
         pending = null;
         text.value = '';
         status.textContent = t('Message sent.');
+        void loadHistory().catch(() => {});
       }, 'Send could not be confirmed. Retry to check the same message.');
     });
     proofForm.addEventListener('submit', (event) => {

@@ -49,6 +49,20 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+
+    async function refreshChatQueue() {
+      if (!active) return;
+      if (!document.hidden) {
+        try {
+          const result = await getConversations(status, page, controller.signal, channel, queue);
+          if (active) setData(result);
+        } catch {
+          // Keep the last confirmed page during a temporary interruption.
+        }
+      }
+      if (active) timer = setTimeout(refreshChatQueue, 5000);
+    }
 
     async function load() {
       setLoading(true);
@@ -86,9 +100,12 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
       }
     }
 
-    void load();
+    void load().then(() => {
+      if (active && channel === 'chat') timer = setTimeout(refreshChatQueue, 5000);
+    });
     return () => {
       active = false;
+      clearTimeout(timer);
       controller.abort();
     };
   }, [onSessionExpired, page, retry, status, channel, queue]);
@@ -246,6 +263,7 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
                   <span className="w-fit rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-800">
                     {STATUS_LABELS[conversation.status]}
                     {conversation.channel && ' · ' + CHANNEL_LABELS[conversation.channel]}
+                    {conversation.chat_state === 'waiting' && ' · Waiting for an agent'}
                   </span>
                 </article>
               </li>

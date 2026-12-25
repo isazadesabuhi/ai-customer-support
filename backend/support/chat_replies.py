@@ -209,6 +209,8 @@ def _can_answer(session, widget, now):
     return (
         widget.enabled
         and widget.automated_replies
+        and not session.handoff_requested_at
+        and not session.human_started_at
         and session.origin in widget.allowed_origins
         and not session.revoked_at
         and session.expires_at > now

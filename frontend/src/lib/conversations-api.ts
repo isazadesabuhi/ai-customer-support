@@ -15,6 +15,7 @@ export type ConversationSummary = {
   subject: string;
   status: ConversationStatus;
   channel?: ConversationChannel;
+  chat_state?: 'bot' | 'waiting' | 'human' | 'closed';
   customer: {
     id: string;
     name: string;
@@ -111,6 +112,8 @@ function validateConversation(value: unknown): ConversationSummary {
       value.channel !== 'workspace' &&
       value.channel !== 'email' &&
       value.channel !== 'chat') ||
+    (value.chat_state !== undefined &&
+      !['bot', 'waiting', 'human', 'closed'].some((state) => state === value.chat_state)) ||
     !isRecord(value.customer) ||
     !isUuid(value.customer.id) ||
     typeof value.customer.name !== 'string' ||
@@ -126,6 +129,9 @@ function validateConversation(value: unknown): ConversationSummary {
     subject: value.subject,
     status: value.status,
     ...(value.channel !== undefined && { channel: value.channel }),
+    ...(value.chat_state !== undefined && {
+      chat_state: value.chat_state as ConversationSummary['chat_state'],
+    }),
     customer: {
       id: value.customer.id,
       name: value.customer.name,

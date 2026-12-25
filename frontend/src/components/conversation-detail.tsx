@@ -7,6 +7,7 @@ import { AiAnalysisPanel } from '@/components/ai-analysis-panel';
 import { ConversationSummaryPanel } from '@/components/conversation-summary-panel';
 import { TicketWorkflow } from '@/components/ticket-workflow';
 import { DraftReviewPanel } from '@/components/draft-review-panel';
+import { StaffChatPanel } from '@/components/staff-chat';
 import {
   CHANNEL_LABELS,
   CONVERSATION_PAGE_SIZE,
@@ -259,6 +260,16 @@ export function ConversationDetail({
                 </dd>
               </div>
             </dl>
+            {conversation.chat_state && (
+              <StaffChatPanel
+                key={conversationId}
+                conversationId={conversationId}
+                canWrite={
+                  permissions.includes('support.change_conversation') &&
+                  permissions.includes('support.add_message')
+                }
+              />
+            )}
             {permissions.includes('support.view_conversation') && (
               <TicketWorkflow
                 id={conversationId}

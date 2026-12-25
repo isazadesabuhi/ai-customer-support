@@ -18,6 +18,8 @@ from .models import (
     ChatSession,
     ChatWidget,
     CommunicationChannel,
+    Conversation,
+    ConversationStatus,
     Customer,
     CustomerAccountLink,
 )
@@ -171,14 +173,7 @@ def public_chat_events(session, customer_id=None):
 
 
 def accept_chat_message(session, event_id, text):
-    if not isinstance(text, str) or len(text) > CHAT_TEXT_LIMIT or not text.strip():
-        raise ChatError(400, "invalid_message")
-    if any(
-        (ord(char) < 32 and char not in "\r\n\t") or 0xD800 <= ord(char) <= 0xDFFF
-        for char in text
-    ):
-        raise ChatError(400, "invalid_message")
-    text = text.strip()
+    text = validate_chat_text(text)
     # The channel's deduplication ledger is shared by all sessions of a widget.
     external_id = f"{session.pk}:{event_id}"
     existing = public_chat_events(session).filter(external_id=external_id).first()
@@ -197,7 +192,12 @@ def accept_chat_message(session, event_id, text):
             email=f"visitor-{session.pk}@chat.invalid",
         ).pk
     else:
-        customer_id = session.conversation.customer_id
+        ticket = Conversation.objects.select_for_update().get(
+            pk=session.conversation_id
+        )
+        if ticket.status not in {ConversationStatus.OPEN, ConversationStatus.PENDING}:
+            raise ChatError(409, "chat_closed")
+        customer_id = ticket.customer_id
     message, _ = accept_inbound_message(
         channel=CommunicationChannel.CHAT,
         account=str(session.widget_id),
@@ -211,9 +211,22 @@ def accept_chat_message(session, event_id, text):
     session.messages_accepted += 1
     session.save(update_fields=["conversation", "messages_accepted"])
     event = message.channel_event
-    if session.widget.automated_replies:
+    if session.widget.automated_replies and not (
+        session.handoff_requested_at or session.human_started_at
+    ):
         _enqueue_chat_reply(session, event)
     return event, True
+
+
+def validate_chat_text(text):
+    if not isinstance(text, str) or len(text) > CHAT_TEXT_LIMIT or not text.strip():
+        raise ChatError(400, "invalid_message")
+    if any(
+        (ord(char) < 32 and char not in "\r\n\t") or 0xD800 <= ord(char) <= 0xDFFF
+        for char in text
+    ):
+        raise ChatError(400, "invalid_message")
+    return text.strip()
 
 
 def _enqueue_chat_reply(session, event):

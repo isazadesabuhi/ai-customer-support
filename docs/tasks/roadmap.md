@@ -94,7 +94,7 @@ The [TASK-012 through TASK-018 audit](progress.md#task-012-through-task-018-audi
 | Task | Description | Status |
 | --- | --- | --- |
 | [TASK-041](TASK-041.md) | Introduce a unified communication channel architecture. | Completed |
-| TASK-042 | Implement conversation assignment, escalation, and resolution. | Not Started |
+| [TASK-042](TASK-042.md) | Implement conversation assignment, escalation, and resolution. | Completed |
 | TASK-043 | Implement incoming email integration. | Not Started |
 | TASK-044 | Implement outgoing email delivery and delivery tracking. | Not Started |
 | TASK-045 | Automatically analyze incoming customer messages. | Not Started |

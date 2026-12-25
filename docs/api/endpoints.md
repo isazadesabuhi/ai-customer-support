@@ -68,6 +68,8 @@ Each support operation requires an active user in a support group or an active s
 | `GET /api/conversations/` | `support.view_conversation` |
 | `POST /api/conversations/` | `support.add_conversation` |
 | `GET /api/conversations/{id}/` | `support.view_conversation` |
+| `GET /api/conversations/{id}/workflow/` and `GET .../workflow/events/` | `support.view_conversation` |
+| `PATCH /api/conversations/{id}/workflow/` | `support.view_conversation` and `support.change_conversation` |
 | `GET /api/conversations/{id}/messages/` | `support.view_conversation` and `support.view_message` |
 | `POST /api/conversations/{id}/messages/` | `support.view_conversation` and `support.add_message` |
 | `GET /api/conversations/{id}/summary/` | `support.view_conversation`, `support.view_message`, and `support.view_conversationsummary` |
@@ -226,6 +228,16 @@ Content-Type: application/json
   "created_at": "2026-01-01T10:05:00Z"
 }
 ```
+
+## Manage ticket workflow
+
+The inbox accepts `queue=mine`, `unassigned`, or `escalated` alongside channel
+and status filters. The ticket workflow returns the current status, assignee,
+escalation and `updated_at`. An authenticated, CSRF-protected PATCH submits an
+`action` and the observed `expected_updated_at`. Use `assignee` for `assign`,
+or `reason` for `escalate`. `unassign`, `resolve`, and `reopen` need no
+additional field. The system returns `409` for stale revisions or disallowed
+transitions. The paginated events endpoint lists the actor and applied action.
 
 ## Manage customer profiles
 

@@ -266,6 +266,15 @@ class Conversation(models.Model):
     )
     channel_account = models.CharField(max_length=254, blank=True)
     external_thread_id = models.CharField(max_length=255, blank=True)
+    assigned_to = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="assigned_support_conversations",
+    )
+    escalated_at = models.DateTimeField(null=True, blank=True)
+    escalation_reason = models.CharField(max_length=500, blank=True)
     status = models.CharField(
         max_length=8,
         choices=ConversationStatus.choices,
@@ -302,6 +311,14 @@ class Conversation(models.Model):
                 ),
                 name="support_conv_channel_identity",
             ),
+            models.CheckConstraint(
+                condition=models.Q(escalated_at__isnull=True, escalation_reason="")
+                | (
+                    models.Q(escalated_at__isnull=False)
+                    & ~models.Q(escalation_reason="")
+                ),
+                name="support_conv_escalation_pair",
+            ),
             models.UniqueConstraint(
                 fields=["channel", "channel_account", "external_thread_id"],
                 condition=~models.Q(external_thread_id=""),
@@ -319,6 +336,30 @@ class Conversation(models.Model):
 
     def __str__(self):
         return f"{self.subject} ({self.pk})"
+
+
+class TicketAction(models.TextChoices):
+    ASSIGN = "assign", "Assigned"
+    UNASSIGN = "unassign", "Unassigned"
+    ESCALATE = "escalate", "Escalated"
+    RESOLVE = "resolve", "Resolved"
+    REOPEN = "reopen", "Reopened"
+
+
+class TicketEvent(models.Model):
+    conversation = models.ForeignKey(
+        Conversation, on_delete=models.CASCADE, related_name="ticket_events"
+    )
+    action = models.CharField(max_length=10, choices=TicketAction.choices)
+    actor = models.CharField(max_length=150)
+    assignee = models.CharField(max_length=150, blank=True)
+    reason = models.CharField(max_length=500, blank=True)
+    previous_status = models.CharField(max_length=8, choices=ConversationStatus.choices)
+    status = models.CharField(max_length=8, choices=ConversationStatus.choices)
+    created_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
 
 
 class Message(models.Model):

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AuthenticationError, getCurrentUser } from '@/lib/auth-api';
 import { AiAnalysisPanel } from '@/components/ai-analysis-panel';
 import { ConversationSummaryPanel } from '@/components/conversation-summary-panel';
+import { TicketWorkflow } from '@/components/ticket-workflow';
 import { DraftReviewPanel } from '@/components/draft-review-panel';
 import {
   CHANNEL_LABELS,
@@ -258,6 +259,15 @@ export function ConversationDetail({
                 </dd>
               </div>
             </dl>
+            {permissions.includes('support.view_conversation') && (
+              <TicketWorkflow
+                id={conversationId}
+                canChange={permissions.includes('support.change_conversation')}
+                onChanged={(status) =>
+                  setConversation((current) => current && { ...current, status })
+                }
+              />
+            )}
             {permissions.includes('support.view_conversationsummary') && (
               <ConversationSummaryPanel
                 key={conversationId}

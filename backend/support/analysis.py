@@ -1,11 +1,12 @@
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from ai.configuration import LLMConfig
 from ai.draft_generation import DraftGenerationRequest
 from ai.draft_generation.errors import InvalidDraftGenerationInput
 from ai.draft_safety import DraftSafetyOutcome
 from ai.errors import LLMConfigurationError
+from ai.knowledge_evidence import KnowledgeEvidence
 from ai.schemas import valid_model
 from ai.workflow import (
     AIWorkflowError,
@@ -55,9 +56,14 @@ def validate_analysis_target(message: Message) -> DraftGenerationRequest:
 
 
 def infer_message_analysis(
-    message: Message, *, on_stage: Callable[[StageExecution], None]
+    message: Message,
+    *,
+    on_stage: Callable[[StageExecution], None],
+    evidence: KnowledgeEvidence = (),
 ) -> InferredAnalysis:
     request = validate_analysis_target(message)
+    if evidence:
+        request = replace(request, evidence=evidence)
     try:
         config = LLMConfig.from_environment()
     except LLMConfigurationError:
@@ -74,7 +80,11 @@ def infer_message_analysis(
 
 
 def save_message_analysis(
-    snapshot: Message, current: Message, inferred: InferredAnalysis
+    snapshot: Message,
+    current: Message,
+    inferred: InferredAnalysis,
+    *,
+    evidence: KnowledgeEvidence = (),
 ) -> MessageAnalysisResult:
     """Save the pair in the caller's transaction with the current message locked."""
     if (
@@ -104,7 +114,13 @@ def save_message_analysis(
         model_name=inferred.model_name,
     )
     draft = DraftResponse(
-        message=current, content=result.draft.draft_text, status=DraftStatus.PENDING
+        message=current,
+        content=result.draft.draft_text,
+        status=DraftStatus.PENDING,
+        source_references=[
+            {"document_id": str(passage.document_id), "position": passage.position}
+            for passage in evidence
+        ],
     )
     analysis.full_clean()
     analysis.save(force_insert=True)

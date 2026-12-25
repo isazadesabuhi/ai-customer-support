@@ -3,6 +3,7 @@ from typing import Literal
 
 from support.models import BODY_MAX_LENGTH
 
+from ..knowledge_evidence import KnowledgeEvidence
 from ..schemas import LLMUsage
 from ..structured_output.errors import StructuredOutputError
 from ..structured_output.json_parser import parse_json_object
@@ -28,6 +29,7 @@ class DraftGenerationRequest:
     tone: DraftTone = "professional"
     language: DraftLanguage = "en"
     context: str | None = field(default=None, repr=False)
+    evidence: KnowledgeEvidence = field(default=(), repr=False, kw_only=True)
 
     def __post_init__(self):
         _validate_input_text(

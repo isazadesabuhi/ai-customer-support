@@ -111,10 +111,13 @@ A proposed reply associated with a message. One message can have several proposa
 | `message` | Required foreign key to Message. |
 | `content` | Required TextField with at least one non-whitespace character. Model validation limits it to 10,000 characters. |
 | `status` | Required TextChoices value of `pending`, `approved`, or `rejected`. Defaults to `pending`. |
+| `source_references` | Internal JSON array of ranked document UUID and zero-based passage position pairs supplied for the original draft. Existing drafts and evidence-free drafts have an empty array. |
 | `reviewed_by` | Optional foreign key to the configured Django user model. Its database type follows that model's primary key. It is the built-in integer key in the current project. |
 | `reviewed_at` | Optional timezone-aware DateTimeField. |
 
 A pending draft requires both review fields to be NULL. Approved and rejected drafts require both fields. Model validation gives an explanatory error, and a PostgreSQL check enforces the same rules using explicit NULL checks. PostgreSQL also enforces nonblank content and both foreign keys. Reviewer deletion is protected while a reviewed draft references the account. Message deletion through Django cascades to its drafts. The string representation uses status and UUID.
+
+Source references record inference inputs and survive staff edits, review decisions, and source deletion. They contain no passage content and remain internal to the database. They describe the original draft's sources without certifying individual claims.
 
 ```python
 draft = DraftResponse(message=message, content="I can check the delivery status for you.")

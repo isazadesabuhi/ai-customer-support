@@ -82,6 +82,7 @@ services:
     environment:
       <<: *backend-environment
       OPENAI_API_KEY: ${OPENAI_API_KEY:?Inject OPENAI_API_KEY through a secret manager}
+      AI_DRAFT_KNOWLEDGE_DOCUMENT_IDS: ${AI_DRAFT_KNOWLEDGE_DOCUMENT_IDS:-}
     command: ["python", "manage.py", "run_analysis_worker"]
     restart: unless-stopped
     # The API image's TCP health probe is not meaningful for a worker process.

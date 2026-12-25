@@ -2,7 +2,12 @@ from ..client import LLMClient
 from ..conversation_context import ConversationHistory
 from ..schemas import MIN_OUTPUT_TOKENS
 from .errors import InvalidDraftGenerationInput
-from .prompts import CONTEXT_PROMPT_VERSION, PROMPT_VERSION, build_draft_messages
+from .prompts import (
+    CONTEXT_PROMPT_VERSION,
+    EVIDENCE_PROMPT_VERSION,
+    PROMPT_VERSION,
+    build_draft_messages,
+)
 from .schemas import DraftGenerationRequest, DraftGenerationResult, parse_draft_output
 
 DRAFT_OUTPUT_TOKENS = 500
@@ -34,11 +39,14 @@ class CustomerResponseDraftGenerator:
         draft_text, needs_information, information_needed = parse_draft_output(
             response.text
         )
+        prompt_version = CONTEXT_PROMPT_VERSION if history else PROMPT_VERSION
+        if request.evidence:
+            prompt_version = EVIDENCE_PROMPT_VERSION
         return DraftGenerationResult(
             draft_text=draft_text,
             needs_information=needs_information,
             information_needed=information_needed,
-            prompt_version=CONTEXT_PROMPT_VERSION if history else PROMPT_VERSION,
+            prompt_version=prompt_version,
             provider=response.provider,
             model=response.model,
             usage=response.usage,

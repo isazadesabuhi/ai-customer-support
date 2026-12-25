@@ -192,6 +192,7 @@ class AIWorkflow:
             candidate.draft_text,
             language=request.language,
             context=request.context,
+            evidence=request.evidence,
         )
         safety = (
             self._check_draft(safety_request, history=history)

@@ -317,6 +317,12 @@ try {
 
 The default check validates syntax locally and confirms that no request was sent. When you have explicitly opted into a potentially billable request, run `.\.venv\Scripts\python.exe manage.py check_llm --live`. It sends a short fictional prompt with a cap of 64 output tokens and zero retries. Close the terminal or run `Remove-Item Env:OPENAI_API_KEY` when finished. See the [LLM testing guide](testing.md#llm-client-tests).
 
+### Approve knowledge documents for draft replies
+
+After applying support migrations, upload a policy document through the private knowledge API and copy its UUID. Set `AI_DRAFT_KNOWLEDGE_DOCUMENT_IDS` in the analysis worker's environment to the comma-separated UUIDs of approved documents. An empty value disables retrieval. An invalid UUID fails the job with the existing configuration error before any model request.
+
+Approve a document only if its entire contents may be sent to the configured LLM provider and paraphrased for customers and staff who can view drafts. Exclude confidential instructions, secrets, and customer records. Apply allowlist changes to every worker by replacing or restarting its process with the updated environment. Use the same approval standard for local and deployed workers. See the [worker retrieval contract](../architecture/ai-pipeline.md#knowledge-evidence-for-drafts).
+
 ## Exercise message classification
 
 From `backend/` with the usual Django environment loaded, run the local check. With an active virtual environment on macOS or Linux, replace the PowerShell executable with `python`.

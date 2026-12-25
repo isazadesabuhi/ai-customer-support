@@ -287,6 +287,7 @@ class DraftResponse(models.Model):
     status = models.CharField(
         max_length=8, choices=DraftStatus.choices, default=DraftStatus.PENDING
     )
+    source_references = models.JSONField(default=list, blank=True, editable=False)
     reviewed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,

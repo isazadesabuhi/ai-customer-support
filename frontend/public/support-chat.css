@@ -1,0 +1,117 @@
+:host {
+  position: fixed;
+  z-index: 2147483000;
+  inset: auto max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom))
+    auto;
+  color: #14232b;
+  font:
+    16px/1.45 system-ui,
+    sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+button,
+textarea,
+input {
+  font: inherit;
+}
+button {
+  min-block-size: 44px;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid #41616a;
+  border-radius: 0.5rem;
+  color: inherit;
+  background: #fff;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid #007586;
+  outline-offset: 3px;
+}
+.launcher,
+button[type='submit'] {
+  color: #fff;
+  background: #174e55;
+}
+section {
+  position: absolute;
+  inset: auto 0 calc(100% + 0.5rem) auto;
+  display: grid;
+  grid-template-rows: auto minmax(3rem, 1fr);
+  gap: 0.65rem;
+  inline-size: min(24rem, calc(100vw - 1.5rem));
+  max-block-size: min(36rem, calc(100dvh - 5rem));
+  overflow: auto;
+  padding: 0.9rem;
+  border: 1px solid #849a9b;
+  border-radius: 0.8rem;
+  background: #fff;
+  box-shadow: 0 0.3rem 1.4rem #152b304d;
+}
+header,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+header {
+  justify-content: space-between;
+}
+h2 {
+  font-size: 1.15rem;
+  margin: 0;
+}
+ol {
+  min-block-size: 3rem;
+  max-block-size: 16rem;
+  overflow: auto;
+  margin: 0;
+  padding: 0.25rem;
+  list-style: none;
+}
+li {
+  margin-block: 0.2rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 0.45rem;
+  background: #eef4f3;
+}
+p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+p:empty {
+  display: none;
+}
+form {
+  display: grid;
+  gap: 0.4rem;
+}
+textarea,
+input {
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  border: 1px solid #698386;
+  border-radius: 0.4rem;
+  padding: 0.45rem;
+  color: inherit;
+  background: #fff;
+}
+textarea {
+  resize: vertical;
+}
+summary {
+  cursor: pointer;
+  min-block-size: 2.75rem;
+  align-content: center;
+}

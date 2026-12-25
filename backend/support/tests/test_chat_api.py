@@ -131,6 +131,17 @@ def test_message_retries_and_history_exclude_staff_notes_and_another_visitor(wid
     assert client.get(uri, {"after": "9" * 20}, **auth).status_code == 400
 
 
+def test_same_origin_browser_reads_when_fetch_omits_origin(settings):
+    settings.CHAT_PILOT_ENABLED = True
+    own_origin = "http://testserver"
+    widget = ChatWidget.objects.create(enabled=True, allowed_origins=[own_origin])
+    _, auth = create_visitor(origin_client(own_origin), widget)
+    uri = _url(widget, "messages")
+    client = APIClient()
+    assert client.get(uri, **auth).status_code == 404
+    assert client.get(uri, HTTP_SEC_FETCH_SITE="same-origin", **auth).status_code == 200
+
+
 def test_bounds_and_revocation(widget, monkeypatch):
     monkeypatch.setattr("support.chat_sessions.SESSION_DAILY_LIMIT", 2)
     monkeypatch.setattr("support.chat_sessions.SESSION_MESSAGE_LIMIT", 1)

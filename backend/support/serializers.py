@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 from rest_framework.serializers import as_serializer_error
 
+from accounts.roles import VIEW_ANALYSIS_RESULT_PERMISSIONS
 from config.workspace import workspace_atomic
 
 from .models import (
@@ -223,6 +224,24 @@ class TicketEventSerializer(serializers.ModelSerializer):
 
 
 class MessageSerializer(serializers.ModelSerializer):
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        if (
+            instance.sender == MessageSender.CUSTOMER
+            and request is not None
+            and request.method == "GET"
+            and request.user.has_perms(VIEW_ANALYSIS_RESULT_PERMISSIONS)
+            and (event := getattr(instance, "channel_event", None)) is not None
+        ):
+            if event.automatic_analysis_job_id:
+                data["automatic_analysis"] = {
+                    "job_id": str(event.automatic_analysis_job_id)
+                }
+            elif event.automatic_analysis_skip:
+                data["automatic_analysis"] = {"reason": event.automatic_analysis_skip}
+        return data
+
     class Meta:
         model = Message
         fields = ("id", "sender", "content", "created_at")

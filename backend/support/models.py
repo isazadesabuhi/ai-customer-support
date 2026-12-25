@@ -416,6 +416,17 @@ class ChannelMessage(models.Model):
     sender_address = models.EmailField(blank=True)
     direction = models.CharField(max_length=8, choices=ChannelDirection.choices)
     delivery_status = models.CharField(max_length=9, choices=DeliveryStatus.choices)
+    automatic_analysis_job = models.OneToOneField(
+        "AnalysisJob",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+    )
+    automatic_analysis_skip = models.CharField(
+        max_length=11,
+        blank=True,
+        choices=[("quota", "Quota"), ("unavailable", "Unavailable")],
+    )
 
     class Meta:
         constraints = [
@@ -456,6 +467,9 @@ class EmailMailbox(models.Model):
     credential_hash = models.CharField(max_length=256, editable=False)
     active = models.BooleanField(default=True)
     outbound_sender = models.EmailField(blank=True)
+    analysis_actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True
+    )
 
 
 REPLY_LANGUAGE_CHOICES = (("en", "English"), ("fr", "French"))
@@ -647,6 +661,7 @@ class AnalysisJob(models.Model):
     requested_language = models.CharField(
         max_length=6, choices=JOB_REPLY_LANGUAGE_CHOICES, null=True, blank=True
     )
+    automatic = models.BooleanField(default=False)
     status = models.CharField(
         max_length=9,
         choices=AnalysisJobStatus.choices,

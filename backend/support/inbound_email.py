@@ -9,9 +9,14 @@ from django.db.models.functions import Lower
 
 from config.workspace import workspace_atomic
 
+from .analysis import InvalidAnalysisTarget
+from .analysis_jobs import enqueue_analysis
+from .analysis_limits import AnalysisLimitConfigurationError, AnalysisLimitExceeded
+from .automation_actor import can_analyze_automatically
 from .channels import ChannelConflict, accept_inbound_message
 from .models import (
     BODY_MAX_LENGTH,
+    AnalysisJob,
     ChannelDirection,
     ChannelMessage,
     Customer,
@@ -192,7 +197,32 @@ def receive_inbound_email(mailbox, email):
     )
     if not created:
         raise ChannelConflict("The email event identifier is already in use.")
-    events.filter(message=message).update(
-        internet_message_id=email.internet_message_id, sender_address=email.sender
+    event = events.get(message=message)
+    event.internet_message_id = email.internet_message_id
+    event.sender_address = email.sender
+    if current.analysis_actor_id is not None:
+        _admit_automatic_analysis(event, message, current.analysis_actor)
+    event.save(
+        update_fields=[
+            "internet_message_id",
+            "sender_address",
+            "automatic_analysis_job",
+            "automatic_analysis_skip",
+        ]
     )
     return "accepted"
+
+
+def _admit_automatic_analysis(event, message, actor):
+    if not can_analyze_automatically(actor):
+        event.automatic_analysis_skip = "unavailable"
+        return
+    try:
+        result = enqueue_analysis(message, requested_by=actor, automatic=True)
+    except AnalysisLimitExceeded:
+        event.automatic_analysis_skip = "quota"
+    except (AnalysisLimitConfigurationError, InvalidAnalysisTarget):
+        event.automatic_analysis_skip = "unavailable"
+    else:
+        if isinstance(result, AnalysisJob):
+            event.automatic_analysis_job = result

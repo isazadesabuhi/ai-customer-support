@@ -470,7 +470,7 @@ class ConversationMessagesView(SupportListCreateView):
         return parent
 
     def get_queryset(self):
-        return self.conversation.messages.all()
+        return self.conversation.messages.select_related("channel_event")
 
     def get_serializer_context(self):
         return {**super().get_serializer_context(), "conversation": self.conversation}

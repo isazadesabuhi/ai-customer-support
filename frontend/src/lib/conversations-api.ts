@@ -36,7 +36,10 @@ export type ConversationMessage = {
   sender: 'customer' | 'agent' | 'system';
   content: string;
   created_at: string;
+  automatic_analysis?: AutomaticAnalysis;
 };
+
+export type AutomaticAnalysis = { job_id: string } | { reason: 'quota' | 'unavailable' };
 
 export type MessagePage = {
   count: number;
@@ -157,11 +160,25 @@ function validateMessage(value: unknown): ConversationMessage {
   ) {
     throw invalidResponse();
   }
+  let automaticAnalysis: AutomaticAnalysis | undefined;
+  if (value.automatic_analysis !== undefined) {
+    const meta = value.automatic_analysis;
+    if (!isRecord(meta) || value.sender !== 'customer') throw invalidResponse();
+    if (isUuid(meta.job_id) && meta.reason === undefined) {
+      automaticAnalysis = { job_id: meta.job_id };
+    } else if (
+      meta.job_id === undefined &&
+      (meta.reason === 'quota' || meta.reason === 'unavailable')
+    ) {
+      automaticAnalysis = { reason: meta.reason };
+    } else throw invalidResponse();
+  }
   return {
     id: value.id,
     sender: value.sender,
     content: value.content,
     created_at: value.created_at,
+    ...(automaticAnalysis && { automatic_analysis: automaticAnalysis }),
   };
 }
 

@@ -26,6 +26,7 @@ from .analysis import (
 )
 from .analysis_limits import reserve_analysis_quota
 from .analysis_usage import record_stage_execution
+from .automation_actor import automatic_actor_is_current
 from .draft_knowledge import draft_evidence_still_eligible, retrieve_draft_evidence
 from .models import AIAnalysis, AnalysisJob, AnalysisJobStatus, Message, MessageSender
 
@@ -68,6 +69,9 @@ def _lock_live_job(job_id: UUID) -> AnalysisJob | None:
     )
     if job is None or _expire_if_due(job, timezone.now()):
         return None
+    if job.automatic and not automatic_actor_is_current(job):
+        _fail_job(job, "configuration", timezone.now())
+        return None
     return job
 
 
@@ -82,7 +86,7 @@ def _observe_stage(job_id: UUID, event: StageExecution) -> None:
 
 @workspace_atomic
 def enqueue_analysis(
-    message, *, requested_by, requested_language: str | None = None
+    message, *, requested_by, requested_language: str | None = None, automatic=False
 ) -> AnalysisJob | MessageAnalysisResult:
     current = Message.objects.select_for_update().get(
         pk=message.pk, conversation_id=message.conversation_id
@@ -112,6 +116,7 @@ def enqueue_analysis(
         conversation_id=current.conversation_id,
         requested_by=requested_by,
         requested_language=requested_language,
+        automatic=automatic,
     )
     workspace_on_commit(
         lambda job_id=str(job.pk): emit_event(

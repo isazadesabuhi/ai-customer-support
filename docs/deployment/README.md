@@ -202,6 +202,8 @@ To enable outgoing replies, add `--outbound-sender <verified-sender>` when confi
 
 Staff queue a reply with **Send email reply** after draft approval. A reply is marked delivered when the receiving server accepts it. An uncertain reply can be confirmed by a webhook or investigated in Postmark using the delivery metadata. The worker retries confirmed rate-limit responses up to a total of three attempts. `--disable-outbound` stops new queue entries and workers skip provider calls for that mailbox.
 
+To opt a mailbox into automatic analysis, run `python manage.py configure_inbound_analysis --recipient <address> --actor-id <support-user-id>` with standalone workspace settings. Choose a designated active support account with analysis permission. The same command with `--disable` stops automatic admission and invalidates queued work that has yet to complete. Automatic requests use the workspace and account quotas. Staff can still read messages when analysis is unavailable and initiate analysis manually where permitted.
+
 ## Deployment prerequisites and limitations
 
 - TASK-001's Node.js 24 runtime is exercised by hosted CI. Its outstanding

@@ -100,6 +100,22 @@ An analysis worker can retrieve passages from documents approved by `AI_DRAFT_KN
 
 Withdrawn documents are excluded before ranking and rechecked under row locks before a draft is saved. Chatbot approval controls the authenticated preview scope and has no effect on the worker's separate UUID allowlist.
 
+### Optional semantic retrieval
+
+The standalone workspace worker can opt in to hybrid retrieval. Its query
+uses the same 500-character customer message prefix as lexical ranking.
+The exact cosine scan checks at most 512 indexed candidates from active,
+allowlisted documents. Missing, stale, or incompatible vectors are skipped.
+For available results, the worker weights lexical scores at 0.4 and semantic
+scores at 0.6 and deduplicates by source position. The existing five-passage
+and 5,000-character limits still apply. If the semantic provider fails or the
+candidate limit is exceeded, the worker uses the original lexical ranking.
+
+The same permission and publication rules apply before retrieval, after
+the optional embedding call, and before draft persistence. The shared API
+keeps lexical search and has no embedding provider credentials.
+[Semantic index setup and reindexing](../development/setup.md#semantic-knowledge-index).
+
 Only draft generation and safety checking receive the same excerpts. Their v3 prompts receive the excerpts as user-role data, separately from conversation history and verified business facts. Excerpts can support applicable customer-shareable policy paraphrases. Claims about an individual transaction or account require specific verified facts. The provider receives passage text only. Source references are stored internally with a pending draft in the same transaction as the analysis and job result.
 
 An empty allowlist, ineligible requester, wordless prefix, or no positive match uses the existing draft prompts. Invalid configuration or a retrieval error fails the job before provider invocation. Before publishing a grounded result, the worker locks the selected passages and confirms their availability, eligibility, and supplied text and rechecks the requester's authorization and job lease. Failed revalidation prevents publication. Excerpts already sent during inference remain subject to the provider's handling. See the [setup instructions](../development/setup.md#approve-knowledge-documents-for-draft-replies).

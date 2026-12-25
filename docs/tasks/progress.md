@@ -2,25 +2,33 @@
 
 ## Overview
 
-- Overall progress is 40 of 73 tasks completed.
+- Overall progress is 41 of 73 tasks completed.
 - Current phase is Phase 7 — Advanced Features.
-- Latest completed roadmap task is TASK-070 — PDF and DOCX knowledge ingestion.
+- Latest completed roadmap task is TASK-071 — Semantic knowledge retrieval.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-035 through TASK-040, and TASK-066 through TASK-070 |
+| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-035 through TASK-040, and TASK-066 through TASK-071 |
 | In progress | None |
-| Not started | TASK-041 through TASK-065 and TASK-071 through TASK-073 |
+| Not started | TASK-041 through TASK-065, TASK-072, and TASK-073 |
 | Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, and TASK-034 |
 | Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary) |
 
 The [commercial delivery plan](commercial-delivery-plan.md) covers TASK-041 through TASK-065 across customer communication, the embeddable chatbot, business integrations, and commercial launch. All 25 tasks remain Not Started.
 
-TASK-066 through TASK-068 add multilingual replies, conversation summaries, and customer profiles to the staff workflow. TASK-069 through TASK-073 cover knowledge-base management, PDF/DOCX ingestion, semantic retrieval, customer satisfaction feedback, and conditional carrier tracking. The commercial delivery plan documents the associated release gates.
+TASK-066 through TASK-071 add multilingual replies, summaries, customer profiles, knowledge-base management, PDF and DOCX ingestion, and semantic draft retrieval. TASK-072 covers customer satisfaction feedback and TASK-073 covers conditional carrier tracking. The commercial delivery plan documents the associated release gates.
 
 Historical task entries reflect their recorded verification dates. The current TASK-001 state and any later resolution are recorded in its latest follow-up section below.
+
+## TASK-071 — Semantic knowledge retrieval
+
+[TASK-071](TASK-071.md) is **Completed**. An explicit workspace command indexes allowlisted passages. The opt-in worker uses bounded hybrid retrieval with lexical fallback and applies the existing access, publication, and source checks. The manager can inspect semantic coverage without initiating provider requests.
+
+The database-free suite passed 852 tests and isolated PostgreSQL 17.12 passed 508 tests. Tests covered paraphrase retrieval against the lexical baseline, provider response validation, fallback, stale and withdrawn sources, index batch recovery, and tenant isolation. Ruff, Django checks, migration drift and `pip check` passed. On Node 24.22.3, lint, formatting, types, 115 frontend tests and the production build passed. Chrome checked the semantic index coverage display. Rendered Compose configuration kept the opt-in flag in the worker.
+
+Same-session review checked candidate bounds, response values, permission and withdrawal handling, and safe restart of index batches. Fake vectors and mocked transport verified the application flow. No paid provider requests were made. Live relevance and cost were not measured.
 
 ## TASK-070 — PDF and DOCX knowledge ingestion
 
@@ -838,4 +846,4 @@ ESLint 9.39.5 currently emits npm's deprecation warning. The installed Next.js R
 
 ## Next planned task
 
-TASK-071 is the next Not Started task in the displayed roadmap order.
+TASK-041 is the next Not Started task in the displayed roadmap order.

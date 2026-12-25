@@ -1,4 +1,5 @@
 import json
+from contextlib import nullcontext
 from io import StringIO
 from unittest.mock import Mock
 
@@ -17,6 +18,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.roles import SUPPORT_MANAGER_GROUP
+from ai.embeddings import EMBEDDING_DIMENSIONS, EmbeddingError
 from ai.schemas import LLMResponse
 from ai.testing import FakeLLMClient
 from ai.workflow import service as workflow_service
@@ -27,13 +29,14 @@ from config.workspace import (
     workspace_on_commit,
     workspace_scope,
 )
-from support import analysis_jobs, conversation_summaries
+from support import analysis_jobs, conversation_summaries, semantic_knowledge
 from support.customer_lookup import (
     grant_customer_lookup_session,
     lookup_customer,
     lookup_order,
 )
 from support.document_ingestion import ingest_document
+from support.draft_knowledge import retrieve_draft_evidence
 from support.models import (
     AIAnalysisQuota,
     AnalysisJob,
@@ -137,6 +140,38 @@ def test_knowledge_management_is_workspace_scoped(companies):
         ).status_code
         == 404
     )
+
+
+def test_embedding_index_and_retrieval_are_workspace_scoped(companies, monkeypatch):
+    document_ids = {
+        host: KnowledgeDocument.objects.using(alias).get().pk
+        for host, alias in HOSTS.items()
+    }
+    monkeypatch.setenv(
+        "AI_DRAFT_KNOWLEDGE_DOCUMENT_IDS", ",".join(map(str, document_ids.values()))
+    )
+    monkeypatch.setenv("AI_DRAFT_SEMANTIC_SEARCH", "true")
+    embedder = Mock()
+    embedder.embed.side_effect = lambda texts: [
+        [1.0] + [0.0] * (EMBEDDING_DIMENSIONS - 1) for _ in texts
+    ]
+    monkeypatch.setattr(
+        semantic_knowledge, "get_embedding_client", lambda: nullcontext(embedder)
+    )
+    with (
+        override_settings(SUPPORT_WORKSPACE_HOSTS={}),
+        workspace_scope("workspace_beta"),
+    ):
+        with pytest.raises(EmbeddingError, match="unavailable"):
+            semantic_knowledge.index_knowledge_document(document_ids[ALPHA])
+        assert semantic_knowledge.index_knowledge_document(document_ids[BETA]) == 1
+        [evidence] = retrieve_draft_evidence("Money back", 21)
+        assert evidence.document_id == document_ids[BETA]
+    assert embedder.embed.call_args_list[0].args[0] == [f"refund policy for {BETA}"]
+    for host, expected in ((ALPHA, 0), (BETA, 1)):
+        client = companies[host][0]
+        detail = reverse("support:knowledge-document-detail", args=[document_ids[host]])
+        assert client.get(detail).json()["semantic_passage_count"] == expected
 
 
 def test_sessions_hosts_nested_reads_and_cross_company_writes(companies):

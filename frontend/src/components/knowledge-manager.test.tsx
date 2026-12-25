@@ -9,6 +9,7 @@ const document = {
   publication: 'internal' as const,
   updated_at: '2026-01-02T10:00:00Z',
   passage_count: 1,
+  semantic_passage_count: 1,
   index_status: 'ready' as const,
 };
 const page = <T,>(...results: T[]) => ({ results, next: null, previous: null });
@@ -35,6 +36,7 @@ test('uploads a source, inspects text and saves chatbot approval', async () => {
   fireEvent.submit(screen.getByLabelText('File (.txt, .md, .pdf, or .docx)').closest('form')!);
   expect(await screen.findByText('<em>Refund policy</em>')).toBeInTheDocument();
   expect(screen.getByText('Page 1')).toBeInTheDocument();
+  expect(screen.getByText('Semantic index: 1/1 passages')).toBeInTheDocument();
   expect(uploaded).toHaveBeenCalledWith(file);
   fireEvent.change(screen.getByLabelText('Publication'), { target: { value: 'chatbot_approved' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save publication' }));

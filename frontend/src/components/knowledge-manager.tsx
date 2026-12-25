@@ -135,6 +135,11 @@ function DocumentDetail({
             {document.index_status === 'ready' ? 'Indexed' : 'No searchable text'} ·{' '}
             {document.passage_count} passages
           </p>
+          {document.semantic_passage_count !== undefined && (
+            <p className="mt-1 text-sm text-slate-600">
+              Semantic index: {document.semantic_passage_count}/{document.passage_count} passages
+            </p>
+          )}
           {document.source_format && (
             <p className="mt-1 text-sm text-slate-600">
               {document.source_format.toUpperCase()}

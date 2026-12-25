@@ -110,6 +110,8 @@ The first successful upload returns HTTP 201 and a metadata object with `id`, `f
 
 The staff knowledge workspace is at `/knowledge`. Use `GET /api/knowledge-documents/?management=1` or `GET /api/knowledge-documents/{id}/` for management metadata. It adds `publication`, `updated_at`, `passage_count`, `index_status` (`ready` or `unsearchable`), `source_format`, and `source_size` in bytes when recorded. The paginated `GET /api/knowledge-documents/{id}/passages/` returns zero-based `position`, plain `text`, and nullable `source_label` such as `Page 2` or `Section 1`.
 
+Management metadata also returns `semantic_passage_count`, the number of passages with a stored vector for the current model version. The authenticated search endpoint retains its lexical ranking. Optional hybrid retrieval runs in the workspace worker when drafting replies.
+
 PATCH the detail with `publication` and `expected_updated_at` under session CSRF. Set `internal`, `chatbot_approved`, or `withdrawn`. Newly uploaded and existing documents start internal. The server returns `409 stale_document` if a newer publication revision exists. Withdrawn documents are retained for private inspection and omitted from future search.
 
 On an existing installation, run `python manage.py migrate` followed by `python manage.py provision_support_roles` to install the table and synchronize Manager permissions.

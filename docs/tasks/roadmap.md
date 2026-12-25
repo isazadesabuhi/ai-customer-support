@@ -87,7 +87,7 @@ The [TASK-012 through TASK-018 audit](progress.md#task-012-through-task-018-audi
 | [TASK-068](TASK-068.md) | Implement complete customer profile management and conversation history views. | Completed |
 | [TASK-069](TASK-069.md) | Build the knowledge-base management interface. | Completed |
 | [TASK-070](TASK-070.md) | Extend knowledge ingestion to PDF and DOCX documents. | Completed |
-| TASK-071 | Implement semantic embedding search and improve knowledge retrieval. | Not Started |
+| [TASK-071](TASK-071.md) | Implement semantic embedding search and improve knowledge retrieval. | Completed |
 
 ## Phase 8 — Customer Communication and Ticket Management
 

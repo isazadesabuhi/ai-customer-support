@@ -39,6 +39,7 @@ class KnowledgeDocumentSerializer(serializers.ModelSerializer):
 
 class ManagedKnowledgeDocumentSerializer(KnowledgeDocumentSerializer):
     passage_count = serializers.IntegerField(read_only=True)
+    semantic_passage_count = serializers.IntegerField(read_only=True)
     index_status = serializers.SerializerMethodField()
     source_format = serializers.SerializerMethodField()
 
@@ -54,6 +55,7 @@ class ManagedKnowledgeDocumentSerializer(KnowledgeDocumentSerializer):
             "publication",
             "updated_at",
             "passage_count",
+            "semantic_passage_count",
             "index_status",
             "source_format",
             "source_size",

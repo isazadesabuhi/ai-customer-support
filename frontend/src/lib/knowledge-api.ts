@@ -10,6 +10,7 @@ export type KnowledgeDocument = {
   publication: Publication;
   updated_at: string;
   passage_count: number;
+  semantic_passage_count?: number;
   index_status: 'ready' | 'unsearchable';
   source_format?: string;
   source_size?: number | null;
@@ -49,6 +50,11 @@ function readDocument(value: unknown): KnowledgeDocument {
     typeof value.passage_count !== 'number' ||
     !Number.isInteger(value.passage_count) ||
     value.passage_count < 0 ||
+    (value.semantic_passage_count !== undefined &&
+      (typeof value.semantic_passage_count !== 'number' ||
+        !Number.isInteger(value.semantic_passage_count) ||
+        value.semantic_passage_count < 0 ||
+        value.semantic_passage_count > value.passage_count)) ||
     (value.index_status !== 'ready' && value.index_status !== 'unsearchable') ||
     (value.source_format !== undefined && typeof value.source_format !== 'string') ||
     (value.source_size != null &&

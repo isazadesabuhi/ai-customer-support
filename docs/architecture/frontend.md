@@ -23,7 +23,7 @@ Use `@/` for imports across `src/`. Keep route-specific components near their ro
 
 ## Accessibility patterns
 
-Use native links, buttons, inputs, and selects with visible labels. Interactive controls retain visible keyboard focus indicators; repeated analysis and draft-review regions use message-specific accessible names. Async regions expose `role="status"`, `role="alert"`, and `aria-busy` for status changes and operations. Do not move focus during routine polling. Render customer messages and drafts as text. Run the frontend tests for accessible names and states, then manually verify keyboard-only operation, narrow reflow, zoom, and a screen reader before claiming full accessibility verification.
+Use native links, buttons, inputs, and selects with visible labels. Repeated analysis actions keep the visible button text at the beginning of their message-specific accessible names. Keep status regions mounted so their text can update during analysis and draft review. Move focus to a nearby heading before a user action removes or disables its control. Discarding an edit returns focus to the draft field. Routine polling leaves focus in place. Render customer messages and drafts as text. The [TASK-024 verification tracker](../tasks/progress.md#task-024-follow-up-browser-verification) records the browser evidence and outstanding interactive and screen-reader checks.
 
 ## Session authentication
 

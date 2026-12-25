@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AuthenticationError, CurrentUser, getCurrentUser, signIn, signOut } from '@/lib/auth-api';
 import { ConversationsInbox } from '@/components/conversations-inbox';
@@ -81,13 +81,16 @@ export function AuthPanel({
   const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const heading = useRef<HTMLHeadingElement>(null);
 
   const handleSessionExpired = useCallback(() => {
+    heading.current?.focus();
     setUser(null);
     setMessage('Your session expired. Sign in again.');
   }, []);
 
   async function checkSession() {
+    heading.current?.focus();
     setCheckingSession(true);
     setSessionUnavailable(false);
     setMessage('');
@@ -104,6 +107,10 @@ export function AuthPanel({
       setCheckingSession(false);
     }
   }
+
+  useEffect(() => {
+    if (conversationId && document.activeElement === document.body) heading.current?.focus();
+  }, [conversationId]);
 
   useEffect(() => {
     let active = true;
@@ -137,6 +144,7 @@ export function AuthPanel({
     const form = new FormData(formElement);
     const username = String(form.get('username') ?? '');
     const password = String(form.get('password') ?? '');
+    heading.current?.focus();
     setBusy(true);
     setMessage('');
     try {
@@ -154,6 +162,7 @@ export function AuthPanel({
   }
 
   async function handleSignOut() {
+    heading.current?.focus();
     setBusy(true);
     setMessage('');
     try {
@@ -192,7 +201,7 @@ export function AuthPanel({
         aria-labelledby="auth-heading"
         className={`w-full ${user ? 'max-w-6xl' : 'max-w-md'} rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8`}
       >
-        <h2 id="auth-heading" className="text-xl font-semibold">
+        <h2 id="auth-heading" ref={heading} tabIndex={-1} className="text-xl font-semibold">
           Support workspace
         </h2>
         {checkingSession ? (
@@ -238,7 +247,7 @@ export function AuthPanel({
               Username
               <input
                 autoComplete="username"
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-teal-700 focus:outline-2 focus:outline-teal-700"
+                className="mt-1 block w-full rounded-lg border border-slate-500 px-3 py-2 focus:border-teal-700 focus:outline-2 focus:outline-teal-700"
                 id="username"
                 name="username"
                 required
@@ -250,7 +259,7 @@ export function AuthPanel({
               Password
               <input
                 autoComplete="current-password"
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-teal-700 focus:outline-2 focus:outline-teal-700"
+                className="mt-1 block w-full rounded-lg border border-slate-500 px-3 py-2 focus:border-teal-700 focus:outline-2 focus:outline-teal-700"
                 id="password"
                 name="password"
                 required

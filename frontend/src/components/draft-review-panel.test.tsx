@@ -116,9 +116,11 @@ test('blocks review while edits are unsaved and permits explicit discard', async
   expect(screen.getByRole('status')).toHaveTextContent('Save or discard your unsaved edits');
   fireEvent.click(screen.getByRole('button', { name: 'Discard edits' }));
   expect(field).toHaveValue(draft.text);
+  expect(field).toHaveFocus();
   expect(screen.getByRole('button', { name: 'Approve draft' })).toBeEnabled();
   fireEvent.click(screen.getByRole('button', { name: 'Approve draft' }));
   await waitFor(() => expect(review).toHaveBeenCalledOnce());
+  expect(screen.getByRole('heading', { name: 'Suggested response' })).toHaveFocus();
 });
 
 test('saving an edit is required before a reviewer can decide that revision', async () => {

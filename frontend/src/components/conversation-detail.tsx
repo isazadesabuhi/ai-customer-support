@@ -361,7 +361,7 @@ export function ConversationDetail({
               <div className="flex items-center gap-2">
                 <button
                   aria-label="Previous message page"
-                  className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-md border border-slate-500 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
                   disabled={loading || !messages.previous}
                   onClick={() => {
                     setLoading(true);
@@ -376,7 +376,7 @@ export function ConversationDetail({
                 </span>
                 <button
                   aria-label="Next message page"
-                  className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-md border border-slate-500 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
                   disabled={loading || !messages.next}
                   onClick={() => {
                     setLoading(true);

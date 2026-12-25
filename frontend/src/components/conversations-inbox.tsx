@@ -138,7 +138,7 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
         <label className="flex flex-col gap-1 text-sm font-medium text-slate-800 sm:min-w-48">
           Filter by status
           <select
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            className="rounded-lg border border-slate-500 bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
             onChange={(event) => changeStatus(event.target.value as ConversationStatusFilter)}
             value={status}
           >
@@ -153,7 +153,7 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
         <label className="flex flex-col gap-1 text-sm font-medium text-slate-800 sm:min-w-48">
           Filter by channel
           <select
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            className="rounded-lg border border-slate-500 bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
             value={channel}
             onChange={(event) => {
               setChannel(event.target.value as ChannelFilter);
@@ -171,7 +171,7 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
         <label className="flex flex-col gap-1 text-sm font-medium text-slate-800">
           Ticket queue
           <select
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2"
+            className="rounded-lg border border-slate-500 bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
             value={queue}
             onChange={(event) => {
               setQueue(event.target.value as TicketQueue);
@@ -280,7 +280,7 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
             <div className="flex gap-2">
               <button
                 aria-label="Previous page"
-                className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-md border border-slate-500 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={loading || !data.previous}
                 onClick={() => setPage((value) => Math.max(1, value - 1))}
                 type="button"
@@ -292,7 +292,7 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
               </span>
               <button
                 aria-label="Next page"
-                className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-md border border-slate-500 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={loading || !data.next}
                 onClick={() => setPage((value) => value + 1)}
                 type="button"

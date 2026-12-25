@@ -49,6 +49,8 @@ export function DraftReviewPanel({
   const [notice, setNotice] = useState('');
   const [reload, setReload] = useState(0);
   const loadVersion = useRef(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const editor = useRef<HTMLTextAreaElement>(null);
   const canEdit = permissions.includes(EDIT);
   const canReview = permissions.includes(REVIEW);
 
@@ -97,6 +99,7 @@ export function DraftReviewPanel({
 
   async function mutate(action: () => Promise<SupportDraft>, success: string) {
     if (busy) return;
+    heading.current?.focus();
     setBusy(true);
     setError('');
     setNotice('');
@@ -156,14 +159,18 @@ export function DraftReviewPanel({
       aria-label={
         messageOrdinal ? `Draft review for customer message ${messageOrdinal}` : 'AI draft review'
       }
-      aria-busy={loading || busy}
     >
-      <h4 className="font-semibold text-slate-900">Suggested response</h4>
-      {notice && (
-        <p role="status" className="mt-2 text-sm">
-          {notice}
-        </p>
-      )}
+      <h4 ref={heading} tabIndex={-1} className="font-semibold text-slate-900">
+        Suggested response
+      </h4>
+      <p role="status" className="text-sm not-empty:mt-2">
+        {notice}
+        {pending &&
+          canEdit &&
+          canReview &&
+          hasUnsavedEdits &&
+          `${notice ? ' ' : ''}Save or discard your unsaved edits before reviewing this draft.`}
+      </p>
       {error && (
         <p role="alert" className="mt-2 text-sm text-rose-900">
           {error}
@@ -173,11 +180,12 @@ export function DraftReviewPanel({
         <label className="mt-3 block text-sm font-medium" htmlFor={`draft-${draft.id}`}>
           Draft text
           <textarea
+            ref={editor}
             id={`draft-${draft.id}`}
             aria-describedby={`draft-help-${draft.id}`}
             aria-invalid={text.length > 0 && !text.trim()}
             required
-            className="mt-1 min-h-32 w-full rounded-md border border-slate-400 bg-white p-3 font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            className="mt-1 min-h-32 w-full rounded-md border border-slate-500 bg-white p-3 font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
             maxLength={10000}
             value={text}
             onChange={(event) => setText(event.target.value)}
@@ -234,7 +242,10 @@ export function DraftReviewPanel({
             <button
               type="button"
               disabled={busy}
-              onClick={() => setText(draft.text)}
+              onClick={() => {
+                editor.current?.focus();
+                setText(draft.text);
+              }}
               className="min-h-11 rounded-md border border-indigo-900 px-3 py-2 text-sm font-medium text-indigo-950 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
             >
               Discard edits
@@ -244,11 +255,6 @@ export function DraftReviewPanel({
       )}
       {pending && canReview && (
         <div className="mt-3 flex flex-wrap gap-2">
-          {canEdit && hasUnsavedEdits && (
-            <p className="basis-full text-sm text-amber-950" role="status">
-              Save or discard your unsaved edits before reviewing this draft.
-            </p>
-          )}
           <button
             type="button"
             disabled={busy || (canEdit && hasUnsavedEdits)}
@@ -341,7 +347,7 @@ function EmailDeliveryActions({
           type="button"
           disabled={busy}
           onClick={() => void request(false)}
-          className="min-h-11 rounded-md border border-slate-400 px-3 py-2 disabled:opacity-50"
+          className="min-h-11 rounded-md border border-slate-500 px-3 py-2 disabled:opacity-50"
         >
           Refresh delivery status
         </button>

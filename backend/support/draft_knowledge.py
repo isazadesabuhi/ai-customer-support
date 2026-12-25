@@ -13,7 +13,7 @@ from config.knowledge import draft_document_allowlist
 from .document_search import MAX_SEARCH_CHARACTERS, rank_document_passages
 from .document_vectors_v1 import term_counts
 from .models import KnowledgePassage
-from .permissions import KNOWLEDGE_ROLES
+from .permissions import MANAGER_ROLES
 
 
 def _can_use_knowledge(requester_id) -> bool:
@@ -22,7 +22,7 @@ def _can_use_knowledge(requester_id) -> bool:
     user = get_user_model().objects.filter(pk=requester_id).first()
     return (
         user is not None
-        and support_role(user) in KNOWLEDGE_ROLES
+        and support_role(user) in MANAGER_ROLES
         and user.has_perm(VIEW_KNOWLEDGE_DOCUMENT)
     )
 

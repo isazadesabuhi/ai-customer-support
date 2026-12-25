@@ -2,7 +2,7 @@ import logging
 from datetime import timedelta
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import transaction
+from django.db import DatabaseError, transaction
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -21,8 +21,10 @@ from accounts.roles import (
     ANALYZE_MESSAGE_PERMISSIONS,
     CHANGE_DRAFT_RESPONSE,
     REVIEW_DRAFT_RESPONSE,
+    VIEW_AI_ANALYSIS,
     VIEW_ANALYSIS_RESULT_PERMISSIONS,
     VIEW_CONVERSATION,
+    VIEW_DRAFT_RESPONSE,
     VIEW_KNOWLEDGE_DOCUMENT,
     VIEW_MESSAGE,
     VIEW_MESSAGE_DRAFT_PERMISSIONS,
@@ -36,6 +38,7 @@ from .analysis_limits import (
     AnalysisLimitConfigurationError,
     AnalysisLimitExceeded,
 )
+from .dashboard import support_dashboard
 from .document_ingestion import KnowledgeDocumentUploadParser, ingest_document
 from .document_search import search_documents
 from .models import (
@@ -47,7 +50,7 @@ from .models import (
     Message,
 )
 from .pagination import SupportPagination
-from .permissions import HasKnowledgeDocumentPermissions, HasSupportPermissions
+from .permissions import HasSupportManagerPermissions, HasSupportPermissions
 from .serializers import (
     AnalysisJobSerializer,
     ConversationCreateSerializer,
@@ -90,12 +93,29 @@ class SupportListCreateView(SupportAPIView, generics.ListCreateAPIView):
         )
 
 
+class SupportDashboardView(SupportAPIView):
+    permission_classes = (HasSupportManagerPermissions,)
+    support_permissions = {
+        "GET": (VIEW_CONVERSATION, VIEW_AI_ANALYSIS, VIEW_DRAFT_RESPONSE),
+    }
+
+    def get(self, request):
+        try:
+            dashboard = support_dashboard()
+        except DatabaseError:
+            return Response(
+                {"detail": "Dashboard data is temporarily unavailable."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        return Response(dashboard)
+
+
 class KnowledgeDocumentListView(SupportAPIView, generics.ListAPIView):
     support_permissions = {
         "GET": (VIEW_KNOWLEDGE_DOCUMENT,),
         "POST": (ADD_KNOWLEDGE_DOCUMENT,),
     }
-    permission_classes = (HasKnowledgeDocumentPermissions,)
+    permission_classes = (HasSupportManagerPermissions,)
     parser_classes = (KnowledgeDocumentUploadParser,)
     pagination_class = SupportPagination
     serializer_class = KnowledgeDocumentSerializer
@@ -112,7 +132,7 @@ class KnowledgeDocumentListView(SupportAPIView, generics.ListAPIView):
 
 
 class KnowledgeSearchView(SupportAPIView):
-    permission_classes = (HasKnowledgeDocumentPermissions,)
+    permission_classes = (HasSupportManagerPermissions,)
     support_permissions = {
         "GET": (VIEW_KNOWLEDGE_DOCUMENT,),
         "POST": (VIEW_KNOWLEDGE_DOCUMENT,),

@@ -11,12 +11,14 @@ from .views import (
     MessageDraftDetailView,
     MessageDraftListView,
     MessageDraftReviewView,
+    SupportDashboardView,
 )
 
 app_name = "support"
 
 # DRF validates UUID lookups after permission checks and returns JSON 404s.
 urlpatterns = [
+    path("support-dashboard/", SupportDashboardView.as_view(), name="dashboard"),
     path(
         "knowledge-documents/search/",
         KnowledgeSearchView.as_view(),

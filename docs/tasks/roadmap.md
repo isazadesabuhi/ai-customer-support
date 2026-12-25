@@ -80,7 +80,7 @@ The [TASK-012 through TASK-018 audit](progress.md#task-012-through-task-018-audi
 | [TASK-036](TASK-036.md) | Implement knowledge-base vector search. | Completed |
 | [TASK-037](TASK-037.md) | Implement RAG-powered responses. | Completed |
 | [TASK-038](TASK-038.md) | Add authorized customer/order lookup tools with a verified customer identity boundary. | Completed |
-| TASK-039 | Build the AI quality and customer support performance dashboard. | Not Started |
+| [TASK-039](TASK-039.md) | Build the AI quality and customer support performance dashboard. | Completed |
 | TASK-040 | Add multi-company SaaS capabilities. | Not Started |
 | TASK-066 | Implement automatic language detection and end-to-end multilingual support. | Not Started |
 | TASK-067 | Implement AI conversation summarization. | Not Started |

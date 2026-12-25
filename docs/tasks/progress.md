@@ -2,17 +2,17 @@
 
 ## Overview
 
-- Overall progress is 33 of 73 tasks completed.
+- Overall progress is 34 of 73 tasks completed.
 - Current phase is Phase 7 — Advanced Features.
-- Latest completed roadmap task is TASK-038 — Authorized customer and order lookups.
+- Latest completed roadmap task is TASK-039 — AI quality and support performance dashboard.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, and TASK-035 through TASK-038 |
+| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, and TASK-035 through TASK-039 |
 | In progress | None |
-| Not started | TASK-039 through TASK-073 |
+| Not started | TASK-040 through TASK-073 |
 | Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, and TASK-034 |
 | Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary) |
 
@@ -21,6 +21,24 @@ The [commercial delivery plan](commercial-delivery-plan.md) covers TASK-041 thro
 Support and chatbot gap review: TASK-066 through TASK-073 add language detection and multilingual support, conversation summaries, customer profiles, knowledge-base management UI, PDF/DOCX ingestion, semantic retrieval, customer satisfaction feedback, and conditional carrier tracking. The plan refines TASK-038, TASK-039, TASK-047, TASK-049, TASK-050, TASK-055 and TASK-056 and documents the required release gates. All eight new tasks are Not Started. The active scope is limited to Customer Support and AI Chatbot.
 
 Historical task entries reflect their recorded verification dates. The current TASK-001 state and any later resolution are recorded in its latest follow-up section below.
+
+## TASK-039 — AI quality and support performance dashboard
+
+[TASK-039](TASK-039.md) is **Completed**. It adds a dashboard for authorized managers and superusers with current ticket status, 30-day analysis outcomes and human draft decisions, and sample-aware processing and review times. It uses existing PostgreSQL records and a private read-only API. The task branch starts from `main`.
+
+| Verification | Result |
+| --- | --- |
+| Dashboard PostgreSQL tests | 4 passed on isolated PostgreSQL 17.12. |
+| Database-free backend suite | 798 passed, 417 deselected. |
+| Full PostgreSQL backend suite | 417 passed, 798 deselected with PostgreSQL 17.12 and a non-superuser test role. |
+| Ruff, Django, and dependencies | Ruff lint and formatting, Django checks, migration drift and `python -m pip check` passed. |
+| Frontend | Lint, formatting, type checking, 105 tests across 13 files, and production build passed on Node.js 24.22.3. The build generated `/dashboard`. |
+| Documentation and Git | Local links and Git whitespace checks passed. |
+| Hosted CI | All eight jobs passed, including frontend, PostgreSQL 17, dependency audits, secret scanning, and the aggregate check. [PR #20](https://github.com/isazadesabuhi/ai-customer-support/pull/20) · [CI run](https://github.com/isazadesabuhi/ai-customer-support/actions/runs/51821002180) |
+
+The first parallel frontend run hit test deadlines. Review adjusted the dashboard test to wait for the mocked render lifecycle. The serial rerun passed on both Linux and Windows on Node.js 24.22.3. The Linux container also built the production bundle. The Windows fork pool timed out during startup, so the Windows rerun used the threads pool. No repository test timeouts were changed.
+
+Same-session review inspected the diff, access checks, timestamp boundaries, aggregate payload, and authentication and retry states. Backend verification used synthetic PostgreSQL records, and frontend tests used mocked responses.
 
 ## TASK-038 — Authorized customer and order lookups
 
@@ -745,4 +763,4 @@ ESLint 9.39.5 currently emits npm's deprecation warning. The installed Next.js R
 
 ## Next planned task
 
-TASK-039 is the next Not Started task in roadmap order.
+TASK-040 is the next Not Started task in roadmap order.

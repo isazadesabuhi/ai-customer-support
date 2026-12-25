@@ -1,13 +1,24 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { AuthenticationError, CurrentUser, getCurrentUser, signIn, signOut } from '@/lib/auth-api';
 import { ConversationsInbox } from '@/components/conversations-inbox';
 import { ConversationDetail } from '@/components/conversation-detail';
+import { SupportDashboard } from '@/components/support-dashboard';
 
-type AuthPanelProps = { conversationId?: string };
+type AuthPanelProps = { conversationId?: string; dashboard?: boolean };
 
-export function AuthPanel({ conversationId }: AuthPanelProps) {
+function canViewDashboard(user: CurrentUser) {
+  return (
+    (user.role === 'support_manager' || user.role === 'superuser') &&
+    ['support.view_conversation', 'support.view_aianalysis', 'support.view_draftresponse'].every(
+      (permission) => user.permissions.includes(permission),
+    )
+  );
+}
+
+export function AuthPanel({ conversationId, dashboard = false }: AuthPanelProps) {
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
   const [sessionUnavailable, setSessionUnavailable] = useState(false);
@@ -200,13 +211,29 @@ export function AuthPanel({ conversationId }: AuthPanelProps) {
             </button>
           </form>
         )}
+        {user && !dashboard && !conversationId && canViewDashboard(user) && (
+          <Link
+            className="mt-4 inline-block font-medium text-teal-900 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            href="/dashboard"
+          >
+            View support dashboard
+          </Link>
+        )}
         {message && (
           <p className="mt-4 text-sm text-red-800" id="auth-message" role="alert">
             {message}
           </p>
         )}
       </section>
-      {user && conversationId ? (
+      {user && dashboard ? (
+        canViewDashboard(user) ? (
+          <SupportDashboard key={user.id} onSessionExpired={handleSessionExpired} />
+        ) : (
+          <p className="mt-6 text-slate-700" role="alert">
+            You do not have dashboard access.
+          </p>
+        )
+      ) : user && conversationId ? (
         <ConversationDetail
           key={conversationId}
           conversationId={conversationId}

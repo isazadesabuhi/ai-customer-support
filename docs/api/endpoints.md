@@ -86,6 +86,10 @@ Each support operation requires an active user in a support group or an active s
 
 `GET /api/health/live/` is public and returns `200 {"status":"ok"}` without checking the database. `GET /api/health/ready/` is public and runs a read-only database query; it returns `200 {"status":"ready","checks":{"database":"ok"}}` or a generic `503 {"status":"not_ready","checks":{"database":"unavailable"}}`. These checks do not contact an LLM provider or establish worker process liveness. API responses include a server-generated `X-Request-ID` header; incoming request ID headers are ignored. See [application observability](../architecture/observability.md).
 
+## Read the support dashboard
+
+`GET /api/support-dashboard/` returns a private, uncached snapshot for an active Support Manager or superuser with conversation, analysis, and draft read permissions. The payload contains `period` (`start` and `end` timestamps in UTC), `conversations` (`created`, `open`, `pending`, `resolved`, `closed`), `analysis` (`succeeded`, `failed`, `draft_withheld`, `processing_time`), and `drafts` (`approved`, `rejected`, `review_time`). A duration has `samples` and `average_seconds`, which is `null` when no records qualify. Database errors during aggregation return HTTP 503 with a generic message. See the [metric definitions](../architecture/observability.md#support-dashboard).
+
 ## Upload and list knowledge documents
 
 `POST /api/knowledge-documents/` accepts one UTF-8 `.txt` or `.md` file of up to 256 KiB. Send the original file bytes with `Content-Type: application/octet-stream` and an attachment header such as `Content-Disposition: attachment; filename="returns.md"`. Send the session cookie and `X-CSRFToken` using the regular [CSRF bootstrap](#obtain-a-csrf-token). The filename must be a basename of up to 200 characters. The API accepts a UTF-8 BOM and normalizes line endings to LF before storage.

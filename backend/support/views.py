@@ -8,7 +8,7 @@ from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.utils.functional import cached_property
 from django.views.decorators.cache import never_cache
-from rest_framework import generics, status
+from rest_framework import generics, serializers, status
 from rest_framework.exceptions import APIException, NotFound, Throttled, ValidationError
 from rest_framework.parsers import JSONParser
 from rest_framework.renderers import JSONRenderer
@@ -20,10 +20,12 @@ from accounts.roles import (
     ADD_MESSAGE,
     ANALYZE_MESSAGE_PERMISSIONS,
     CHANGE_DRAFT_RESPONSE,
+    GENERATE_CONVERSATION_SUMMARY_PERMISSIONS,
     REVIEW_DRAFT_RESPONSE,
     VIEW_AI_ANALYSIS,
     VIEW_ANALYSIS_RESULT_PERMISSIONS,
     VIEW_CONVERSATION,
+    VIEW_CONVERSATION_SUMMARY_PERMISSIONS,
     VIEW_DRAFT_RESPONSE,
     VIEW_KNOWLEDGE_DOCUMENT,
     VIEW_MESSAGE,
@@ -39,6 +41,10 @@ from .analysis_jobs import enqueue_analysis
 from .analysis_limits import (
     AnalysisLimitConfigurationError,
     AnalysisLimitExceeded,
+)
+from .conversation_summaries import (
+    enqueue_conversation_summary,
+    get_conversation_summary,
 )
 from .dashboard import support_dashboard
 from .document_ingestion import KnowledgeDocumentUploadParser, ingest_document
@@ -166,6 +172,43 @@ class ConversationDetailView(SupportAPIView, generics.RetrieveAPIView):
     support_permissions = {"GET": (VIEW_CONVERSATION,)}
     queryset = Conversation.objects.select_related("customer")
     serializer_class = ConversationSerializer
+
+
+class ConversationSummaryView(SupportAPIView):
+    serializer_class = serializers.Serializer
+    support_permissions = {
+        "GET": VIEW_CONVERSATION_SUMMARY_PERMISSIONS,
+        "POST": GENERATE_CONVERSATION_SUMMARY_PERMISSIONS,
+    }
+
+    def get_object(self):
+        conversation = generics.get_object_or_404(Conversation, pk=self.kwargs["pk"])
+        self.check_object_permissions(self.request, conversation)
+        return conversation
+
+    def get(self, request, pk):
+        return Response(get_conversation_summary(self.get_object()))
+
+    def post(self, request, pk):
+        if request.data != {}:
+            raise ValidationError(
+                {"detail": "Provide an empty JSON object or omit the body."}
+            )
+        try:
+            result = enqueue_conversation_summary(
+                self.get_object(), requested_by=request.user
+            )
+        except Conversation.DoesNotExist:
+            raise NotFound from None
+        except AnalysisLimitExceeded as error:
+            raise AnalysisLimitThrottled(error) from None
+        except AnalysisLimitConfigurationError:
+            raise AnalysisLimitConfigurationUnavailable from None
+        if result["status"] == "empty":
+            return Response({"code": "no_messages"}, status=status.HTTP_409_CONFLICT)
+        if result["status"] == "current":
+            return Response(result)
+        return Response(result, status=status.HTTP_202_ACCEPTED)
 
 
 class ConversationMessagesView(SupportListCreateView):

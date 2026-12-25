@@ -42,7 +42,9 @@ def _locked_daily_quota(*, user, period_start) -> AIAnalysisQuota:
 
 
 @workspace_atomic
-def reserve_analysis_quota(user, *, now: datetime | None = None) -> int:
+def reserve_analysis_quota(
+    user, *, now: datetime | None = None, single_stage_cap: int | None = None
+) -> int:
     """Reserve one new workflow's request and worst-case output budget.
 
     The global row is always locked before the user row. Caller job creation is
@@ -55,8 +57,10 @@ def reserve_analysis_quota(user, *, now: datetime | None = None) -> int:
         max_retries, configured_output_limit = output_budget_configuration()
     except LLMConfigurationError:
         raise AnalysisLimitConfigurationError from None
-    output_reservation = max_analysis_output_reservation(
-        configured_output_limit, max_retries
+    output_reservation = (
+        max_analysis_output_reservation(configured_output_limit, max_retries)
+        if single_stage_cap is None
+        else min(configured_output_limit, single_stage_cap) * (max_retries + 1)
     )
 
     # Lock acquisition order is stable across all requests and application workers.

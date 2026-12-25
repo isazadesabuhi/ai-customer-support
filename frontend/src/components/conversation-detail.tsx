@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { AuthenticationError, getCurrentUser } from '@/lib/auth-api';
 import { AiAnalysisPanel } from '@/components/ai-analysis-panel';
+import { ConversationSummaryPanel } from '@/components/conversation-summary-panel';
 import { DraftReviewPanel } from '@/components/draft-review-panel';
 import {
   CONVERSATION_PAGE_SIZE,
@@ -245,6 +246,14 @@ export function ConversationDetail({
                 </dd>
               </div>
             </dl>
+            {permissions.includes('support.view_conversationsummary') && (
+              <ConversationSummaryPanel
+                key={conversationId}
+                conversationId={conversationId}
+                canGenerate={permissions.includes('support.change_conversationsummary')}
+                onSessionExpired={onSessionExpired}
+              />
+            )}
           </section>
 
           <section

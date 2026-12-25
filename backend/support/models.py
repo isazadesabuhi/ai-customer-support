@@ -249,7 +249,14 @@ class Message(models.Model):
             models.Index(
                 fields=["conversation", "created_at", "id"],
                 name="support_msg_conv_created",
-            )
+            ),
+            models.Index(
+                fields=["conversation", "created_at", "id"],
+                condition=models.Q(
+                    sender__in=(MessageSender.CUSTOMER, MessageSender.AGENT)
+                ),
+                name="support_msg_summary_source",
+            ),
         ]
         constraints = [
             models.CheckConstraint(
@@ -497,6 +504,36 @@ class AnalysisJob(models.Model):
                 ),
                 name="support_analysis_job_lifecycle",
             ),
+        ]
+
+
+class ConversationSummary(models.Model):
+    conversation = models.OneToOneField(
+        Conversation, on_delete=models.CASCADE, related_name="ai_summary"
+    )
+    result = models.JSONField(null=True, editable=False)
+    generated_at = models.DateTimeField(null=True)
+    source_revision = models.CharField(max_length=64, blank=True)
+    source_message_ids = models.JSONField(default=list, blank=True, editable=False)
+    source_incomplete = models.BooleanField(default=False)
+    prompt_version = models.CharField(max_length=100, blank=True)
+    request_id = models.UUIDField(default=uuid.uuid4, editable=False)
+    requested_revision = models.CharField(max_length=64)
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, editable=False
+    )
+    job_status = models.CharField(max_length=9, choices=AnalysisJobStatus.choices)
+    queued_at = models.DateTimeField()
+    started_at = models.DateTimeField(null=True)
+    error_code = models.CharField(max_length=32, blank=True)
+
+    class Meta:
+        indexes = [
+            models.Index(
+                fields=["queued_at", "id"],
+                condition=models.Q(job_status=AnalysisJobStatus.QUEUED),
+                name="support_summary_queue",
+            )
         ]
 
 

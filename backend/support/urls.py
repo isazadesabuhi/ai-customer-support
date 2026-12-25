@@ -5,6 +5,7 @@ from .views import (
     ConversationDetailView,
     ConversationListView,
     ConversationMessagesView,
+    ConversationSummaryView,
     KnowledgeDocumentListView,
     KnowledgeSearchView,
     MessageAnalysisView,
@@ -39,6 +40,11 @@ urlpatterns = [
         "conversations/<str:pk>/messages/",
         ConversationMessagesView.as_view(),
         name="conversation-messages",
+    ),
+    path(
+        "conversations/<str:pk>/summary/",
+        ConversationSummaryView.as_view(),
+        name="conversation-summary",
     ),
     path(
         "conversations/<str:conversation_id>/messages/<str:message_id>/analysis/",

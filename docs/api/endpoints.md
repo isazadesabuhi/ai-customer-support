@@ -66,6 +66,8 @@ Each support operation requires an active user in a support group or an active s
 | `GET /api/conversations/{id}/` | `support.view_conversation` |
 | `GET /api/conversations/{id}/messages/` | `support.view_conversation` and `support.view_message` |
 | `POST /api/conversations/{id}/messages/` | `support.view_conversation` and `support.add_message` |
+| `GET /api/conversations/{id}/summary/` | `support.view_conversation`, `support.view_message`, and `support.view_conversationsummary` |
+| `POST /api/conversations/{id}/summary/` | The summary read grants plus `support.change_conversationsummary` |
 | `POST /api/conversations/{id}/messages/{message_id}/analysis/` | `support.view_conversation`, `support.view_message`, `support.add_aianalysis`, `support.view_aianalysis`, `support.add_draftresponse`, and `support.view_draftresponse` |
 | `GET /api/conversations/{id}/messages/{message_id}/analysis/jobs/{job_id}/` | `support.view_conversation`, `support.view_message`, `support.view_aianalysis`, and `support.view_draftresponse` |
 | `GET /api/conversations/{id}/messages/{message_id}/drafts/` and `GET .../drafts/{draft_id}/` | `support.view_conversation`, `support.view_message`, and `support.view_draftresponse` |
@@ -205,6 +207,23 @@ Content-Type: application/json
   "created_at": "2026-01-01T10:05:00Z"
 }
 ```
+
+## Summarize a conversation
+
+`GET /api/conversations/{id}/summary/` returns the summary state to authenticated staff. Every state includes the recorded `conversation_status`, nullable `summary`, and nullable `error_code`.
+
+| State | Meaning |
+| --- | --- |
+| `empty` | There are no customer or agent messages to summarize. |
+| `missing` | A summary has yet to be requested. |
+| `queued`, `running` | The workspace worker will process the request or is processing it. |
+| `current` | The saved result matches the selected source messages. |
+| `stale` | The source messages changed after the last result. |
+| `failed` | The request failed or its worker claim expired. |
+
+Only `current` returns the summary object. It contains `customer_issue`, the lists `reported_facts`, `unresolved_questions`, and `recent_actions`, plus `generated_at`, `source_count`, and `source_incomplete`. Each list has up to four entries. The content is advisory and may include claims reported by customers or agents.
+
+Use an authenticated, CSRF-protected POST to the same URL with `{}` or an omitted body to generate or refresh a summary. POST returns `202` for newly queued or active work. A current result returns `200` without another model call or quota reservation. An empty conversation returns `409` with `no_messages`. The client polls GET. Requests use the shared [AI quota](../architecture/ai-pipeline.md#endpoint-and-persistence). Failed results give a safe code such as `source_changed`, `access_changed`, `invalid_output`, `timeout`, or `worker_timeout`. [Summary source and refresh policy](../architecture/ai-pipeline.md#conversation-summaries).
 
 ## Analyze a customer message
 

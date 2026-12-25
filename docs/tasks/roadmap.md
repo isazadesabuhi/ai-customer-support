@@ -83,7 +83,7 @@ The [TASK-012 through TASK-018 audit](progress.md#task-012-through-task-018-audi
 | [TASK-039](TASK-039.md) | Build the AI quality and customer support performance dashboard. | Completed |
 | [TASK-040](TASK-040.md) | Add multi-company SaaS capabilities. | Completed |
 | [TASK-066](TASK-066.md) | Implement automatic language detection and end-to-end multilingual support. | Completed |
-| TASK-067 | Implement AI conversation summarization. | Not Started |
+| [TASK-067](TASK-067.md) | Implement AI conversation summarization. | Completed |
 | TASK-068 | Implement complete customer profile management and conversation history views. | Not Started |
 | TASK-069 | Build the knowledge-base management interface. | Not Started |
 | TASK-070 | Extend knowledge ingestion to PDF and DOCX documents. | Not Started |

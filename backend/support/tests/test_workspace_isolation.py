@@ -27,7 +27,7 @@ from config.workspace import (
     workspace_on_commit,
     workspace_scope,
 )
-from support import analysis_jobs
+from support import analysis_jobs, conversation_summaries
 from support.customer_lookup import (
     grant_customer_lookup_session,
     lookup_customer,
@@ -38,6 +38,7 @@ from support.models import (
     AIAnalysisQuota,
     AnalysisJob,
     Conversation,
+    ConversationSummary,
     Customer,
     CustomerAccountLink,
     DraftResponse,
@@ -295,6 +296,44 @@ def test_worker_claims_jobs_and_preserves_quotas_in_the_company_database(
         assert result.status_code == 200
         assert result.json()["analysis"]["detected_language"] == "und"
         assert result.json()["draft"]["language"] == language
+
+
+def test_summary_worker_and_api_preserve_company_scope(companies, monkeypatch):
+    responses = {}
+    for host, (client, conversation, _, csrf) in companies.items():
+        url = reverse("support:conversation-summary", args=[conversation.pk])
+        responses[host] = (client, url)
+        assert client.post(url, **csrf).status_code == 202
+    alpha_client, alpha_url = responses[ALPHA]
+    beta_client, beta_url = responses[BETA]
+    assert beta_client.get(alpha_url).status_code == 404
+
+    monkeypatch.setenv("LLM_PROVIDER", "openai")
+    monkeypatch.setenv("OPENAI_API_KEY", "unused-test-key")
+    monkeypatch.setenv("OPENAI_MODEL", "test-model")
+    payload = {
+        "customer_issue": "The customer asks about a refund.",
+        "reported_facts": [],
+        "unresolved_questions": [],
+        "recent_actions": [],
+    }
+    fake = FakeLLMClient(LLMResponse(json.dumps(payload), "fake", "test-model"))
+    monkeypatch.setattr(
+        conversation_summaries, "get_llm_client", Mock(return_value=fake)
+    )
+    with (
+        override_settings(SUPPORT_WORKSPACE_HOSTS={}),
+        workspace_scope("workspace_beta"),
+    ):
+        call_command("run_analysis_worker", once=True)
+
+    assert json.loads(fake.calls[0].messages[1].content) == [
+        {"sender": "customer", "content": f"refund {BETA}"}
+    ]
+    assert alpha_client.get(alpha_url).json()["status"] == "queued"
+    assert beta_client.get(beta_url).json()["status"] == "current"
+    assert ConversationSummary.objects.using("default").get().result is None
+    assert ConversationSummary.objects.using("workspace_beta").get().result == payload
 
 
 def test_verified_customer_order_lookup_follows_the_host(

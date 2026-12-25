@@ -10,6 +10,7 @@ from config.workspace import workspace_atomic
 from .models import (
     BODY_MAX_LENGTH,
     AIAnalysis,
+    AnalysisCategory,
     AnalysisJob,
     CommunicationChannel,
     Conversation,
@@ -246,6 +247,29 @@ class MessageSerializer(serializers.ModelSerializer):
         model = Message
         fields = ("id", "sender", "content", "created_at")
         read_only_fields = fields
+
+
+class AutomationSettingsSerializer(serializers.Serializer):
+    revision = serializers.IntegerField(min_value=0, max_value=2**31 - 1)
+    analyze_inbound = serializers.BooleanField()
+    draft_automatically = serializers.BooleanField()
+    escalate_high_urgency = serializers.BooleanField()
+    require_distinct_sender = serializers.BooleanField()
+    route_category = serializers.ChoiceField(
+        choices=AnalysisCategory.choices, allow_blank=True
+    )
+    route_assignee = serializers.CharField(max_length=150, allow_blank=True)
+
+    def validate(self, attrs):
+        if self.initial_data.keys() - self.fields.keys():
+            raise serializers.ValidationError(
+                "Provide only supported automation settings."
+            )
+        if bool(attrs["route_category"]) != bool(attrs["route_assignee"]):
+            raise serializers.ValidationError(
+                "Provide both a routing category and an assignee, or clear both."
+            )
+        return attrs
 
 
 class AIAnalysisSerializer(serializers.ModelSerializer):

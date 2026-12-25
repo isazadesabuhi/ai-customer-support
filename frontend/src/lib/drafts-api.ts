@@ -224,6 +224,7 @@ export const emailStatusLabels = {
   bounced: 'Bounced',
   failed: 'Failed',
   uncertain: 'Awaiting delivery confirmation',
+  approval_required: 'A different support user must send the reply',
 };
 
 export type DraftDelivery = {

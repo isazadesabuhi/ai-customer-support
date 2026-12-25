@@ -425,7 +425,11 @@ class ChannelMessage(models.Model):
     automatic_analysis_skip = models.CharField(
         max_length=11,
         blank=True,
-        choices=[("quota", "Quota"), ("unavailable", "Unavailable")],
+        choices=[
+            ("quota", "Quota"),
+            ("unavailable", "Unavailable"),
+            ("policy", "Disabled by policy"),
+        ],
     )
 
     class Meta:
@@ -470,6 +474,36 @@ class EmailMailbox(models.Model):
     analysis_actor = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True
     )
+
+
+class AutomationPolicy(models.Model):
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    revision = models.PositiveIntegerField(default=0)
+    analyze_inbound = models.BooleanField(default=True)
+    draft_automatically = models.BooleanField(default=True)
+    escalate_high_urgency = models.BooleanField(default=False)
+    require_distinct_sender = models.BooleanField(default=False)
+    route_category = models.CharField(
+        max_length=16, choices=AnalysisCategory.choices, blank=True
+    )
+    route_assignee = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True
+    )
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(id=1), name="support_single_automation_policy"
+            ),
+        ]
+
+
+class AutomationAudit(models.Model):
+    created_at = models.DateTimeField(auto_now_add=True)
+    actor = models.CharField(max_length=150)
+    action = models.CharField(max_length=32)
+    policy_revision = models.PositiveIntegerField()
+    details = models.JSONField()
 
 
 REPLY_LANGUAGE_CHOICES = (("en", "English"), ("fr", "French"))
@@ -642,6 +676,7 @@ class EmailDelivery(models.Model):
     attempts = models.PositiveSmallIntegerField(default=0)
     next_attempt_at = models.DateTimeField(default=timezone.now)
     started_at = models.DateTimeField(null=True)
+    approval_blocked = models.BooleanField(default=False)
 
     class Meta:
         indexes = [

@@ -80,6 +80,7 @@ def infer_message_analysis(
     on_stage: Callable[[StageExecution], None],
     evidence: KnowledgeEvidence = (),
     requested_language: str | None = None,
+    include_draft: bool = True,
 ) -> InferredAnalysis:
     request = validate_analysis_target(message)
     if evidence:
@@ -103,7 +104,12 @@ def infer_message_analysis(
             detected_language if detected_language in LANGUAGES else fallback
         )
         request = replace(request, language=cast(DraftLanguage, language))
-    result = workflow.run(request, history=history, on_stage=on_stage)
+    if include_draft:
+        result = workflow.run(request, history=history, on_stage=on_stage)
+    else:
+        result = workflow.run(
+            request, history=history, on_stage=on_stage, include_draft=False
+        )
     returned_model = result.classification.model
     model_name = returned_model if valid_model(returned_model) else config.model
     return InferredAnalysis(result, model_name, detected_language, request.language)
@@ -115,6 +121,7 @@ def save_message_analysis(
     inferred: InferredAnalysis,
     *,
     evidence: KnowledgeEvidence = (),
+    include_draft: bool = True,
 ) -> MessageAnalysisResult:
     """Save the pair in the caller's transaction with the current message locked."""
     if (
@@ -129,13 +136,6 @@ def save_message_analysis(
         return MessageAnalysisResult(analysis=existing)
 
     result = inferred.result
-    if result.outcome is not DraftSafetyOutcome.PASS:
-        raise AnalysisDraftWithheld
-    if result.draft is None:
-        raise AIWorkflowError(
-            WorkflowStage.DRAFT_GENERATION, WorkflowFailure.INVALID_OUTPUT
-        )
-
     analysis = AIAnalysis(
         message=current,
         category=result.classification.category,
@@ -144,6 +144,17 @@ def save_message_analysis(
         detected_language=inferred.detected_language,
         model_name=inferred.model_name,
     )
+    if include_draft:
+        if result.outcome is not DraftSafetyOutcome.PASS:
+            raise AnalysisDraftWithheld
+        if result.draft is None:
+            raise AIWorkflowError(
+                WorkflowStage.DRAFT_GENERATION, WorkflowFailure.INVALID_OUTPUT
+            )
+    analysis.full_clean()
+    analysis.save(force_insert=True)
+    if not include_draft:
+        return MessageAnalysisResult(analysis=analysis)
     draft = DraftResponse(
         message=current,
         content=result.draft.draft_text,
@@ -154,8 +165,6 @@ def save_message_analysis(
             for passage in evidence
         ],
     )
-    analysis.full_clean()
-    analysis.save(force_insert=True)
     draft.full_clean()
     draft.save(force_insert=True)
     return MessageAnalysisResult(analysis=analysis, draft=draft)

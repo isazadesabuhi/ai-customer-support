@@ -41,6 +41,11 @@ customer.save()
 
 ## Verified customer lookup
 
+The staff profile API exposes only a reference to the existing link record
+and its active flag. Staff contact edits affect the customer record and use
+its update timestamp for concurrent-write checks. Links and customer-session
+grants follow the separate verified lookup policy.
+
 `CustomerAccountLink` is one-to-one with both the Django account and the Customer. It defaults to inactive. An authorized operator activates it only after confirming the account belongs to the customer through an authoritative source. Deleting either side removes the link. Setting `is_active=False` revokes lookup access.
 
 `SupportOrder` stores a customer reference, an order reference, the source status, and a timezone-aware `status_as_of`. PostgreSQL enforces a unique order reference per customer and checks the reference format and status. An order protects its customer from deletion. The query service returns the reference, status and source timestamp for the authenticated owner. It does not derive tracking, refund or delivery estimates from those fields. See the [verified lookup contract](authentication.md#verified-customer-lookup).

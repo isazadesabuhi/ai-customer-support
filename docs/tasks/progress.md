@@ -2,25 +2,38 @@
 
 ## Overview
 
-- Overall progress is 37 of 73 tasks completed.
+- Overall progress is 38 of 73 tasks completed.
 - Current phase is Phase 7 — Advanced Features.
-- Latest completed roadmap task is TASK-067 — AI conversation summaries.
+- Latest completed roadmap task is TASK-068 — Customer profiles and conversation history.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-035 through TASK-040, TASK-066 and TASK-067 |
+| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-035 through TASK-040, and TASK-066 through TASK-068 |
 | In progress | None |
-| Not started | TASK-041 through TASK-065 and TASK-068 through TASK-073 |
+| Not started | TASK-041 through TASK-065 and TASK-069 through TASK-073 |
 | Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, and TASK-034 |
 | Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary) |
 
 The [commercial delivery plan](commercial-delivery-plan.md) covers TASK-041 through TASK-065 across customer communication, the embeddable chatbot, business integrations, and commercial launch. All 25 tasks remain Not Started.
 
-TASK-066 adds language detection and multilingual support to the staff workflow. TASK-067 adds on-demand conversation summaries. TASK-068 through TASK-073 cover customer profiles, knowledge-base management UI, PDF/DOCX ingestion, semantic retrieval, customer satisfaction feedback, and conditional carrier tracking. The commercial delivery plan documents the associated release gates.
+TASK-066 through TASK-068 add multilingual replies, conversation summaries, and customer profiles to the staff workflow. TASK-069 through TASK-073 cover knowledge-base management, PDF/DOCX ingestion, semantic retrieval, customer satisfaction feedback, and conditional carrier tracking. The commercial delivery plan documents the associated release gates.
 
 Historical task entries reflect their recorded verification dates. The current TASK-001 state and any later resolution are recorded in its latest follow-up section below.
+
+## TASK-068 — Customer profiles and conversation history
+
+[TASK-068](TASK-068.md) is **Completed**. Staff can search contacts, create and edit profiles and open their conversation history. The API enforces workspace scope, permission and CSRF checks, case-insensitive unique emails, and revision-protected updates. Workspace account references are read-only.
+
+| Verification | Result |
+| --- | --- |
+| Backend | 835 database-free tests and 492 PostgreSQL tests passed. PostgreSQL coverage used an isolated 17.12 server with a non-superuser role and included concurrent creation and updates, duplicate rollback, and workspace isolation. |
+| Frontend | 113 tests passed. Lint, formatting, types, and production build passed on Node 24.22.3. |
+| Browser | Chrome with synthetic responses verified directory navigation, linked conversation history, and revision-protected profile editing. |
+| Quality | Ruff lint and format, Django checks, migration drift and Git whitespace checks passed. |
+
+Same-session review checked input validation, lock and uniqueness behavior, profile and conversation scope, and exposure of identity references. The authenticated customer lookup continues to use its existing session grant.
 
 ## TASK-067 — AI conversation summaries
 
@@ -809,4 +822,4 @@ ESLint 9.39.5 currently emits npm's deprecation warning. The installed Next.js R
 
 ## Next planned task
 
-TASK-068 is the next Not Started task in the displayed roadmap order.
+TASK-069 is the next Not Started task in the displayed roadmap order.

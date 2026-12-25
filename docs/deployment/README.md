@@ -121,6 +121,9 @@ analysis worker on the upgraded version so it also processes the summary queue.
 The shared API serves summary state and admits work. Provider calls use the
 workspace worker's existing configuration.
 
+For TASK-068, rerun `provision_support_roles` in each workspace database to
+grant profile read, create, and edit access to the existing staff groups.
+
 Arrange external routing through the authorized TLS proxy. If Django admin
 static files are exposed, make the shared volume available to the trusted proxy
 or a dedicated static server. The example does not provision PostgreSQL, TLS, a

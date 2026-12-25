@@ -215,7 +215,17 @@ export function ConversationDetail({
                   {conversation.subject}
                 </h2>
                 <p className="mt-2 break-words text-sm text-slate-700">
-                  {conversation.customer.name} · {conversation.customer.email}
+                  {permissions.includes('support.view_customer') ? (
+                    <Link
+                      className="text-teal-900 underline"
+                      href={`/customers/${conversation.customer.id}`}
+                    >
+                      {conversation.customer.name}
+                    </Link>
+                  ) : (
+                    conversation.customer.name
+                  )}{' '}
+                  · {conversation.customer.email}
                 </p>
               </div>
               <span className="w-fit rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-800">

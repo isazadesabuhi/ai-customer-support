@@ -61,6 +61,10 @@ Each support operation requires an active user in a support group or an active s
 
 | Method and path | Permission |
 | --- | --- |
+| `GET /api/customers/` and `GET /api/customers/{id}/` | `support.view_customer` |
+| `POST /api/customers/` | `support.view_customer` and `support.add_customer` |
+| `PATCH /api/customers/{id}/` | `support.view_customer` and `support.change_customer` |
+| `GET /api/customers/{id}/conversations/` | `support.view_customer` and `support.view_conversation` |
 | `GET /api/conversations/` | `support.view_conversation` |
 | `POST /api/conversations/` | `support.add_conversation` |
 | `GET /api/conversations/{id}/` | `support.view_conversation` |
@@ -207,6 +211,14 @@ Content-Type: application/json
   "created_at": "2026-01-01T10:05:00Z"
 }
 ```
+
+## Manage customer profiles
+
+`GET /api/customers/` lists contacts in name and UUID order. An optional `q` value of up to 254 characters matches names and email addresses case-insensitively. Responses use the standard pagination envelope. Detail responses add nullable `account_reference` with the internal link ID and its active flag. The reference does not change customer verification or order access.
+
+POST accepts `name` and `email` and returns the created profile with `201`. PATCH accepts one or both contact fields and requires the profile's exact `updated_at` value as `expected_updated_at`. Each write trims both supplied contact fields and normalizes email to lowercase. Duplicate emails return `409 duplicate_email` and stale writes return `409 stale_profile`. A stale edit can be retried after re-reading the profile. Both operations require session authentication and CSRF.
+
+`GET /api/customers/{id}/conversations/` returns the existing paginated conversation representation, newest first, for that customer in the selected workspace.
 
 ## Summarize a conversation
 

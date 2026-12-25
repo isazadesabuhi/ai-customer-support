@@ -10,7 +10,9 @@ from .views import (
     CustomerDetailView,
     CustomerListView,
     KnowledgeDocumentListView,
+    KnowledgeDocumentPassagesView,
     KnowledgeSearchView,
+    ManagedKnowledgeDocumentView,
     MessageAnalysisView,
     MessageDraftDetailView,
     MessageDraftListView,
@@ -39,6 +41,16 @@ urlpatterns = [
         "knowledge-documents/",
         KnowledgeDocumentListView.as_view(),
         name="knowledge-document-list",
+    ),
+    path(
+        "knowledge-documents/<str:pk>/",
+        ManagedKnowledgeDocumentView.as_view(),
+        name="knowledge-document-detail",
+    ),
+    path(
+        "knowledge-documents/<str:pk>/passages/",
+        KnowledgeDocumentPassagesView.as_view(),
+        name="knowledge-document-passages",
     ),
     path("conversations/", ConversationListView.as_view(), name="conversation-list"),
     path(

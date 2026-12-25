@@ -7,12 +7,14 @@ import { ConversationsInbox } from '@/components/conversations-inbox';
 import { ConversationDetail } from '@/components/conversation-detail';
 import { SupportDashboard } from '@/components/support-dashboard';
 import { CustomerProfileView, CustomersDirectory } from '@/components/customer-profiles';
+import { KnowledgeManager } from '@/components/knowledge-manager';
 
 type AuthPanelProps = {
   conversationId?: string;
   dashboard?: boolean;
   customers?: boolean;
   customerId?: string;
+  knowledge?: boolean;
 };
 
 function canViewDashboard(user: CurrentUser) {
@@ -24,11 +26,19 @@ function canViewDashboard(user: CurrentUser) {
   );
 }
 
+function canViewKnowledge(user: CurrentUser) {
+  return (
+    (user.role === 'support_manager' || user.role === 'superuser') &&
+    user.permissions.includes('support.view_knowledgedocument')
+  );
+}
+
 export function AuthPanel({
   conversationId,
   dashboard = false,
   customers = false,
   customerId,
+  knowledge = false,
 }: AuthPanelProps) {
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
@@ -222,12 +232,25 @@ export function AuthPanel({
             </button>
           </form>
         )}
-        {user && !customers && !dashboard && !conversationId && canViewDashboard(user) && (
+        {user &&
+          !knowledge &&
+          !customers &&
+          !dashboard &&
+          !conversationId &&
+          canViewDashboard(user) && (
+            <Link
+              className="mt-4 inline-block font-medium text-teal-900 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+              href="/dashboard"
+            >
+              View support dashboard
+            </Link>
+          )}
+        {user && !knowledge && canViewKnowledge(user) && (
           <Link
-            className="mt-4 inline-block font-medium text-teal-900 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-            href="/dashboard"
+            className="mt-4 block w-fit font-medium text-teal-900 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            href="/knowledge"
           >
-            View support dashboard
+            Knowledge base
           </Link>
         )}
         {user && !customers && user.permissions.includes('support.view_customer') && (
@@ -250,6 +273,17 @@ export function AuthPanel({
         ) : (
           <p className="mt-6 text-slate-700" role="alert">
             You do not have dashboard access.
+          </p>
+        )
+      ) : user && knowledge ? (
+        canViewKnowledge(user) ? (
+          <KnowledgeManager
+            canUpload={user.permissions.includes('support.add_knowledgedocument')}
+            canChange={user.permissions.includes('support.change_knowledgedocument')}
+          />
+        ) : (
+          <p className="mt-6 text-slate-700" role="alert">
+            You do not have knowledge-base access.
           </p>
         )
       ) : user && customers ? (

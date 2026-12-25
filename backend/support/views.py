@@ -23,6 +23,7 @@ from accounts.roles import (
     ANALYZE_MESSAGE_PERMISSIONS,
     CHANGE_CUSTOMER,
     CHANGE_DRAFT_RESPONSE,
+    CHANGE_KNOWLEDGE_DOCUMENT,
     GENERATE_CONVERSATION_SUMMARY_PERMISSIONS,
     REVIEW_DRAFT_RESPONSE,
     VIEW_AI_ANALYSIS,
@@ -59,6 +60,11 @@ from .customer_profiles import (
 from .dashboard import support_dashboard
 from .document_ingestion import KnowledgeDocumentUploadParser, ingest_document
 from .document_search import search_documents
+from .knowledge_management import (
+    StaleKnowledgeDocument,
+    managed_documents,
+    update_document_publication,
+)
 from .models import (
     AnalysisJob,
     Conversation,
@@ -66,6 +72,7 @@ from .models import (
     DraftResponse,
     DraftStatus,
     KnowledgeDocument,
+    KnowledgePassage,
     Message,
 )
 from .pagination import SupportPagination
@@ -83,7 +90,10 @@ from .serializers import (
     DraftReviewSerializer,
     DraftSerializer,
     KnowledgeDocumentSerializer,
+    KnowledgePassageSerializer,
+    KnowledgePublicationSerializer,
     KnowledgeSearchSerializer,
+    ManagedKnowledgeDocumentSerializer,
     MessageAnalysisSerializer,
     MessageCreateSerializer,
     MessageSerializer,
@@ -144,6 +154,20 @@ class KnowledgeDocumentListView(SupportAPIView, generics.ListAPIView):
     serializer_class = KnowledgeDocumentSerializer
     queryset = KnowledgeDocument.objects.only("id", "filename", "created_at")
 
+    def get_queryset(self):
+        if self.request.query_params.get("management") == "1":
+            return managed_documents()
+        return super().get_queryset()
+
+    def get_serializer_class(self):
+        if (
+            self.request is not None
+            and self.request.method == "GET"
+            and self.request.query_params.get("management") == "1"
+        ):
+            return ManagedKnowledgeDocumentSerializer
+        return super().get_serializer_class()
+
     def post(self, request):
         if not request.data:
             raise ValidationError({"detail": "Provide a document to upload."})
@@ -163,9 +187,73 @@ class KnowledgeSearchView(SupportAPIView):
     serializer_class = KnowledgeSearchSerializer
 
     def post(self, request):
-        if not isinstance(request.data, dict) or set(request.data) != {"query"}:
+        if (
+            not isinstance(request.data, dict)
+            or request.data.keys() - {"query", "scope"}
+            or not isinstance(request.data.get("query"), str)
+        ):
             raise ValidationError({"detail": "Provide a JSON object with a query."})
-        return Response({"results": search_documents(request.data["query"])})
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return Response({"results": search_documents(**serializer.validated_data)})
+
+
+class ManagedKnowledgeDocumentView(SupportAPIView, generics.RetrieveAPIView):
+    permission_classes = (HasSupportManagerPermissions,)
+    support_permissions = {
+        "GET": (VIEW_KNOWLEDGE_DOCUMENT,),
+        "PATCH": (VIEW_KNOWLEDGE_DOCUMENT, CHANGE_KNOWLEDGE_DOCUMENT),
+    }
+    serializer_class = ManagedKnowledgeDocumentSerializer
+
+    def get_queryset(self):
+        return managed_documents()
+
+    def patch(self, request, pk):
+        document = self.get_object()
+        if (
+            not isinstance(request.data, dict)
+            or set(request.data) != {"publication", "expected_updated_at"}
+            or not all(isinstance(value, str) for value in request.data.values())
+        ):
+            raise ValidationError(
+                {"detail": "Provide publication and expected_updated_at."}
+            )
+        serializer = KnowledgePublicationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            updated = update_document_publication(
+                document.pk, **serializer.validated_data
+            )
+        except KnowledgeDocument.DoesNotExist:
+            raise NotFound from None
+        except StaleKnowledgeDocument:
+            return Response(
+                {
+                    "code": "stale_document",
+                    "detail": "The document changed. Reload it before editing.",
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        return Response(self.get_serializer(updated).data)
+
+
+class KnowledgeDocumentPassagesView(SupportAPIView, generics.ListAPIView):
+    permission_classes = (HasSupportManagerPermissions,)
+    support_permissions = {"GET": (VIEW_KNOWLEDGE_DOCUMENT,)}
+    serializer_class = KnowledgePassageSerializer
+    pagination_class = SupportPagination
+
+    def get_queryset(self):
+        document = generics.get_object_or_404(
+            KnowledgeDocument.objects.only("id"), pk=self.kwargs["pk"]
+        )
+        self.check_object_permissions(self.request, document)
+        return (
+            KnowledgePassage.objects.filter(document=document)
+            .only("position", "text")
+            .order_by("position")
+        )
 
 
 class ConversationListView(SupportListCreateView):

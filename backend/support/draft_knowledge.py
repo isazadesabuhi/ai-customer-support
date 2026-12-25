@@ -12,7 +12,7 @@ from config.knowledge import draft_document_allowlist
 
 from .document_search import MAX_SEARCH_CHARACTERS, rank_document_passages
 from .document_vectors_v1 import term_counts
-from .models import KnowledgePassage
+from .models import KnowledgePassage, KnowledgePublication
 from .permissions import MANAGER_ROLES
 
 
@@ -58,6 +58,7 @@ def draft_evidence_still_eligible(evidence: KnowledgeEvidence, requester_id) -> 
         (document_id, position): text
         for document_id, position, text in KnowledgePassage.objects.select_for_update()
         .filter(selected)
+        .exclude(document__publication=KnowledgePublication.WITHDRAWN)
         .order_by("document_id", "position")
         .values_list("document_id", "position", "text")
     }

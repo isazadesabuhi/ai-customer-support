@@ -124,6 +124,10 @@ workspace worker's existing configuration.
 For TASK-068, rerun `provision_support_roles` in each workspace database to
 grant profile read, create, and edit access to the existing staff groups.
 
+For TASK-069, apply migration 0012 and rerun `provision_support_roles` so
+Support Managers can update document publication. Restart the API and worker on
+the upgraded version so both enforce withdrawal.
+
 Arrange external routing through the authorized TLS proxy. If Django admin
 static files are exposed, make the shared volume available to the trusted proxy
 or a dedicated static server. The example does not provision PostgreSQL, TLS, a

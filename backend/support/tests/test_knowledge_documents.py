@@ -110,6 +110,91 @@ def test_search_permissions_and_validation(
     )
 
 
+def test_manager_publication_preview_passages_and_conflicts(
+    manager_client, agent_client, support_groups
+):
+    headers = _csrf(manager_client)
+    internal = _upload(
+        manager_client, b"refund internal policy", "internal.md", **headers
+    ).json()
+    public = manager_client.post(
+        DOCUMENTS,
+        b"refund public policy " * 80,
+        content_type="application/octet-stream",
+        HTTP_CONTENT_DISPOSITION="attachment; filename*=UTF-8''R%C3%A8gles.md",
+        **headers,
+    )
+    assert public.status_code == 201 and public.json()["filename"] == "Règles.md"
+    public_id = public.json()["id"]
+    detail = reverse("support:knowledge-document-detail", args=[public_id])
+    passages = reverse("support:knowledge-document-passages", args=[public_id])
+    assert (
+        agent_client.get(detail).status_code
+        == agent_client.get(passages).status_code
+        == 403
+    )
+    metadata = manager_client.get(detail).json()
+    assert metadata["publication"] == "internal" and metadata["index_status"] == "ready"
+    assert metadata["passage_count"] > 1
+    assert "content" not in metadata and "uploaded_by" not in metadata
+    assert (
+        manager_client.get(DOCUMENTS + "?management=1").json()["results"][0] == metadata
+    )
+    page = manager_client.get(passages + "?page_size=1").json()
+    assert page["next"] and page["results"][0]["position"] == 0
+    assert "refund public policy" in page["results"][0]["text"]
+    preview = {"query": "refund", "scope": "chatbot_approved"}
+    assert manager_client.post(SEARCH, preview, format="json", **headers).json() == {
+        "results": []
+    }
+
+    publish = {
+        "publication": "chatbot_approved",
+        "expected_updated_at": metadata["updated_at"],
+    }
+    assert manager_client.patch(detail, publish, format="json").status_code == 403
+    saved = manager_client.patch(detail, publish, format="json", **headers).json()
+    assert saved["publication"] == "chatbot_approved"
+    assert (
+        manager_client.patch(detail, publish, format="json", **headers).status_code
+        == 409
+    )
+    assert {
+        row["document_id"]
+        for row in manager_client.post(
+            SEARCH, preview, format="json", **headers
+        ).json()["results"]
+    } == {public_id}
+
+    withdraw = {"publication": "withdrawn", "expected_updated_at": saved["updated_at"]}
+    assert (
+        manager_client.patch(detail, withdraw, format="json", **headers).json()[
+            "publication"
+        ]
+        == "withdrawn"
+    )
+    matches = manager_client.post(
+        SEARCH, {"query": "refund"}, format="json", **headers
+    ).json()["results"]
+    assert {row["document_id"] for row in matches} == {internal["id"]}
+    assert manager_client.get(passages).status_code == 200
+    grant = Permission.objects.get(
+        content_type__app_label="support", codename="change_knowledgedocument"
+    )
+    support_groups[SUPPORT_MANAGER_GROUP].permissions.remove(grant)
+    assert (
+        manager_client.patch(detail, publish, format="json", **headers).status_code
+        == 403
+    )
+
+
+def test_unsearchable_document_is_visible_in_management(manager_client):
+    created = _upload(manager_client, b"...", **_csrf(manager_client))
+    assert created.status_code == 201
+    url = reverse("support:knowledge-document-detail", args=[created.json()["id"]])
+    assert manager_client.get(url).json()["index_status"] == "unsearchable"
+
+
 def test_existing_document_backfill_preserves_text_and_searchable_offsets(
     manager_client,
 ):

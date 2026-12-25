@@ -6,7 +6,7 @@
 | --- | --- |
 | Phase | Phase 7 — Advanced Features |
 | Priority | Next in roadmap order |
-| Status | Partially Completed |
+| Status | Completed |
 | Dependencies | [TASK-035](TASK-035.md), [TASK-036](TASK-036.md), and the completed analysis worker, draft review, and quota controls |
 | Related documents | [AI pipeline](../architecture/ai-pipeline.md), [draft safety](../architecture/draft-safety.md), [API reference](../api/endpoints.md), and [commercial delivery plan](commercial-delivery-plan.md) |
 
@@ -72,7 +72,7 @@ Use relevant knowledge-base passages to support policy statements in staff-revie
 - [x] An authorized submission with a matching approved document produces a pending draft through the existing worker. Only draft generation and safety prompts receive the same bounded excerpts. The draft's saved provenance matches the passages supplied (FR-01–FR-03, FR-05).
 - [x] Unapproved documents never enter provider requests, even if they rank higher. Permission revocation, source deletion, retrieval failures, lease expiration, and failed saves leave no grounded artifacts or evidence leakage (FR-01, FR-04, FR-05).
 - [x] The no-evidence path keeps existing prompts, HTTP contracts, draft review, quota and replay behavior. Checker rejection and malformed output withhold drafts. No customer message is created (FR-03–FR-05).
-- [ ] Required checks pass and architecture, configuration, and progress documents reflect the verified behavior.
+- [x] Required checks pass and architecture, configuration, and progress documents reflect the verified behavior.
 
 ## Test Plan
 
@@ -91,7 +91,7 @@ Use relevant knowledge-base passages to support policy statements in staff-revie
 
 Use the [testing guide](../development/testing.md) for environment setup. Fake-client checks verify application behavior. Live answer quality and resistance to malicious document instructions remain unverified without a separate evaluation.
 
-Local implementation and review checks passed. Hosted CI remains pending before merge. See the [verification record](progress.md#task-037--rag-powered-responses).
+Local implementation and review checks and hosted CI passed. See the [verification record](progress.md#task-037--rag-powered-responses).
 
 ## Documentation
 

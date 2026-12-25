@@ -2,25 +2,31 @@
 
 ## Overview
 
-- Overall progress is 41 of 73 tasks completed.
-- Current phase is Phase 7 — Advanced Features.
-- Latest completed roadmap task is TASK-071 — Semantic knowledge retrieval.
+- Overall progress is 42 of 73 tasks completed.
+- Current phase is Phase 8 — Customer Communication and Ticket Management.
+- Latest completed roadmap task is TASK-041 — Unified communication channels.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-035 through TASK-040, and TASK-066 through TASK-071 |
+| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-035 through TASK-041, and TASK-066 through TASK-071 |
 | In progress | None |
-| Not started | TASK-041 through TASK-065, TASK-072, and TASK-073 |
+| Not started | TASK-042 through TASK-065, TASK-072, and TASK-073 |
 | Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, and TASK-034 |
 | Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary) |
 
-The [commercial delivery plan](commercial-delivery-plan.md) covers TASK-041 through TASK-065 across customer communication, the embeddable chatbot, business integrations, and commercial launch. All 25 tasks remain Not Started.
+The [commercial delivery plan](commercial-delivery-plan.md) covers customer communication, the embeddable chatbot, business integrations, and commercial launch.
 
 TASK-066 through TASK-071 add multilingual replies, summaries, customer profiles, knowledge-base management, PDF and DOCX ingestion, and semantic draft retrieval. TASK-072 covers customer satisfaction feedback and TASK-073 covers conditional carrier tracking. The commercial delivery plan documents the associated release gates.
 
 Historical task entries reflect their recorded verification dates. The current TASK-001 state and any later resolution are recorded in its latest follow-up section below.
+
+## TASK-041 — Unified communication channels
+
+The staff inbox displays and filters by channel. External connectors can register idempotent inbound events and queue outbound agent messages in the same workspace database. Staff message creation and draft review retain their existing behavior.
+
+Local verification passed 26 targeted PostgreSQL tests, one additional cross-workspace connector test, and 38 frontend tests. Ruff, migration drift, Django checks, frontend lint and types, and Git whitespace checks passed. Same-session review checked event identity, concurrent replay and rollback, tenant scope, and the staff API contract. No external connector or send was exercised.
 
 ## TASK-071 — Semantic knowledge retrieval
 
@@ -846,4 +852,4 @@ ESLint 9.39.5 currently emits npm's deprecation warning. The installed Next.js R
 
 ## Next planned task
 
-TASK-041 is the next Not Started task in the displayed roadmap order.
+TASK-042 is the next Not Started task in the displayed roadmap order.

@@ -266,6 +266,8 @@ class ConversationListView(SupportListCreateView):
         params = self.request.query_params
         if len(params.getlist("status")) > 1:
             raise ValidationError({"status": ["Provide one status."]})
+        if len(params.getlist("channel")) > 1:
+            raise ValidationError({"channel": ["Provide one channel."]})
         query = ConversationQuerySerializer(data=params.dict())
         query.is_valid(raise_exception=True)
         return super().get_queryset().filter(**query.validated_data)

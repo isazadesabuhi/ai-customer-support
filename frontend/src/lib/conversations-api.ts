@@ -5,11 +5,15 @@ export const CONVERSATION_PAGE_SIZE = 20;
 export const CONVERSATION_STATUSES = ['open', 'pending', 'resolved', 'closed'] as const;
 export type ConversationStatus = (typeof CONVERSATION_STATUSES)[number];
 export type ConversationStatusFilter = ConversationStatus | 'all';
+export const CHANNEL_LABELS = { workspace: 'Workspace', email: 'Email', chat: 'Chat' } as const;
+export type ConversationChannel = keyof typeof CHANNEL_LABELS;
+export type ChannelFilter = ConversationChannel | 'all';
 
 export type ConversationSummary = {
   id: string;
   subject: string;
   status: ConversationStatus;
+  channel?: ConversationChannel;
   customer: {
     id: string;
     name: string;
@@ -99,6 +103,10 @@ function validateConversation(value: unknown): ConversationSummary {
     typeof value.subject !== 'string' ||
     !value.subject.trim() ||
     !isConversationStatus(value.status) ||
+    (value.channel !== undefined &&
+      value.channel !== 'workspace' &&
+      value.channel !== 'email' &&
+      value.channel !== 'chat') ||
     !isRecord(value.customer) ||
     !isUuid(value.customer.id) ||
     typeof value.customer.name !== 'string' ||
@@ -113,6 +121,7 @@ function validateConversation(value: unknown): ConversationSummary {
     id: value.id,
     subject: value.subject,
     status: value.status,
+    ...(value.channel !== undefined && { channel: value.channel }),
     customer: {
       id: value.customer.id,
       name: value.customer.name,
@@ -300,6 +309,7 @@ export async function getConversations(
   status: ConversationStatusFilter,
   page: number,
   signal?: AbortSignal,
+  channel: ChannelFilter = 'all',
 ): Promise<ConversationPage> {
   if (!Number.isSafeInteger(page) || page < 1) {
     throw new ConversationApiError('Choose a valid conversation page.', 'request_failed');
@@ -310,6 +320,7 @@ export async function getConversations(
     page_size: String(CONVERSATION_PAGE_SIZE),
   });
   if (status !== 'all') query.set('status', status);
+  if (channel !== 'all') query.set('channel', channel);
 
   let response: Response;
   try {

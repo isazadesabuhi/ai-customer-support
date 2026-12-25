@@ -7,6 +7,7 @@ import { AiAnalysisPanel } from '@/components/ai-analysis-panel';
 import { ConversationSummaryPanel } from '@/components/conversation-summary-panel';
 import { DraftReviewPanel } from '@/components/draft-review-panel';
 import {
+  CHANNEL_LABELS,
   CONVERSATION_PAGE_SIZE,
   ConversationApiError,
   ConversationMessage,
@@ -230,6 +231,7 @@ export function ConversationDetail({
               </div>
               <span className="w-fit rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-800">
                 {STATUS_LABELS[conversation.status]}
+                {conversation.channel && ' · ' + CHANNEL_LABELS[conversation.channel]}
               </span>
             </div>
             <Link

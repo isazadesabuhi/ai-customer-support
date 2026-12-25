@@ -42,6 +42,7 @@ def test_list_and_detail_share_public_schema(agent_client, message):
         "id",
         "subject",
         "status",
+        "channel",
         "customer",
         "created_at",
         "updated_at",
@@ -49,6 +50,7 @@ def test_list_and_detail_share_public_schema(agent_client, message):
     assert data["id"] == str(conversation.pk)
     assert data["subject"] == conversation.subject
     assert data["status"] == "open"
+    assert data["channel"] == "workspace"
     assert data["customer"] == {
         "id": str(customer.pk),
         "name": customer.name,

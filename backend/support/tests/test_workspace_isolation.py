@@ -30,6 +30,7 @@ from config.workspace import (
     workspace_scope,
 )
 from support import analysis_jobs, conversation_summaries, semantic_knowledge
+from support.channels import accept_inbound_message
 from support.customer_lookup import (
     grant_customer_lookup_session,
     lookup_customer,
@@ -97,6 +98,31 @@ def companies(settings, django_user_model):
 
 def _job_url(conversation, message):
     return reverse("support:message-analysis", args=[conversation.pk, message.pk])
+
+
+def test_connector_events_are_scoped_to_workspace(companies):
+    fields = {
+        "channel": "email",
+        "account": "support@example.test",
+        "thread_id": "shared-thread",
+        "external_id": "shared-event",
+        "subject": "Refund",
+        "content": "Please check.",
+    }
+    alpha_customer = companies[ALPHA][1].customer_id
+    with workspace_scope(HOSTS[BETA]), pytest.raises(Customer.DoesNotExist):
+        accept_inbound_message(customer_id=alpha_customer, **fields)
+    for host in (ALPHA, BETA):
+        client, conversation, _, _ = companies[host]
+        with workspace_scope(HOSTS[host]):
+            message, created = accept_inbound_message(
+                customer_id=conversation.customer_id, **fields
+            )
+            assert created
+        [result] = client.get(
+            reverse("support:conversation-list") + "?channel=email"
+        ).json()["results"]
+        assert result["id"] == str(message.conversation_id)
 
 
 def test_customer_directory_and_profile_are_scoped(companies):

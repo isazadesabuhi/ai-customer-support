@@ -71,6 +71,12 @@ open_tickets = customer.conversations.filter(status=ConversationStatus.OPEN)
 
 ## Message
 
+The conversation channel defaults to `workspace`. External threads additionally
+have an account and thread identifier unique within the workspace and channel.
+The internal channel-message ledger records inbound event identifiers and the
+status of explicitly queued outbound messages. It shares the workspace
+database with conversations and prevents duplicate event registration.
+
 An individual entry in a conversation. Messages sort by `created_at`, then by UUID for a stable order when timestamps match.
 
 | Field | Type and rules |

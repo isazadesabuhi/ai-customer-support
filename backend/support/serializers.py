@@ -10,6 +10,7 @@ from .models import (
     BODY_MAX_LENGTH,
     AIAnalysis,
     AnalysisJob,
+    CommunicationChannel,
     Conversation,
     ConversationStatus,
     Customer,
@@ -138,12 +139,23 @@ class ConversationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Conversation
-        fields = ("id", "subject", "status", "customer", "created_at", "updated_at")
+        fields = (
+            "id",
+            "subject",
+            "status",
+            "channel",
+            "customer",
+            "created_at",
+            "updated_at",
+        )
         read_only_fields = fields
 
 
 class ConversationQuerySerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=ConversationStatus.choices, required=False)
+    channel = serializers.ChoiceField(
+        choices=CommunicationChannel.choices, required=False
+    )
 
 
 class MessageSerializer(serializers.ModelSerializer):

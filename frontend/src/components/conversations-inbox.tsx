@@ -4,11 +4,13 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AuthenticationError, getCurrentUser } from '@/lib/auth-api';
 import {
+  CHANNEL_LABELS,
   CONVERSATION_STATUSES,
   CONVERSATION_PAGE_SIZE,
   ConversationApiError,
   ConversationPage,
   ConversationStatusFilter,
+  ChannelFilter,
   getConversations,
 } from '@/lib/conversations-api';
 
@@ -33,6 +35,7 @@ function formatCreatedAt(value: string): string {
 
 export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps) {
   const [status, setStatus] = useState<ConversationStatusFilter>('all');
+  const [channel, setChannel] = useState<ChannelFilter>('all');
   const [page, setPage] = useState(1);
   const [retry, setRetry] = useState(0);
   const [data, setData] = useState<ConversationPage | null>(null);
@@ -52,7 +55,7 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
       setAccessDenied(false);
       setStalePage(false);
       try {
-        const result = await getConversations(status, page, controller.signal);
+        const result = await getConversations(status, page, controller.signal, channel);
         if (active) setData(result);
       } catch (error) {
         if (!active) return;
@@ -86,7 +89,7 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
       active = false;
       controller.abort();
     };
-  }, [onSessionExpired, page, retry, status]);
+  }, [onSessionExpired, page, retry, status, channel]);
 
   function changeStatus(value: ConversationStatusFilter) {
     setStatus(value);
@@ -124,6 +127,24 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
             {CONVERSATION_STATUSES.map((value) => (
               <option key={value} value={value}>
                 {STATUS_LABELS[value]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-medium text-slate-800 sm:min-w-48">
+          Filter by channel
+          <select
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            value={channel}
+            onChange={(event) => {
+              setChannel(event.target.value as ChannelFilter);
+              setPage(1);
+            }}
+          >
+            <option value="all">All channels</option>
+            {Object.entries(CHANNEL_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
               </option>
             ))}
           </select>
@@ -206,6 +227,7 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
                   </div>
                   <span className="w-fit rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-800">
                     {STATUS_LABELS[conversation.status]}
+                    {conversation.channel && ' · ' + CHANNEL_LABELS[conversation.channel]}
                   </span>
                 </article>
               </li>

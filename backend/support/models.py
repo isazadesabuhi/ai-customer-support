@@ -26,6 +26,26 @@ class ConversationStatus(models.TextChoices):
     CLOSED = "closed", "Closed"
 
 
+class CommunicationChannel(models.TextChoices):
+    WORKSPACE = "workspace", "Workspace"
+    EMAIL = "email", "Email"
+    CHAT = "chat", "Chat"
+
+
+class ChannelDirection(models.TextChoices):
+    INBOUND = "inbound", "Inbound"
+    OUTBOUND = "outbound", "Outbound"
+
+
+class DeliveryStatus(models.TextChoices):
+    RECEIVED = "received", "Received"
+    QUEUED = "queued", "Queued"
+    SENDING = "sending", "Sending"
+    SENT = "sent", "Sent"
+    FAILED = "failed", "Failed"
+    UNCERTAIN = "uncertain", "Uncertain"
+
+
 class OrderStatus(models.TextChoices):
     PROCESSING = "processing", "Processing"
     SHIPPED = "shipped", "Shipped"
@@ -239,6 +259,13 @@ class Conversation(models.Model):
         Customer, on_delete=models.PROTECT, related_name="conversations", db_index=False
     )
     subject = models.CharField(max_length=255, validators=[nonblank])
+    channel = models.CharField(
+        max_length=9,
+        choices=CommunicationChannel.choices,
+        default=CommunicationChannel.WORKSPACE,
+    )
+    channel_account = models.CharField(max_length=254, blank=True)
+    external_thread_id = models.CharField(max_length=255, blank=True)
     status = models.CharField(
         max_length=8,
         choices=ConversationStatus.choices,
@@ -251,6 +278,10 @@ class Conversation(models.Model):
         ordering = ["-created_at", "-id"]
         indexes = [
             models.Index(
+                fields=["channel", "-created_at", "-id"],
+                name="support_conv_channel_created",
+            ),
+            models.Index(
                 fields=["status", "-created_at", "-id"],
                 name="support_conv_status_created",
             ),
@@ -260,6 +291,22 @@ class Conversation(models.Model):
             ),
         ]
         constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    channel="workspace", channel_account="", external_thread_id=""
+                )
+                | (
+                    models.Q(channel__in=["email", "chat"])
+                    & ~models.Q(channel_account="")
+                    & ~models.Q(external_thread_id="")
+                ),
+                name="support_conv_channel_identity",
+            ),
+            models.UniqueConstraint(
+                fields=["channel", "channel_account", "external_thread_id"],
+                condition=~models.Q(external_thread_id=""),
+                name="support_external_thread_uniq",
+            ),
             models.CheckConstraint(
                 condition=models.Q(subject__regex=r"\S"),
                 name="support_conv_subject_nonblank",
@@ -313,6 +360,48 @@ class Message(models.Model):
 
     def __str__(self):
         return f"{self.sender} message {self.pk}"
+
+
+class ChannelMessage(models.Model):
+    message = models.OneToOneField(
+        Message, on_delete=models.CASCADE, related_name="channel_event"
+    )
+    channel = models.CharField(max_length=9, choices=CommunicationChannel.choices)
+    channel_account = models.CharField(max_length=254)
+    external_id = models.CharField(max_length=255, blank=True)
+    direction = models.CharField(max_length=8, choices=ChannelDirection.choices)
+    delivery_status = models.CharField(max_length=9, choices=DeliveryStatus.choices)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(channel__in=["email", "chat"])
+                & ~models.Q(channel_account=""),
+                name="support_channel_msg_identity",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(direction="inbound", delivery_status="received")
+                    & ~models.Q(external_id="")
+                )
+                | models.Q(
+                    direction="outbound",
+                    delivery_status__in=[
+                        "queued",
+                        "sending",
+                        "sent",
+                        "failed",
+                        "uncertain",
+                    ],
+                ),
+                name="support_channel_msg_state",
+            ),
+            models.UniqueConstraint(
+                fields=["channel", "channel_account", "external_id"],
+                condition=~models.Q(external_id=""),
+                name="support_external_message_uniq",
+            ),
+        ]
 
 
 REPLY_LANGUAGE_CHOICES = (("en", "English"), ("fr", "French"))

@@ -84,6 +84,11 @@ Each support operation requires an active user in a support group or an active s
 
 ## Shared conventions
 
+Conversation summaries include a `channel` code of `workspace`, `email`, or
+`chat`. The inbox accepts one optional `channel` query parameter alongside
+`status`. Staff-created conversations default to `workspace`. Existing
+message and draft-review requests do not start an external delivery.
+
 - Paths have trailing slashes. Identifiers are UUID strings and timestamps use ISO 8601 UTC.
 - JSON POST requests use `Content-Type: application/json`. Missing required fields, extra fields, non-string values, invalid field values, and attempts to supply server-owned fields receive 400. [Document uploads](#upload-and-list-knowledge-documents) take raw file bytes. Rejected requests leave records unchanged.
 - List responses contain `count` (total matching records), `next` and `previous` (URL or `null`), and `results` (an array). `page` defaults to 1 and must be a positive integer. `page_size` defaults to 20 and accepts 1–100 inclusive. Invalid, repeated, or out-of-range pagination parameters receive 400.

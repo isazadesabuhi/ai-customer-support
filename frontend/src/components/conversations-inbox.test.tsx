@@ -104,6 +104,31 @@ test('shows an empty state for all conversations and for the selected status', a
   expect(await screen.findByRole('status')).toHaveTextContent('No closed conversations found');
 });
 
+test('filters by channel and labels email conversations', async () => {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(page())
+    .mockResolvedValueOnce(
+      json({
+        count: 1,
+        next: null,
+        previous: null,
+        results: [{ ...conversation, channel: 'email' }],
+      }),
+    );
+  vi.stubGlobal('fetch', fetchMock);
+  renderInbox();
+  await screen.findByRole('heading', { name: conversation.subject });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Filter by channel' }), {
+    target: { value: 'email' },
+  });
+  expect(await screen.findByText('Open · Email')).toBeInTheDocument();
+  expect(fetchMock).toHaveBeenLastCalledWith(
+    'http://localhost:8000/api/conversations/?page=1&page_size=20&channel=email',
+    expect.anything(),
+  );
+});
+
 test('retries a network failure without showing raw transport details', async () => {
   const fetchMock = vi
     .fn()

@@ -2,17 +2,17 @@
 
 ## Overview
 
-- Overall progress is 46 of 73 tasks completed.
+- Overall progress is 47 of 73 tasks completed.
 - Current phase is Phase 8 — Customer Communication and Ticket Management.
-- Latest completed roadmap task is TASK-046 — Workspace automation and approval rules.
+- Latest completed roadmap task is TASK-047 — Public chatbot API and visitor identity.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-035 through TASK-046, and TASK-066 through TASK-071 |
+| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-035 through TASK-047, and TASK-066 through TASK-071 |
 | In progress | None |
-| Not started | TASK-047 through TASK-065, TASK-072, and TASK-073 |
+| Not started | TASK-048 through TASK-065, TASK-072, and TASK-073 |
 | Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, and TASK-034 |
 | Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary) |
 
@@ -21,6 +21,10 @@ The [commercial delivery plan](commercial-delivery-plan.md) covers customer comm
 TASK-066 through TASK-071 add multilingual replies, summaries, customer profiles, knowledge-base management, PDF and DOCX ingestion, and semantic draft retrieval. TASK-072 covers customer satisfaction feedback and TASK-073 covers conditional carrier tracking. The commercial delivery plan documents the associated release gates.
 
 Historical task entries reflect their recorded verification dates. The current TASK-001 state and any later resolution are recorded in its latest follow-up section below.
+
+## TASK-047 — Public chatbot API and visitor identity
+
+The opt-in visitor API adds scoped bearer sessions, a public message ledger, and one-time verified-account proofs. Local verification passed 23 PostgreSQL tests, 50 browser and workspace configuration tests, and Ruff, Django and migration checks. Same-session review checked the exact-origin exception, channel visibility, credential scope and concurrency. The pilot switch defaults off.
 
 ## TASK-046 — Workspace automation and approval rules
 
@@ -872,4 +876,4 @@ ESLint 9.39.5 currently emits npm's deprecation warning. The installed Next.js R
 
 ## Next planned task
 
-TASK-047 is the next Not Started task in the displayed roadmap order.
+TASK-048 is the next Not Started task in the displayed roadmap order.

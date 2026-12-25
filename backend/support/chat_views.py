@@ -1,0 +1,165 @@
+import json
+
+from django.conf import settings
+from django.http import HttpResponse, JsonResponse
+from django.utils import timezone
+from django.utils.cache import patch_vary_headers
+from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import csrf_exempt
+
+from config.workspace import workspace_atomic
+
+from .chat_sessions import (
+    ChatError,
+    accept_chat_message,
+    create_chat_session,
+    current_session,
+    parse_public_uuid,
+    public_chat_events,
+    redeem_chat_proof,
+    verified_chat_customer,
+)
+from .models import ChatWidget
+
+MAX_CHAT_PAYLOAD = 16 * 1024
+MESSAGE_PAGE_SIZE = 25
+CHAT_METHODS = {
+    "sessions": ("POST",),
+    "session": ("GET", "DELETE"),
+    "messages": ("GET", "POST"),
+    "verify": ("POST",),
+}
+
+
+def _read_fields(request, names):
+    if request.content_type != "application/json":
+        raise ChatError(415, "json_required")
+    raw = request.read(MAX_CHAT_PAYLOAD + 1)
+    if len(raw) > MAX_CHAT_PAYLOAD:
+        raise ChatError(413, "request_too_large")
+    try:
+        body = json.loads(raw)
+    except (ValueError, RecursionError):
+        raise ChatError(400, "invalid_request") from None
+    if not isinstance(body, dict) or set(body) != names:
+        raise ChatError(400, "invalid_request")
+    return body
+
+
+def _session_data(session):
+    return {
+        "id": str(session.pk),
+        "expires_at": session.expires_at.isoformat(),
+        "verified": verified_chat_customer(session) is not None,
+    }
+
+
+def _message_data(event):
+    return {
+        "id": str(event.message_id),
+        "sender": event.message.sender,
+        "content": event.message.content,
+        "created_at": event.message.created_at.isoformat(),
+    }
+
+
+def _history(request, session):
+    after = request.GET.getlist("after")
+    if after and (
+        len(after) != 1
+        or len(after[0]) > 19
+        or not after[0].isascii()
+        or not after[0].isdecimal()
+    ):
+        raise ChatError(400, "invalid_cursor")
+    cursor = int(after[0]) if after else 0
+    if cursor > 2**63 - 1:
+        raise ChatError(400, "invalid_cursor")
+    events = list(
+        public_chat_events(session)
+        .filter(pk__gt=cursor)
+        .order_by("pk")[: MESSAGE_PAGE_SIZE + 1]
+    )
+    results = events[:MESSAGE_PAGE_SIZE]
+    return JsonResponse(
+        {
+            "results": [_message_data(event) for event in results],
+            "cursor": str(results[-1].pk if results else cursor),
+            "has_more": len(events) > MESSAGE_PAGE_SIZE,
+        }
+    )
+
+
+def _dispatch(request, action, widget, origin):
+    if action == "sessions":
+        _read_fields(request, set())
+        session, token = create_chat_session(widget, origin)
+        return JsonResponse({**_session_data(session), "token": token}, status=201)
+    authorization = request.headers.get("Authorization", "")
+    if request.method == "GET":
+        session = current_session(widget, origin, authorization)
+        return (
+            _history(request, session)
+            if action == "messages"
+            else JsonResponse(_session_data(session))
+        )
+    with workspace_atomic():
+        session = current_session(widget, origin, authorization, lock=True)
+        if action == "session":
+            session.revoked_at = timezone.now()
+            session.save(update_fields=["revoked_at"])
+            return HttpResponse(status=204)
+        if action == "verify":
+            proof = _read_fields(request, {"proof"})["proof"]
+            redeem_chat_proof(session, proof)
+            return JsonResponse(_session_data(session))
+        body = _read_fields(request, {"client_id", "text"})
+        event, created = accept_chat_message(
+            session, parse_public_uuid(body["client_id"]), body["text"]
+        )
+        return JsonResponse(_message_data(event), status=201 if created else 200)
+
+
+@csrf_exempt
+@never_cache
+def chat_api(request, widget_id, action):
+    origin = request.headers.get("Origin", "")
+    widget = (
+        ChatWidget.objects.filter(pk=widget_id, enabled=True).first()
+        if settings.CHAT_PILOT_ENABLED and 0 < len(origin) <= 254
+        else None
+    )
+    if widget is None or origin == "null" or origin not in widget.allowed_origins:
+        response = JsonResponse({"code": "widget_unavailable"}, status=404)
+        patch_vary_headers(response, ("Origin",))
+        return response
+    methods = CHAT_METHODS[action]
+    if request.method == "OPTIONS":
+        headers = {
+            name.strip().lower()
+            for name in request.headers.get("Access-Control-Request-Headers", "").split(
+                ","
+            )
+            if name.strip()
+        }
+        permitted = request.headers.get(
+            "Access-Control-Request-Method"
+        ) in methods and headers <= {"authorization", "content-type"}
+        response = HttpResponse(status=204 if permitted else 403)
+        if permitted:
+            response["Access-Control-Allow-Methods"] = ", ".join(methods)
+            response["Access-Control-Allow-Headers"] = "Authorization, Content-Type"
+    elif request.method not in methods:
+        response = JsonResponse({"code": "method_not_allowed"}, status=405)
+        response["Allow"] = ", ".join((*methods, "OPTIONS"))
+    else:
+        try:
+            response = _dispatch(request, action, widget, origin)
+        except ChatError as error:
+            response = JsonResponse({"code": error.code}, status=error.status)
+    response["Access-Control-Allow-Origin"] = origin
+    patch_vary_headers(response, ("Origin",))
+    return response
+
+
+chat_api.uses_widget_origin_policy = True

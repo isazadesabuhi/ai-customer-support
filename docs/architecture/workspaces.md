@@ -43,4 +43,6 @@ Check `/api/health/ready/` at each configured company origin. Sign in with an ac
 
 The shared API uses request-local ORM routing and binds transactions and commit callbacks to the same database. All company databases need the same application migrations before enabling their hostnames. The shared HTTP process has no default database and rejects worker startup. Existing standalone deployments use their original configuration when the workspace map is unset. See the [release and deployment guide](../deployment/README.md) and [TASK-040](../tasks/TASK-040.md).
 
+The pilot chat API first selects the workspace by the same hostname map, then validates the exact installation origin in that workspace. Staff routes remain same-origin in shared mode.
+
 Keep application logs in the operator's deployment environment and verify access controls before using real company data. Company-specific branding, prompt identity and automated onboarding remain follow-up work.

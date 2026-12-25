@@ -1,0 +1,199 @@
+import re
+from datetime import timedelta
+from hashlib import sha256
+from secrets import compare_digest, token_urlsafe
+from uuid import UUID
+
+from django.utils import timezone
+
+from config.workspace import workspace_atomic
+
+from .channels import accept_inbound_message
+from .models import (
+    ChannelDirection,
+    ChannelMessage,
+    ChatSession,
+    ChatWidget,
+    CommunicationChannel,
+    Customer,
+    CustomerAccountLink,
+)
+
+SESSION_TTL = timedelta(hours=2)
+PROOF_TTL = timedelta(minutes=5)
+SESSION_DAILY_LIMIT = 250
+SESSION_MESSAGE_LIMIT = 100
+CHAT_TEXT_LIMIT = 2000
+TOKEN_PATTERN = re.compile(r"[A-Za-z0-9_-]{43}")
+
+
+class ChatError(ValueError):
+    def __init__(self, status, code):
+        self.status = status
+        self.code = code
+        super().__init__(code)
+
+
+def _digest(token):
+    return sha256(token.encode("ascii")).hexdigest()
+
+
+def _valid_token(token):
+    return isinstance(token, str) and TOKEN_PATTERN.fullmatch(token)
+
+
+def parse_public_uuid(value):
+    if not isinstance(value, str) or len(value) != 36:
+        raise ChatError(400, "invalid_request")
+    try:
+        return UUID(value)
+    except ValueError:
+        raise ChatError(400, "invalid_request") from None
+
+
+@workspace_atomic
+def create_chat_session(widget, origin):
+    current = ChatWidget.objects.select_for_update().get(pk=widget.pk)
+    if not current.enabled or origin not in current.allowed_origins:
+        raise ChatError(404, "widget_unavailable")
+    now = timezone.now()
+    if current.creation_day != now.date():
+        current.creation_day = now.date()
+        current.sessions_created = 0
+    if current.sessions_created >= SESSION_DAILY_LIMIT:
+        raise ChatError(429, "session_limit")
+    current.sessions_created += 1
+    current.save(update_fields=["creation_day", "sessions_created"])
+    token = token_urlsafe(32)
+    session = ChatSession.objects.create(
+        widget=current,
+        origin=origin,
+        token_digest=_digest(token),
+        expires_at=now + SESSION_TTL,
+    )
+    return session, token
+
+
+def _live_sessions():
+    return ChatSession.objects.filter(
+        revoked_at__isnull=True, expires_at__gt=timezone.now()
+    )
+
+
+def current_session(widget, origin, authorization, *, lock=False):
+    scheme, _, token = authorization.partition(" ")
+    if scheme.lower() != "bearer" or not _valid_token(token):
+        raise ChatError(401, "invalid_session")
+    query = _live_sessions()
+    if lock:
+        query = query.select_for_update()
+    session = query.filter(
+        widget=widget, origin=origin, token_digest=_digest(token)
+    ).first()
+    if session is None:
+        raise ChatError(401, "invalid_session")
+    return session
+
+
+def _active_links():
+    return CustomerAccountLink.objects.filter(is_active=True, user__is_active=True)
+
+
+def verified_chat_customer(session):
+    if session.verified_link_id is None:
+        return None
+    return (
+        _active_links()
+        .filter(pk=session.verified_link_id)
+        .values_list("customer_id", flat=True)
+        .first()
+    )
+
+
+@workspace_atomic
+def issue_chat_proof(session_id, link_id):
+    session = _live_sessions().select_for_update().filter(pk=session_id).first()
+    link = _active_links().filter(pk=link_id).first()
+    if session is None or link is None or session.verified_link_id is not None:
+        raise ChatError(400, "proof_unavailable")
+    token = token_urlsafe(32)
+    session.proof_link = link
+    session.proof_digest = _digest(token)
+    session.proof_expires_at = timezone.now() + PROOF_TTL
+    session.save(update_fields=["proof_link", "proof_digest", "proof_expires_at"])
+    return token
+
+
+def redeem_chat_proof(session, token):
+    if (
+        session.verified_link_id is not None
+        or not _valid_token(token)
+        or not session.proof_expires_at
+        or session.proof_expires_at <= timezone.now()
+        or not compare_digest(session.proof_digest, _digest(token))
+        or not _active_links().filter(pk=session.proof_link_id).exists()
+    ):
+        raise ChatError(400, "invalid_proof")
+    session.verified_link_id = session.proof_link_id
+    session.proof_link = None
+    session.proof_digest = ""
+    session.proof_expires_at = None
+    session.save(
+        update_fields=[
+            "verified_link",
+            "proof_link",
+            "proof_digest",
+            "proof_expires_at",
+        ]
+    )
+
+
+def public_chat_events(session):
+    return ChannelMessage.objects.filter(
+        channel=CommunicationChannel.CHAT,
+        channel_account=str(session.widget_id),
+        message__conversation_id=session.conversation_id,
+    ).select_related("message")
+
+
+def accept_chat_message(session, event_id, text):
+    if not isinstance(text, str) or len(text) > CHAT_TEXT_LIMIT or not text.strip():
+        raise ChatError(400, "invalid_message")
+    if any(
+        (ord(char) < 32 and char not in "\r\n\t") or 0xD800 <= ord(char) <= 0xDFFF
+        for char in text
+    ):
+        raise ChatError(400, "invalid_message")
+    text = text.strip()
+    # The channel's deduplication ledger is shared by all sessions of a widget.
+    external_id = f"{session.pk}:{event_id}"
+    existing = public_chat_events(session).filter(external_id=external_id).first()
+    if existing is not None:
+        if (
+            existing.direction != ChannelDirection.INBOUND
+            or existing.message.content != text
+        ):
+            raise ChatError(409, "message_conflict")
+        return existing, False
+    if session.messages_accepted >= SESSION_MESSAGE_LIMIT:
+        raise ChatError(429, "message_limit")
+    if session.conversation_id is None:
+        customer_id = Customer.objects.create(
+            name="Chat visitor",
+            email=f"visitor-{session.pk}@chat.invalid",
+        ).pk
+    else:
+        customer_id = session.conversation.customer_id
+    message, _ = accept_inbound_message(
+        channel=CommunicationChannel.CHAT,
+        account=str(session.widget_id),
+        thread_id=str(session.pk),
+        external_id=external_id,
+        customer_id=customer_id,
+        subject="Website chat",
+        content=text,
+    )
+    session.conversation_id = message.conversation_id
+    session.messages_accepted += 1
+    session.save(update_fields=["conversation", "messages_accepted"])
+    return message.channel_event, True

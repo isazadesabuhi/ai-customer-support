@@ -9,6 +9,7 @@ from django.core.exceptions import DisallowedHost, ImproperlyConfigured
 from django.db import DEFAULT_DB_ALIAS, transaction
 from django.http import JsonResponse
 from django.http.request import split_domain_port
+from django.urls import Resolver404, resolve
 
 _database_scope = ContextVar("workspace_database", default=None)
 
@@ -91,8 +92,26 @@ class WorkspaceMiddleware:
         origin = request.headers.get("Origin")
         default_port = "443" if request.is_secure() else "80"
         origin_host = domain if port in ("", default_port) else f"{domain}:{port}"
-        if origin is not None and origin != f"{request.scheme}://{origin_host}":
+        if (
+            origin is not None
+            and origin != f"{request.scheme}://{origin_host}"
+            and not self._uses_widget_origin_policy(request)
+        ):
             return JsonResponse({"detail": "Workspace access denied."}, status=403)
 
         with workspace_scope(alias):
             return self.get_response(request)
+
+    @staticmethod
+    def _uses_widget_origin_policy(request):
+        if not settings.CHAT_PILOT_ENABLED or not request.path_info.startswith(
+            "/api/chat/v1/"
+        ):
+            return False
+        try:
+            match = resolve(
+                request.path_info, urlconf=getattr(request, "urlconf", None)
+            )
+        except Resolver404:
+            return False
+        return getattr(match.func, "uses_widget_origin_policy", False)

@@ -16,6 +16,8 @@ from .models import (
     DraftResponse,
     DraftStatus,
     KnowledgeDocument,
+    KnowledgePassage,
+    KnowledgePublication,
     Message,
     MessageSender,
 )
@@ -23,12 +25,45 @@ from .models import (
 
 class KnowledgeSearchSerializer(serializers.Serializer):
     query = serializers.CharField(max_length=500, trim_whitespace=False)
+    scope = serializers.ChoiceField(
+        choices=("active", "chatbot_approved"), default="active"
+    )
 
 
 class KnowledgeDocumentSerializer(serializers.ModelSerializer):
     class Meta:
         model = KnowledgeDocument
         fields = ("id", "filename", "created_at")
+        read_only_fields = fields
+
+
+class ManagedKnowledgeDocumentSerializer(KnowledgeDocumentSerializer):
+    passage_count = serializers.IntegerField(read_only=True)
+    index_status = serializers.SerializerMethodField()
+
+    def get_index_status(self, document):
+        return "ready" if document.has_index else "unsearchable"
+
+    class Meta(KnowledgeDocumentSerializer.Meta):
+        fields = (
+            *KnowledgeDocumentSerializer.Meta.fields,
+            "publication",
+            "updated_at",
+            "passage_count",
+            "index_status",
+        )
+        read_only_fields = fields
+
+
+class KnowledgePublicationSerializer(serializers.Serializer):
+    publication = serializers.ChoiceField(choices=KnowledgePublication.choices)
+    expected_updated_at = serializers.DateTimeField()
+
+
+class KnowledgePassageSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = KnowledgePassage
+        fields = ("position", "text")
         read_only_fields = fields
 
 

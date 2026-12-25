@@ -117,6 +117,28 @@ def test_customer_directory_and_profile_are_scoped(companies):
     assert beta.patch(url, {}, format="json", **beta_csrf).status_code == 404
 
 
+def test_knowledge_management_is_workspace_scoped(companies):
+    alpha, _, _, _ = companies[ALPHA]
+    beta, _, _, beta_csrf = companies[BETA]
+    url = reverse("support:knowledge-document-list") + "?management=1"
+    [document] = alpha.get(url).json()["results"]
+    detail = reverse("support:knowledge-document-detail", args=[document["id"]])
+    passages = reverse("support:knowledge-document-passages", args=[document["id"]])
+    assert beta.get(detail).status_code == beta.get(passages).status_code == 404
+    assert (
+        beta.patch(
+            detail,
+            {
+                "publication": "chatbot_approved",
+                "expected_updated_at": document["updated_at"],
+            },
+            format="json",
+            **beta_csrf,
+        ).status_code
+        == 404
+    )
+
+
 def test_sessions_hosts_nested_reads_and_cross_company_writes(companies):
     alpha, alpha_conversation, alpha_message, alpha_csrf = companies[ALPHA]
     beta, beta_conversation, _, beta_csrf = companies[BETA]

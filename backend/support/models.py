@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxLengthValidator, RegexValidator
 from django.db import models
 from django.db.models.functions import Lower
+from django.utils import timezone
 
 BODY_MAX_LENGTH = 10_000
 DOCUMENT_FILENAME_MAX_LENGTH = 200
@@ -77,6 +78,12 @@ def validate_confidence(value):
         )
 
 
+class KnowledgePublication(models.TextChoices):
+    INTERNAL = "internal", "Internal"
+    CHATBOT_APPROVED = "chatbot_approved", "Chatbot approved"
+    WITHDRAWN = "withdrawn", "Withdrawn"
+
+
 class KnowledgeDocument(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     filename = models.CharField(max_length=DOCUMENT_FILENAME_MAX_LENGTH)
@@ -89,10 +96,20 @@ class KnowledgeDocument(models.Model):
         related_name="uploaded_knowledge_documents",
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(default=timezone.now)
+    publication = models.CharField(
+        max_length=16,
+        choices=KnowledgePublication.choices,
+        default=KnowledgePublication.INTERNAL,
+    )
 
     class Meta:
         ordering = ["-created_at", "-id"]
         constraints = [
+            models.CheckConstraint(
+                condition=models.Q(publication__in=KnowledgePublication.values),
+                name="support_document_publication_valid",
+            ),
             models.UniqueConstraint(
                 fields=["filename", "content_sha256"],
                 name="support_document_filename_content_uniq",

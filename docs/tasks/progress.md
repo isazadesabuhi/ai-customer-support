@@ -2,17 +2,17 @@
 
 ## Overview
 
-- Overall progress is 38 of 73 tasks completed.
+- Overall progress is 39 of 73 tasks completed.
 - Current phase is Phase 7 — Advanced Features.
-- Latest completed roadmap task is TASK-068 — Customer profiles and conversation history.
+- Latest completed roadmap task is TASK-069 — Knowledge-base management.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-035 through TASK-040, and TASK-066 through TASK-068 |
+| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-035 through TASK-040, and TASK-066 through TASK-069 |
 | In progress | None |
-| Not started | TASK-041 through TASK-065 and TASK-069 through TASK-073 |
+| Not started | TASK-041 through TASK-065 and TASK-070 through TASK-073 |
 | Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, and TASK-034 |
 | Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary) |
 
@@ -21,6 +21,14 @@ The [commercial delivery plan](commercial-delivery-plan.md) covers TASK-041 thro
 TASK-066 through TASK-068 add multilingual replies, conversation summaries, and customer profiles to the staff workflow. TASK-069 through TASK-073 cover knowledge-base management, PDF/DOCX ingestion, semantic retrieval, customer satisfaction feedback, and conditional carrier tracking. The commercial delivery plan documents the associated release gates.
 
 Historical task entries reflect their recorded verification dates. The current TASK-001 state and any later resolution are recorded in its latest follow-up section below.
+
+## TASK-069 — Knowledge-base management
+
+[TASK-069](TASK-069.md) is **Completed**. Authorized managers can upload, list and search documents, inspect passages, preview chatbot-approved sources, and change publication. Withdrawal removes a source from future retrieval and stops publication of an in-flight draft that depended on it.
+
+The database-free suite passed 835 tests and isolated PostgreSQL 17.12 passed 496 tests. A final focused PostgreSQL rerun passed 69 tests after management pagination was ordered explicitly. Ruff, Django checks, migration drift, and Git whitespace checks passed. On Node 24.22.3, lint, formatting, types, 115 frontend tests and the production build passed. Chrome verified upload, plain-text passage inspection and revision-protected publication with synthetic API responses. The initial frontend test used a click with a synthetic file list that did not satisfy browser form validation. The test now simulates submission and Chrome verifies native form behavior.
+
+Same-session review checked permission enforcement, old API responses, search scope, and draft revalidation. The chatbot preview is authenticated staff functionality.
 
 ## TASK-068 — Customer profiles and conversation history
 
@@ -822,4 +830,4 @@ ESLint 9.39.5 currently emits npm's deprecation warning. The installed Next.js R
 
 ## Next planned task
 
-TASK-069 is the next Not Started task in the displayed roadmap order.
+TASK-070 is the next Not Started task in the displayed roadmap order.

@@ -15,6 +15,7 @@ CHANGE_DRAFT_RESPONSE = "support.change_draftresponse"
 REVIEW_DRAFT_RESPONSE = "support.review_draftresponse"
 VIEW_KNOWLEDGE_DOCUMENT = "support.view_knowledgedocument"
 ADD_KNOWLEDGE_DOCUMENT = "support.add_knowledgedocument"
+CHANGE_KNOWLEDGE_DOCUMENT = "support.change_knowledgedocument"
 VIEW_CONVERSATION_SUMMARY = "support.view_conversationsummary"
 CHANGE_CONVERSATION_SUMMARY = "support.change_conversationsummary"
 VIEW_CONVERSATION_SUMMARY_PERMISSIONS = (
@@ -62,6 +63,7 @@ SUPPORT_MANAGER_PERMISSIONS = (
     REVIEW_DRAFT_RESPONSE,
     VIEW_KNOWLEDGE_DOCUMENT,
     ADD_KNOWLEDGE_DOCUMENT,
+    CHANGE_KNOWLEDGE_DOCUMENT,
 )
 SUPPORT_GROUP_PERMISSIONS = {
     SUPPORT_AGENT_GROUP: SUPPORT_PERMISSIONS,

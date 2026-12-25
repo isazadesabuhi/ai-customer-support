@@ -264,6 +264,7 @@ def test_analysis_worker_and_human_review(
         ("empty_match", None, False),
         ("revoked_during", "internal", True),
         ("deleted_during", "internal", True),
+        ("withdrawn_during", "internal", True),
         ("disallowed_during", "internal", True),
         ("late", "worker_timeout", True),
         ("lease_expires_during_empty_search", "worker_timeout", False),
@@ -393,6 +394,10 @@ def test_worker_uses_and_revalidates_approved_policy(
                 group.permissions.remove(permission)
             elif scenario == "deleted_during":
                 approved.delete()
+            elif scenario == "withdrawn_during":
+                type(approved).objects.filter(pk=approved.pk).update(
+                    publication="withdrawn"
+                )
             elif scenario == "disallowed_during":
                 monkeypatch.delenv("AI_DRAFT_KNOWLEDGE_DOCUMENT_IDS")
             elif scenario == "late":

@@ -79,6 +79,8 @@ Each support operation requires an active user in a support group or an active s
 | `POST .../drafts/{draft_id}/review/` | The draft read grants plus `support.review_draftresponse` |
 | `GET /api/knowledge-documents/` | Support Manager or superuser with `support.view_knowledgedocument` |
 | `POST /api/knowledge-documents/` | Support Manager or superuser with `support.add_knowledgedocument` |
+| `GET /api/knowledge-documents/{id}/` and `GET /api/knowledge-documents/{id}/passages/` | Support Manager or superuser with `support.view_knowledgedocument` |
+| `PATCH /api/knowledge-documents/{id}/` | Support Manager or superuser with document read and `support.change_knowledgedocument` grants |
 
 ## Shared conventions
 
@@ -104,11 +106,15 @@ The first successful upload returns HTTP 201 and a metadata object with `id`, `f
 
 `GET /api/knowledge-documents/` returns the standard paginated list of metadata, ordered by descending creation time and then descending UUID. Text, the content digest, and uploader identity stay internal. Support Managers and superusers use the existing single-workspace access boundary.
 
+The staff knowledge workspace is at `/knowledge`. Use `GET /api/knowledge-documents/?management=1` or `GET /api/knowledge-documents/{id}/` for management metadata. It adds `publication`, `updated_at`, `passage_count` and `index_status` (`ready` or `unsearchable`). The paginated `GET /api/knowledge-documents/{id}/passages/` returns zero-based `position` and plain `text`.
+
+PATCH the detail with `publication` and `expected_updated_at` under session CSRF. Set `internal`, `chatbot_approved`, or `withdrawn`. Newly uploaded and existing documents start internal. The server returns `409 stale_document` if a newer publication revision exists. Withdrawn documents are retained for private inspection and omitted from future search.
+
 On an existing installation, run `python manage.py migrate` followed by `python manage.py provision_support_roles` to install the table and synchronize Manager permissions.
 
 ## Search knowledge documents
 
-`POST /api/knowledge-documents/search/` accepts JSON such as `{"query":"refund policy"}`. Use a support manager session with `support.view_knowledgedocument` or a superuser session, and send the usual CSRF header. The query accepts 1–500 characters and must contain a word. Invalid input returns 400.
+`POST /api/knowledge-documents/search/` accepts JSON such as `{"query":"refund policy"}`. Use a support manager session with `support.view_knowledgedocument` or a superuser session, and send the usual CSRF header. The query accepts 1–500 characters and must contain a word. Optional `scope` defaults to `active` and can be set to `chatbot_approved` for the authenticated preview. Invalid input returns 400.
 
 `results` contains up to five matching passages with `document_id`, `filename`, zero-based `position`, original `text`, and cosine `score`. An empty result list means no terms matched. The PostgreSQL GIN index selects passages sharing a case-folded word with the query. Results rank by cosine similarity of word counts, then ascending document UUID and position. This is lexical search within the single staff workspace. A synonym with no shared words can produce no match.
 

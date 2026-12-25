@@ -151,6 +151,21 @@ def test_postmark_mailbox_credentials_and_receipts_are_scoped(companies):
         assert not AnalysisJob.objects.exists()
 
 
+def test_automation_settings_and_audit_are_workspace_scoped(companies):
+    from support.models import AutomationAudit
+
+    url = reverse("support:automation-settings")
+    alpha, _, _, headers = companies[ALPHA]
+    beta, _, _, _ = companies[BETA]
+    defaults = alpha.get(url).json()
+    change = {**defaults, "analyze_inbound": False}
+    assert alpha.patch(url, change, format="json", **headers).status_code == 200
+    assert alpha.get(url).json()["analyze_inbound"] is False
+    assert beta.get(url).json() == defaults
+    assert AutomationAudit.objects.using("default").count() == 1
+    assert not AutomationAudit.objects.using("workspace_beta").exists()
+
+
 def test_customer_directory_and_profile_are_scoped(companies):
     alpha, alpha_conversation, _, _ = companies[ALPHA]
     beta, _, _, beta_csrf = companies[BETA]

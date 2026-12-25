@@ -283,9 +283,15 @@ export function AiAnalysisPanel({
       <h4 className="font-semibold text-slate-900">AI analysis</h4>
       {phase === 'idle' && skipReason && (
         <p role="status" className="mt-2 text-sm">
-          {skipReason === 'quota'
-            ? 'Automatic analysis reached its quota. Try manually when capacity is available.'
-            : 'Automatic analysis was unavailable. You can try analyzing manually.'}
+          {
+            {
+              quota:
+                'Automatic analysis reached its quota. Try manually when capacity is available.',
+              unavailable: 'Automatic analysis was unavailable. You can try analyzing manually.',
+              policy:
+                'Automatic analysis is disabled by workspace settings. You can analyze manually.',
+            }[skipReason]
+          }
         </p>
       )}
       {(phase === 'idle' || canRetryJob || (phase === 'error' && !pollingJobId)) && (

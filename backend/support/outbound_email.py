@@ -7,6 +7,11 @@ from django.utils import timezone
 
 from config.workspace import workspace_atomic
 
+from .automation_rules import (
+    approval_allows_send,
+    current_policy,
+    record_blocked_delivery,
+)
 from .channels import ChannelConflict, queue_channel_reply
 from .inbound_email import InvalidMailbox, RecipientMismatch, normalize_email
 from .models import (
@@ -26,10 +31,19 @@ MAX_ATTEMPTS = 3
 SEND_LEASE = timedelta(minutes=5)
 
 
+class ApprovalRequired(ChannelConflict):
+    pass
+
+
 @workspace_atomic
 def queue_email_reply(draft, actor):
-    existing = EmailDelivery.objects.select_related("event").filter(draft=draft).first()
-    if existing is not None:
+    existing = (
+        EmailDelivery.objects.select_for_update(of=("self",))
+        .select_related("event")
+        .filter(draft=draft)
+        .first()
+    )
+    if existing is not None and not existing.approval_blocked:
         return existing, False
     thread = draft.message.conversation
     if (
@@ -50,6 +64,19 @@ def queue_email_reply(draft, actor):
     )
     if source is None or not source.sender_address or mailbox is None:
         raise ChannelConflict("Email replies are unavailable for this message.")
+    if not approval_allows_send(current_policy(), draft, actor.pk):
+        raise ApprovalRequired("A different support user must send the reply.")
+    if existing is not None:
+        if existing.sender != mailbox.outbound_sender:
+            raise ChannelConflict("The configured sender changed.")
+        existing.requested_by = actor
+        existing.approval_blocked = False
+        existing.next_attempt_at = timezone.now()
+        existing.save(
+            update_fields=["requested_by", "approval_blocked", "next_attempt_at"]
+        )
+        _set_status(existing, DeliveryStatus.QUEUED)
+        return existing, True
     recipient = normalize_email(source.sender_address)
     if recipient in {mailbox.outbound_sender, mailbox.recipient}:
         raise ChannelConflict("Email replies to the mailbox are prohibited.")
@@ -78,7 +105,7 @@ def queue_email_reply(draft, actor):
     ), True
 
 
-def describe_delivery(draft):
+def describe_delivery(draft, actor):
     delivery = EmailDelivery.objects.select_related("event").filter(draft=draft).first()
     thread = draft.message.conversation
     available = (
@@ -96,10 +123,11 @@ def describe_delivery(draft):
         .exclude(outbound_sender="")
         .exists()
     )
-    return {
-        "status": delivery.event.delivery_status if delivery else None,
-        "available": available and delivery is None,
-    }
+    if delivery and not delivery.approval_blocked:
+        return {"status": delivery.event.delivery_status, "available": False}
+    if available and not approval_allows_send(current_policy(), draft, actor.pk):
+        return {"status": "approval_required", "available": False}
+    return {"status": "approval_required" if delivery else None, "available": available}
 
 
 def _set_status(delivery, status):
@@ -213,6 +241,21 @@ def _finish(delivery_id, status, provider_id):
     _set_status(delivery, status)
 
 
+@workspace_atomic
+def _block_by_approval(delivery_id, policy):
+    delivery = EmailDelivery.objects.select_for_update(of=("self",)).get(pk=delivery_id)
+    if delivery.event.delivery_status not in {
+        DeliveryStatus.SENDING,
+        DeliveryStatus.UNCERTAIN,
+    }:
+        return
+    delivery.approval_blocked = True
+    delivery.attempts -= 1
+    delivery.save(update_fields=["approval_blocked", "attempts"])
+    _set_status(delivery, DeliveryStatus.FAILED)
+    record_blocked_delivery(policy, delivery)
+
+
 def process_next_email(*, client=None):
     token = getenv("POSTMARK_SERVER_TOKEN", "").strip()
     if not token:
@@ -220,6 +263,10 @@ def process_next_email(*, client=None):
     delivery, recovered = _claim(timezone.now())
     if delivery is None:
         return recovered
+    policy = current_policy()
+    if not approval_allows_send(policy, delivery.draft, delivery.requested_by_id):
+        _block_by_approval(delivery.pk, policy)
+        return True
     current_mailbox = EmailMailbox.objects.filter(
         recipient=delivery.event.channel_account,
         outbound_sender=delivery.sender,

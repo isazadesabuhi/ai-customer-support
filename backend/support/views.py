@@ -48,6 +48,12 @@ from .analysis_limits import (
     AnalysisLimitConfigurationError,
     AnalysisLimitExceeded,
 )
+from .automation_rules import (
+    PolicyConflict,
+    current_policy,
+    policy_settings,
+    update_policy,
+)
 from .channels import ChannelConflict
 from .conversation_summaries import (
     enqueue_conversation_summary,
@@ -77,11 +83,12 @@ from .models import (
     KnowledgePassage,
     Message,
 )
-from .outbound_email import describe_delivery, queue_email_reply
+from .outbound_email import ApprovalRequired, describe_delivery, queue_email_reply
 from .pagination import SupportPagination
 from .permissions import HasSupportManagerPermissions, HasSupportPermissions
 from .serializers import (
     AnalysisJobSerializer,
+    AutomationSettingsSerializer,
     ConversationCreateSerializer,
     ConversationQuerySerializer,
     ConversationSerializer,
@@ -372,6 +379,29 @@ class CustomerConversationsView(SupportAPIView, generics.ListAPIView):
         customer = generics.get_object_or_404(Customer, pk=self.kwargs["pk"])
         self.check_object_permissions(self.request, customer)
         return customer.conversations.select_related("customer")
+
+
+class AutomationSettingsView(SupportAPIView):
+    permission_classes = (HasSupportManagerPermissions,)
+    grants = (VIEW_CONVERSATION, CHANGE_CONVERSATION, REVIEW_DRAFT_RESPONSE)
+    support_permissions = {"GET": grants, "PATCH": grants}
+    serializer_class = AutomationSettingsSerializer
+
+    def get(self, request):
+        return Response(policy_settings(current_policy()))
+
+    def patch(self, request):
+        inputs = self.get_serializer(data=request.data)
+        inputs.is_valid(raise_exception=True)
+        try:
+            return Response(update_policy(request.user, **inputs.validated_data))
+        except PolicyConflict:
+            return Response(
+                {"detail": "Automation settings changed. Reload them before saving."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        except InvalidAssignee as error:
+            raise ValidationError({"route_assignee": [str(error)]}) from None
 
 
 class ConversationDetailView(SupportAPIView, generics.RetrieveAPIView):
@@ -707,7 +737,9 @@ class MessageDraftSendView(DraftTargetAPIView):
 
     def get(self, request, conversation_id, message_id, draft_id):
         return Response(
-            describe_delivery(self.get_draft(conversation_id, message_id, draft_id))
+            describe_delivery(
+                self.get_draft(conversation_id, message_id, draft_id), request.user
+            )
         )
 
     @workspace_atomic
@@ -717,6 +749,8 @@ class MessageDraftSendView(DraftTargetAPIView):
         draft = self.get_draft(conversation_id, message_id, draft_id, for_update=True)
         try:
             delivery, created = queue_email_reply(draft, request.user)
+        except ApprovalRequired as error:
+            raise DraftConflict(str(error)) from None
         except (ChannelConflict, ValueError):
             raise DraftConflict(
                 "An approved draft and an enabled email mailbox are required."

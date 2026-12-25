@@ -138,6 +138,7 @@ class AIWorkflow:
         *,
         history: ConversationHistory = (),
         on_stage: StageObserver | None = None,
+        include_draft: bool = True,
     ) -> AIWorkflowResult:
         if not isinstance(request, DraftGenerationRequest):
             raise AIWorkflowError(WorkflowStage.REQUEST, WorkflowFailure.INVALID_INPUT)
@@ -163,6 +164,14 @@ class AIWorkflow:
             request.customer_message,
             **options,
         )
+        if not include_draft:
+            return AIWorkflowResult(
+                classification=classification,
+                sentiment_urgency=sentiment_urgency,
+                draft_metadata=None,
+                safety=None,
+                draft=None,
+            )
         candidate = _run_stage(
             on_stage,
             WorkflowStage.DRAFT_GENERATION,

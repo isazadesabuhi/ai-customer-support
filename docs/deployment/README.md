@@ -204,6 +204,8 @@ Staff queue a reply with **Send email reply** after draft approval. A reply is m
 
 To opt a mailbox into automatic analysis, run `python manage.py configure_inbound_analysis --recipient <address> --actor-id <support-user-id>` with standalone workspace settings. Choose a designated active support account with analysis permission. The same command with `--disable` stops automatic admission and invalidates queued work that has yet to complete. Automatic requests use the workspace and account quotas. Staff can still read messages when analysis is unavailable and initiate analysis manually where permitted.
 
+Support managers can open **Automation settings** in the workspace to control automatic analysis and drafting, category-based routing, escalation, and separate draft approval and sending. Routing only assigns unassigned open or pending tickets. Escalation keeps existing staff escalations. If the approval rule changes before dispatch, a blocked email can be queued again by a different authorized sender. The workspace database records changes and decisions in `support_automationaudit` and ticket actions in `support_ticketevent`.
+
 ## Deployment prerequisites and limitations
 
 - TASK-001's Node.js 24 runtime is exercised by hosted CI. Its outstanding

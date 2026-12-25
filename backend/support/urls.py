@@ -3,6 +3,7 @@ from django.urls import path
 from .email_webhooks import postmark_delivery, postmark_inbound
 from .views import (
     AnalysisJobView,
+    AutomationSettingsView,
     ConversationDetailView,
     ConversationListView,
     ConversationMessagesView,
@@ -28,6 +29,11 @@ app_name = "support"
 
 # DRF validates UUID lookups after permission checks and returns JSON 404s.
 urlpatterns = [
+    path(
+        "automation/settings/",
+        AutomationSettingsView.as_view(),
+        name="automation-settings",
+    ),
     path("email/postmark/inbound/", postmark_inbound, name="postmark-inbound"),
     path("email/postmark/delivery/", postmark_delivery, name="postmark-delivery"),
     path("customers/", CustomerListView.as_view(), name="customer-list"),

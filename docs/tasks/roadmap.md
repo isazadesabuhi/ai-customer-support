@@ -98,7 +98,7 @@ The [TASK-012 through TASK-018 audit](progress.md#task-012-through-task-018-audi
 | [TASK-043](TASK-043.md) | Implement incoming email integration. | Completed |
 | [TASK-044](TASK-044.md) | Implement outgoing email delivery and delivery tracking. | Completed |
 | [TASK-045](TASK-045.md) | Automatically analyze incoming customer messages. | Completed |
-| TASK-046 | Implement configurable automation and human approval rules. | Not Started |
+| [TASK-046](TASK-046.md) | Implement configurable automation and human approval rules. | Completed |
 
 ## Phase 9 — Embeddable Chatbot
 

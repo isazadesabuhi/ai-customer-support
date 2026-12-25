@@ -127,6 +127,15 @@ def test_injected_stages_run_once_in_order(stage_doubles):
         result.draft = None
 
 
+def test_classification_only_skips_draft_generation_and_safety(stage_doubles):
+    stages, workflow = stage_doubles
+    result = workflow.run(DraftGenerationRequest(MESSAGE), include_draft=False)
+    assert stages.mock_calls == [call.classify(MESSAGE), call.analyze(MESSAGE)]
+    assert result.classification is stages.classify.return_value
+    assert result.sentiment_urgency is stages.analyze.return_value
+    assert result.draft is result.draft_metadata is result.safety is None
+
+
 def test_safety_observer_failure_is_typed_and_drops_candidate(stage_doubles):
     _, workflow = stage_doubles
 

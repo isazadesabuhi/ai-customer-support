@@ -13,6 +13,7 @@ from .analysis import InvalidAnalysisTarget
 from .analysis_jobs import enqueue_analysis
 from .analysis_limits import AnalysisLimitConfigurationError, AnalysisLimitExceeded
 from .automation_actor import can_analyze_automatically
+from .automation_rules import current_policy
 from .channels import ChannelConflict, accept_inbound_message
 from .models import (
     BODY_MAX_LENGTH,
@@ -214,6 +215,9 @@ def receive_inbound_email(mailbox, email):
 
 
 def _admit_automatic_analysis(event, message, actor):
+    if not current_policy().analyze_inbound:
+        event.automatic_analysis_skip = "policy"
+        return
     if not can_analyze_automatically(actor):
         event.automatic_analysis_skip = "unavailable"
         return

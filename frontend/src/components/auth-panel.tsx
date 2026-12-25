@@ -8,6 +8,7 @@ import { ConversationDetail } from '@/components/conversation-detail';
 import { SupportDashboard } from '@/components/support-dashboard';
 import { CustomerProfileView, CustomersDirectory } from '@/components/customer-profiles';
 import { KnowledgeManager } from '@/components/knowledge-manager';
+import { AutomationSettingsPanel } from '@/components/automation-settings';
 
 type AuthPanelProps = {
   conversationId?: string;
@@ -15,6 +16,7 @@ type AuthPanelProps = {
   customers?: boolean;
   customerId?: string;
   knowledge?: boolean;
+  automation?: boolean;
 };
 
 function canViewDashboard(user: CurrentUser) {
@@ -33,12 +35,24 @@ function canViewKnowledge(user: CurrentUser) {
   );
 }
 
+function canManageAutomation(user: CurrentUser) {
+  return (
+    (user.role === 'support_manager' || user.role === 'superuser') &&
+    [
+      'support.view_conversation',
+      'support.change_conversation',
+      'support.review_draftresponse',
+    ].every((permission) => user.permissions.includes(permission))
+  );
+}
+
 export function AuthPanel({
   conversationId,
   dashboard = false,
   customers = false,
   customerId,
   knowledge = false,
+  automation = false,
 }: AuthPanelProps) {
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
@@ -234,6 +248,7 @@ export function AuthPanel({
         )}
         {user &&
           !knowledge &&
+          !automation &&
           !customers &&
           !dashboard &&
           !conversationId &&
@@ -251,6 +266,14 @@ export function AuthPanel({
             href="/knowledge"
           >
             Knowledge base
+          </Link>
+        )}
+        {user && !automation && canManageAutomation(user) && (
+          <Link
+            className="mt-4 block w-fit font-medium text-teal-900 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            href="/automation"
+          >
+            Automation settings
           </Link>
         )}
         {user && !customers && user.permissions.includes('support.view_customer') && (
@@ -273,6 +296,14 @@ export function AuthPanel({
         ) : (
           <p className="mt-6 text-slate-700" role="alert">
             You do not have dashboard access.
+          </p>
+        )
+      ) : user && automation ? (
+        canManageAutomation(user) ? (
+          <AutomationSettingsPanel key={user.id} />
+        ) : (
+          <p className="mt-6 text-slate-700" role="alert">
+            You do not have automation settings access.
           </p>
         )
       ) : user && knowledge ? (

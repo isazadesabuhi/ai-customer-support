@@ -27,6 +27,7 @@ from .analysis import (
 from .analysis_limits import reserve_analysis_quota
 from .analysis_usage import record_stage_execution
 from .automation_actor import automatic_actor_is_current
+from .automation_rules import apply_analysis_rules, current_policy
 from .draft_knowledge import draft_evidence_still_eligible, retrieve_draft_evidence
 from .models import AIAnalysis, AnalysisJob, AnalysisJobStatus, Message, MessageSender
 
@@ -69,7 +70,9 @@ def _lock_live_job(job_id: UUID) -> AnalysisJob | None:
     )
     if job is None or _expire_if_due(job, timezone.now()):
         return None
-    if job.automatic and not automatic_actor_is_current(job):
+    if job.automatic and not (
+        automatic_actor_is_current(job) and current_policy().analyze_inbound
+    ):
         _fail_job(job, "configuration", timezone.now())
         return None
     return job
@@ -186,7 +189,12 @@ def _process_claimed_job(job: AnalysisJob) -> bool:
         with workspace_atomic():
             if _lock_live_job(job.pk) is None:
                 return True
-        evidence = retrieve_draft_evidence(snapshot.content, job.requested_by_id)
+        include_draft = not job.automatic or current_policy().draft_automatically
+        evidence = (
+            retrieve_draft_evidence(snapshot.content, job.requested_by_id)
+            if include_draft
+            else ()
+        )
         with workspace_atomic():
             if _lock_live_job(job.pk) is None:
                 return True
@@ -195,6 +203,7 @@ def _process_claimed_job(job: AnalysisJob) -> bool:
             on_stage=partial(_observe_stage, job.pk),
             evidence=evidence,
             requested_language=job.requested_language,
+            **({"include_draft": False} if not include_draft else {}),
         )
         with workspace_atomic():
             current = Message.objects.select_for_update().get(
@@ -203,7 +212,14 @@ def _process_claimed_job(job: AnalysisJob) -> bool:
             running = _lock_live_job(job.pk)
             if running is None:
                 return True
-            if evidence:
+            policy = current_policy() if running.automatic else None
+            if policy is not None and not policy.analyze_inbound:
+                _fail_job(running, "configuration", timezone.now())
+                return True
+            save_draft = include_draft and (
+                policy is None or policy.draft_automatically
+            )
+            if evidence and save_draft:
                 eligible = draft_evidence_still_eligible(
                     evidence, running.requested_by_id
                 )
@@ -214,8 +230,14 @@ def _process_claimed_job(job: AnalysisJob) -> bool:
                     _fail_job(running, "internal", now)
                     return True
             result = save_message_analysis(
-                snapshot, current, inferred, evidence=evidence
+                snapshot,
+                current,
+                inferred,
+                evidence=evidence,
+                include_draft=save_draft,
             )
+            if policy is not None:
+                apply_analysis_rules(policy, running, result)
             running.analysis = result.analysis
             running.draft = result.draft
             running.status = AnalysisJobStatus.SUCCEEDED

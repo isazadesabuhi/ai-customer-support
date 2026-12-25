@@ -39,7 +39,7 @@ export type ConversationMessage = {
   automatic_analysis?: AutomaticAnalysis;
 };
 
-export type AutomaticAnalysis = { job_id: string } | { reason: 'quota' | 'unavailable' };
+export type AutomaticAnalysis = { job_id: string } | { reason: 'quota' | 'unavailable' | 'policy' };
 
 export type MessagePage = {
   count: number;
@@ -168,7 +168,7 @@ function validateMessage(value: unknown): ConversationMessage {
       automaticAnalysis = { job_id: meta.job_id };
     } else if (
       meta.job_id === undefined &&
-      (meta.reason === 'quota' || meta.reason === 'unavailable')
+      (meta.reason === 'quota' || meta.reason === 'unavailable' || meta.reason === 'policy')
     ) {
       automaticAnalysis = { reason: meta.reason };
     } else throw invalidResponse();

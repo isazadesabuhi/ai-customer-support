@@ -17,7 +17,8 @@
 }
 button,
 textarea,
-input {
+input,
+select {
   font: inherit;
 }
 button {
@@ -39,14 +40,14 @@ button:disabled {
 }
 .launcher,
 button[type='submit'] {
-  color: #fff;
-  background: #174e55;
+  color: var(--chat-accent-text, #fff);
+  background: var(--chat-accent, #174e55);
 }
 section {
   position: absolute;
   inset: auto 0 calc(100% + 0.5rem) auto;
-  display: grid;
-  grid-template-rows: auto minmax(3rem, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: 0.65rem;
   inline-size: min(24rem, calc(100vw - 1.5rem));
   max-block-size: min(36rem, calc(100dvh - 5rem));
@@ -98,7 +99,8 @@ form {
   gap: 0.4rem;
 }
 textarea,
-input {
+input,
+select {
   inline-size: 100%;
   min-block-size: 2.75rem;
   border: 1px solid #698386;

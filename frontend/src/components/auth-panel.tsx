@@ -9,6 +9,7 @@ import { SupportDashboard } from '@/components/support-dashboard';
 import { CustomerProfileView, CustomersDirectory } from '@/components/customer-profiles';
 import { KnowledgeManager } from '@/components/knowledge-manager';
 import { AutomationSettingsPanel } from '@/components/automation-settings';
+import { ChatWidgetSettings } from '@/components/chat-widget-settings';
 
 type AuthPanelProps = {
   conversationId?: string;
@@ -17,6 +18,7 @@ type AuthPanelProps = {
   customerId?: string;
   knowledge?: boolean;
   automation?: boolean;
+  chatbot?: boolean;
 };
 
 function canViewDashboard(user: CurrentUser) {
@@ -46,6 +48,15 @@ function canManageAutomation(user: CurrentUser) {
   );
 }
 
+function canManageChatbot(user: CurrentUser) {
+  return (
+    (user.role === 'support_manager' || user.role === 'superuser') &&
+    ['support.view_conversation', 'support.change_conversation'].every((permission) =>
+      user.permissions.includes(permission),
+    )
+  );
+}
+
 export function AuthPanel({
   conversationId,
   dashboard = false,
@@ -53,6 +64,7 @@ export function AuthPanel({
   customerId,
   knowledge = false,
   automation = false,
+  chatbot = false,
 }: AuthPanelProps) {
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
@@ -249,6 +261,7 @@ export function AuthPanel({
         {user &&
           !knowledge &&
           !automation &&
+          !chatbot &&
           !customers &&
           !dashboard &&
           !conversationId &&
@@ -276,6 +289,14 @@ export function AuthPanel({
             Automation settings
           </Link>
         )}
+        {user && !chatbot && canManageChatbot(user) && (
+          <Link
+            className="mt-4 block w-fit font-medium text-teal-900 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            href="/chat-settings"
+          >
+            Chatbot settings
+          </Link>
+        )}
         {user && !customers && user.permissions.includes('support.view_customer') && (
           <Link
             className="mt-4 ml-0 block w-fit font-medium text-teal-900 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
@@ -296,6 +317,14 @@ export function AuthPanel({
         ) : (
           <p className="mt-6 text-slate-700" role="alert">
             You do not have dashboard access.
+          </p>
+        )
+      ) : user && chatbot ? (
+        canManageChatbot(user) ? (
+          <ChatWidgetSettings key={user.id} />
+        ) : (
+          <p className="mt-6 text-slate-700" role="alert">
+            You do not have chatbot settings access.
           </p>
         )
       ) : user && automation ? (

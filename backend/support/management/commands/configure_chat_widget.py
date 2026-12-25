@@ -1,11 +1,9 @@
 from uuid import UUID
 
-from django.conf import settings
-from django.core.exceptions import ImproperlyConfigured
 from django.core.management.base import BaseCommand, CommandError
 
-from config.browser import frontend_origins
 from config.workspace import shared_workspace_mode, workspace_atomic
+from support.chat_settings import normalize_widget_origins
 from support.models import ChatWidget
 
 
@@ -21,20 +19,10 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         if shared_workspace_mode():
             raise CommandError("Use the standalone workspace settings.")
-        values = options["origin"]
-        if len(values) > 20 or any(
-            "," in value or len(value) > 254 for value in values
-        ):
-            raise CommandError("Supply up to 20 explicit origins.")
         try:
-            origins = frontend_origins(
-                ",".join(values),
-                local_development=getattr(settings, "DJANGO_ENV", "") == "development",
-            )
-        except ImproperlyConfigured:
-            raise CommandError(
-                "Use explicit HTTPS origins or a local development origin."
-            ) from None
+            origins = normalize_widget_origins(options["origin"])
+        except ValueError as error:
+            raise CommandError(str(error)) from None
         if options["enable"] and not origins:
             raise CommandError("An enabled widget requires at least one origin.")
         if options["widget_id"]:
@@ -48,6 +36,7 @@ class Command(BaseCommand):
         else:
             widget = ChatWidget()
         widget.enabled = options["enable"]
-        widget.allowed_origins = list(dict.fromkeys(origins))
+        widget.allowed_origins = origins
+        widget.revision += 1
         widget.save()
         self.stdout.write(str(widget.pk))

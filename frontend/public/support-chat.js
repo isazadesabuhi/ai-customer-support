@@ -12,6 +12,49 @@
     return;
   const api = new URL(`/api/chat/v1/${widgetId.toLowerCase()}/`, assetUrl);
   const hostId = `support-chat-${widgetId.toLowerCase()}`;
+  const french = {
+    'Chat with support': 'Discuter avec le support',
+    'Support chat': 'Assistance par chat',
+    'Chat messages': 'Messages du chat',
+    Close: 'Fermer',
+    Connect: 'Se connecter',
+    'Refresh messages': 'Actualiser les messages',
+    'End chat': 'Terminer le chat',
+    Send: 'Envoyer',
+    'Retry send': 'Réessayer l’envoi',
+    'Verification code': 'Code de vérification',
+    Verify: 'Vérifier',
+    'Verify your identity': 'Vérifier votre identité',
+    'Chat reference': 'Référence du chat',
+    'Identity verified.': 'Identité vérifiée.',
+    'Message sent.': 'Message envoyé.',
+    'Chat ended.': 'Chat terminé.',
+    You: 'Vous',
+    Support: 'Assistance',
+    Language: 'Langue',
+    'During support hours': 'Pendant les heures d’assistance',
+    'Outside support hours': 'En dehors des heures d’assistance',
+    'Your chat session expired. Connect to start a new chat.':
+      'Votre session a expiré. Reconnectez-vous pour démarrer un nouveau chat.',
+    'Chat is unavailable on this site.': 'Le chat est indisponible sur ce site.',
+    'Chat has reached its limit. Try again later.':
+      'La limite du chat est atteinte. Réessayez plus tard.',
+    'This verification code is invalid or expired.':
+      'Ce code de vérification est invalide ou expiré.',
+    'The chat request could not be completed.': 'La demande de chat n’a pas abouti.',
+    'Messages could not be read. Refresh to try again.':
+      'Impossible de lire les messages. Actualisez pour réessayer.',
+    'Chat could not connect.': 'Impossible de connecter le chat.',
+    'Could not connect. Check your connection and try again.':
+      'Vérifiez votre connexion et réessayez.',
+    'Could not refresh messages.': 'Impossible d’actualiser les messages.',
+    'Could not end the session. Try again.': 'Impossible de terminer la session. Réessayez.',
+    'Send could not be confirmed. Retry to check the same message.':
+      'Envoi non confirmé. Réessayez pour vérifier le même message.',
+    'Could not verify your identity. Try again.':
+      'Impossible de vérifier votre identité. Réessayez.',
+    'Could not change language. Try again.': 'Impossible de changer la langue. Réessayez.',
+  };
 
   function mount() {
     if (document.getElementById(hostId)) return;
@@ -43,6 +86,11 @@
     const title = element('h2', 'Support chat', { id: 'chat-title' });
     const close = element('button', 'Close', { type: 'button' });
     top.append(title, close);
+    const welcome = element('p', '', { class: 'welcome' });
+    const office = element('p', '', { class: 'office' });
+    const languageLabel = element('label', 'Language', { for: 'chat-language' });
+    const languageSelect = element('select', '', { id: 'chat-language' });
+    languageLabel.hidden = languageSelect.hidden = true;
 
     const transcript = element('ol', '', {
       'aria-label': 'Chat messages',
@@ -80,7 +128,19 @@
       element('button', 'Verify', { type: 'submit' }),
     );
     verification.append(element('summary', 'Verify your identity'), reference, proofForm);
-    panel.append(top, transcript, status, actions, form, identity, verification);
+    panel.append(
+      top,
+      welcome,
+      office,
+      transcript,
+      status,
+      actions,
+      languageLabel,
+      languageSelect,
+      form,
+      identity,
+      verification,
+    );
     shadow.append(style, launch, panel);
 
     let token = '';
@@ -88,7 +148,58 @@
     let pending = null;
     let busy = false;
     let verified = false;
+    let language = 'en';
+    let config = {};
     const shownIds = new Set();
+    const t = (value) => (language === 'fr' ? (french[value] ?? value) : value);
+
+    function applyLanguage() {
+      host.lang = language;
+      launch.textContent = config.title || t('Chat with support');
+      title.textContent = config.title || t('Support chat');
+      close.textContent = t('Close');
+      transcript.setAttribute('aria-label', t('Chat messages'));
+      connect.textContent = t('Connect');
+      refresh.textContent = t('Refresh messages');
+      end.textContent = t('End chat');
+      languageLabel.textContent = t('Language');
+      languageSelect.value = language;
+      office.textContent = config.has_office_hours
+        ? t(config.office_open ? 'During support hours' : 'Outside support hours')
+        : '';
+      verification.querySelector('summary').textContent = t('Verify your identity');
+      proofForm.querySelector('label').textContent = t('Verification code');
+      proofForm.querySelector('button').textContent = t('Verify');
+      identity.textContent = verified ? t('Identity verified.') : '';
+    }
+
+    function applyConfig(value) {
+      if (!value || !Array.isArray(value.supported_languages)) return;
+      config = value;
+      languageSelect.replaceChildren();
+      for (const code of value.supported_languages) {
+        if (code === 'en' || code === 'fr') {
+          languageSelect.append(
+            element('option', code === 'fr' ? 'Français' : 'English', { value: code }),
+          );
+        }
+      }
+      languageLabel.hidden = languageSelect.hidden = languageSelect.options.length < 2;
+      language = value.default_language === 'fr' ? 'fr' : 'en';
+      welcome.textContent = typeof value.welcome_text === 'string' ? value.welcome_text : '';
+      if (/^#[0-9a-f]{6}$/i.test(value.accent_color)) {
+        const colors = value.accent_color
+          .slice(1)
+          .match(/../g)
+          .map((part) => parseInt(part, 16) / 255)
+          .map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4));
+        const luminance = 0.2126 * colors[0] + 0.7152 * colors[1] + 0.0722 * colors[2];
+        host.style.setProperty('--chat-accent', value.accent_color);
+        host.style.setProperty('--chat-accent-text', luminance > 0.179 ? '#000' : '#fff');
+      }
+      applyLanguage();
+      controls();
+    }
 
     function controls() {
       const connected = Boolean(token);
@@ -103,12 +214,13 @@
         text,
         send,
         proof,
+        languageSelect,
         ...proofForm.querySelectorAll('button'),
       ]) {
         control.disabled = busy;
       }
       text.readOnly = pending !== null;
-      send.textContent = pending ? 'Retry send' : 'Send';
+      send.textContent = t(pending ? 'Retry send' : 'Send');
     }
 
     function reset() {
@@ -161,7 +273,7 @@
       shownIds.add(message.id);
       const row = element('li');
       row.append(
-        element('strong', message.sender === 'customer' ? 'You' : 'Support'),
+        element('strong', t(message.sender === 'customer' ? 'You' : 'Support')),
         element('p', message.content),
       );
       transcript.append(row);
@@ -188,8 +300,9 @@
       try {
         await action();
       } catch (error) {
-        status.textContent =
-          error instanceof Error && error.name === 'Error' ? error.message : fallback;
+        status.textContent = t(
+          error instanceof Error && error.name === 'Error' ? error.message : fallback,
+        );
       } finally {
         busy = false;
         controls();
@@ -198,10 +311,14 @@
 
     function openSession() {
       return perform(async () => {
+        await configRequest;
         const result = await request('sessions/', 'POST', {});
         if (!/^[\w-]{43}$/.test(result?.token ?? '')) throw new Error('Chat could not connect.');
         token = result.token;
-        if (typeof result.id === 'string') reference.textContent = `Chat reference ${result.id}`;
+        if (result.language === 'en' || result.language === 'fr') language = result.language;
+        applyLanguage();
+        if (typeof result.id === 'string')
+          reference.textContent = `${t('Chat reference')} ${result.id}`;
         await loadHistory();
       }, 'Could not connect. Check your connection and try again.');
     }
@@ -230,6 +347,20 @@
       }
     });
     connect.addEventListener('click', openSession);
+    languageSelect.addEventListener('change', () => {
+      const selected = languageSelect.value;
+      if (!token) {
+        languageSelect.value = language;
+        return;
+      }
+      void perform(async () => {
+        const result = await request('session/', 'PATCH', { language: selected });
+        if (result.language === 'en' || result.language === 'fr') language = result.language;
+        applyLanguage();
+      }, 'Could not change language. Try again.').finally(() => {
+        languageSelect.value = language;
+      });
+    });
     refresh.addEventListener(
       'click',
       () => void perform(loadHistory, 'Could not refresh messages.'),
@@ -240,7 +371,7 @@
         void perform(async () => {
           await request('session/', 'DELETE');
           reset();
-          status.textContent = 'Chat ended.';
+          status.textContent = t('Chat ended.');
         }, 'Could not end the session. Try again.'),
     );
     form.addEventListener('submit', (event) => {
@@ -252,7 +383,7 @@
         appendMessage(message);
         pending = null;
         text.value = '';
-        status.textContent = 'Message sent.';
+        status.textContent = t('Message sent.');
       }, 'Send could not be confirmed. Retry to check the same message.');
     });
     proofForm.addEventListener('submit', (event) => {
@@ -262,10 +393,13 @@
         const result = await request('verify/', 'POST', { proof: proof.value.trim() });
         proof.value = '';
         verified = result?.verified === true;
-        if (verified) identity.textContent = 'Identity verified.';
+        if (verified) identity.textContent = t('Identity verified.');
       }, 'Could not verify your identity. Try again.');
     });
     controls();
+    const configRequest = request('config/')
+      .then(applyConfig)
+      .catch(() => {});
   }
 
   if (document.body) mount();

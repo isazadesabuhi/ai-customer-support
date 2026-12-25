@@ -1,5 +1,6 @@
 import math
 import uuid
+from datetime import time
 
 from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
@@ -482,6 +483,19 @@ class ChatWidget(models.Model):
     allowed_origins = models.JSONField(default=list)
     creation_day = models.DateField(null=True)
     sessions_created = models.PositiveIntegerField(default=0)
+    revision = models.PositiveIntegerField(default=0)
+    title = models.CharField(max_length=60, blank=True)
+    welcome_text = models.CharField(max_length=300, blank=True)
+    accent_color = models.CharField(max_length=7, default="#174e55")
+    default_language = models.CharField(
+        max_length=2, choices=[("en", "English"), ("fr", "French")], default="en"
+    )
+    supported_languages = models.JSONField(default=list)
+    office_timezone = models.CharField(max_length=64, default="UTC")
+    office_days = models.JSONField(default=list)
+    office_start = models.TimeField(default=time(9))
+    office_end = models.TimeField(default=time(17))
+    handoff_enabled = models.BooleanField(default=True)
 
 
 class ChatSession(models.Model):
@@ -496,6 +510,7 @@ class ChatSession(models.Model):
     expires_at = models.DateTimeField(db_index=True)
     revoked_at = models.DateTimeField(null=True)
     messages_accepted = models.PositiveSmallIntegerField(default=0)
+    language = models.CharField(max_length=2, blank=True)
     verified_link = models.ForeignKey(
         CustomerAccountLink, on_delete=models.SET_NULL, null=True, related_name="+"
     )

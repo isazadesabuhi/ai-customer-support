@@ -189,6 +189,10 @@ From `backend/`, run the observability tests and the PostgreSQL snapshot aggrega
 
 These tests cover JSON event allowlisting, request ID generation and propagation, safe health responses, the operator snapshot, and provider retry/failure events. The PostgreSQL test verifies aggregate job/stage/quota values and that token usage reported as zero is distinct from missing usage. Tests make no provider calls. The `monitoring_snapshot` command itself requires an available database.
 
+## Support dashboard tests
+
+Run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_dashboard.py` from `backend/` to verify the UTC window, PostgreSQL duration aggregates, record privacy, permissions, and sanitized failures. From `frontend/`, run `npm run test:run -- src/components/support-dashboard.test.tsx` to exercise the staff session gate, missing data, retries, and validation of dashboard responses.
+
 ## Knowledge document ingestion
 
 From `backend/`, run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_knowledge_documents.py` against isolated PostgreSQL. The tests cover real sessions and CSRF, Manager permissions and revocation, validation and size limits, metadata pagination, retries, competing inserts, and rollback. The database-free ingestion and browser-security suites check bounded reads, truncated uploads, and trusted-origin preflight. Use synthetic documents for local verification.

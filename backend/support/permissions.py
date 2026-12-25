@@ -1,6 +1,6 @@
 from accounts.permissions import HasSupportRole
 
-KNOWLEDGE_ROLES = frozenset({"support_manager", "superuser"})
+MANAGER_ROLES = frozenset({"support_manager", "superuser"})
 
 
 class HasSupportPermissions(HasSupportRole):
@@ -27,9 +27,9 @@ class HasSupportPermissions(HasSupportRole):
         )
 
 
-class HasKnowledgeDocumentPermissions(HasSupportPermissions):
+class HasSupportManagerPermissions(HasSupportPermissions):
     def has_permission(self, request, view):
         return (
             super().has_permission(request, view)
-            and request.support_role in KNOWLEDGE_ROLES
+            and request.support_role in MANAGER_ROLES
         )

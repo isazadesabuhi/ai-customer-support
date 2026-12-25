@@ -1,5 +1,6 @@
 from django.urls import path
 
+from .email_webhooks import postmark_inbound
 from .views import (
     AnalysisJobView,
     ConversationDetailView,
@@ -26,6 +27,7 @@ app_name = "support"
 
 # DRF validates UUID lookups after permission checks and returns JSON 404s.
 urlpatterns = [
+    path("email/postmark/inbound/", postmark_inbound, name="postmark-inbound"),
     path("customers/", CustomerListView.as_view(), name="customer-list"),
     path("customers/<str:pk>/", CustomerDetailView.as_view(), name="customer-detail"),
     path(

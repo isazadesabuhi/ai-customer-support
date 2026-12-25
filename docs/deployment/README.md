@@ -190,6 +190,14 @@ unavailable. Neither endpoint verifies the worker or LLM provider. Structured
 logs contain allowlisted operational fields; configure access controls and
 retention in the deployment log sink. See [observability](../architecture/observability.md).
 
+## Postmark inbound email
+
+For each standalone workspace, provision its original receiving address with `python manage.py configure_postmark_mailbox --recipient <address>`. Supply `POSTMARK_WEBHOOK_SECRET` from the deployment secret manager for the command invocation. Run the same command to rotate the secret or add `--disable` to stop accepting events. Use the actual address Postmark supplies in `OriginalRecipient`, which can be a forwarding destination.
+
+Point Postmark at the workspace HTTPS host and `/api/email/postmark/inbound/`. The normalized mailbox address is the Basic authentication username. Percent-encode the credentials when entering the webhook URL in Postmark. Redact the URL's user information and Authorization header from request logs. Allow JSON requests up to 1 MiB at the proxy and forward the Authorization header. [Postmark webhook authentication](https://postmarkapp.com/developer/webhooks/webhooks-overview)
+
+The inbox retains plain text up to the message limit. HTML and attachments are omitted. Automatic messages and mail from configured receiving addresses are ignored. [Postmark inbound event format](https://postmarkapp.com/developer/webhooks/inbound-webhook)
+
 ## Deployment prerequisites and limitations
 
 - TASK-001's Node.js 24 runtime is exercised by hosted CI. Its outstanding

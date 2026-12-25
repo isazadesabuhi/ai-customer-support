@@ -7,6 +7,9 @@ The `support` Django app owns the records that make up a support conversation, f
 ```mermaid
 erDiagram
     CUSTOMER ||--o{ CONVERSATION : opens
+    CUSTOMER ||--o| CUSTOMER_ACCOUNT_LINK : has
+    DJANGO_USER ||--o| CUSTOMER_ACCOUNT_LINK : authenticates
+    CUSTOMER ||--o{ SUPPORT_ORDER : owns
     CONVERSATION ||--o{ MESSAGE : contains
     MESSAGE ||--o| AI_ANALYSIS : has
     MESSAGE ||--o{ DRAFT_RESPONSE : generates
@@ -35,6 +38,12 @@ customer = Customer(name="Example Customer", email=" Example@Example.Test ")
 customer.full_clean()
 customer.save()
 ```
+
+## Verified customer lookup
+
+`CustomerAccountLink` is one-to-one with both the Django account and the Customer. It defaults to inactive. An authorized operator activates it only after confirming the account belongs to the customer through an authoritative source. Deleting either side removes the link. Setting `is_active=False` revokes lookup access.
+
+`SupportOrder` stores a customer reference, an order reference, the source status, and a timezone-aware `status_as_of`. PostgreSQL enforces a unique order reference per customer and checks the reference format and status. An order protects its customer from deletion. The query service returns the reference, status and source timestamp for the authenticated owner. It does not derive tracking, refund or delivery estimates from those fields. See the [verified lookup contract](authentication.md#verified-customer-lookup).
 
 ## Conversation
 

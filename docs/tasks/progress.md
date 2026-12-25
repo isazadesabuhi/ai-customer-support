@@ -12,8 +12,8 @@
 | --- | --- |
 | Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, and TASK-035 through TASK-037 |
 | In progress | None |
-| Not started | TASK-038 through TASK-073 |
-| Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, and TASK-034 |
+| Not started | TASK-039 through TASK-073 |
+| Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, TASK-034, and TASK-038 |
 | Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary) |
 
 The [commercial delivery plan](commercial-delivery-plan.md) covers TASK-041 through TASK-065 across customer communication, the embeddable chatbot, business integrations, and commercial launch. All 25 tasks remain Not Started.
@@ -21,6 +21,21 @@ The [commercial delivery plan](commercial-delivery-plan.md) covers TASK-041 thro
 Support and chatbot gap review: TASK-066 through TASK-073 add language detection and multilingual support, conversation summaries, customer profiles, knowledge-base management UI, PDF/DOCX ingestion, semantic retrieval, customer satisfaction feedback, and conditional carrier tracking. The plan refines TASK-038, TASK-039, TASK-047, TASK-049, TASK-050, TASK-055 and TASK-056 and documents the required release gates. All eight new tasks are Not Started. The active scope is limited to Customer Support and AI Chatbot.
 
 Historical task entries reflect their recorded verification dates. The current TASK-001 state and any later resolution are recorded in its latest follow-up section below.
+
+## TASK-038 — Authorized customer and order lookups
+
+[TASK-038](TASK-038.md) is **Partially Completed** pending hosted CI. It provides internal, read-only customer and order lookups. A live Django session requires a customer lookup grant bound to an active, operator-verified account link. Lookups return minimal facts scoped to that customer. The PostgreSQL source enforces ownership in its query, and the service validates adapter results and rechecks access before returning an order. Public sign-in and storefront adapters remain follow-up tasks.
+
+| Verification | Result |
+| --- | --- |
+| Focused PostgreSQL lookup tests | 32 passed on isolated PostgreSQL 17.12 with a non-superuser test role. |
+| `python -m pytest -m "not postgres"` | 798 passed, 445 deselected. |
+| `python -m pytest -m postgres --ds=config.postgres_test_settings` | 445 passed, 798 deselected on isolated PostgreSQL 17.12. |
+| Ruff, Django, and dependencies | Ruff lint and format, Django system check, migration drift, and `python -m pip check` passed. |
+| Documentation and Git | Local Markdown links and Git whitespace checks passed. |
+| Hosted CI | Pending before merge. |
+
+An initial parallel test run hit the existing Django startup test's 10-second subprocess timeout. The sequential database-free rerun passed. Tests used synthetic accounts and orders and fake adapters. Same-session review checked the source diff and tightened session authorization so a former staff session cannot gain lookup access after a role change. The focused run passed the added regression.
 
 ## TASK-037 — RAG-powered responses
 
@@ -730,4 +745,4 @@ ESLint 9.39.5 currently emits npm's deprecation warning. The installed Next.js R
 
 ## Next planned task
 
-TASK-038 is the next Not Started task in roadmap order.
+TASK-038 is the selected task. TASK-039 is the next Not Started task in roadmap order.

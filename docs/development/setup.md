@@ -323,6 +323,12 @@ After applying support migrations, upload a policy document through the private 
 
 Approve a document only if its entire contents may be sent to the configured LLM provider and paraphrased for customers and staff who can view drafts. Exclude confidential instructions, secrets, and customer records. Apply allowlist changes to every worker by replacing or restarting its process with the updated environment. Use the same approval standard for local and deployed workers. See the [worker retrieval contract](../architecture/ai-pipeline.md#knowledge-evidence-for-drafts).
 
+### Provision synthetic customer lookup records
+
+Apply migrations before exercising the [internal lookup service](../architecture/authentication.md#verified-customer-lookup). In an isolated development database, provision a non-staff Django account and a Customer, then use the Django shell with those objects to create an active `CustomerAccountLink(user=account, customer=customer, is_active=True)`. In a real integration, only a trusted operator may activate a link after verifying ownership through an authoritative source. For local order tests, create a `SupportOrder` for that customer with a reference, a supported status, and a timezone-aware source timestamp.
+
+Use the isolated PostgreSQL lookup tests to exercise the server-issued customer session grant, lookup, and revocation. To revoke a link, set `is_active=False` in the trusted data source. See the [backend testing guide](testing.md#verified-customer-and-order-lookups).
+
 ## Exercise message classification
 
 From `backend/` with the usual Django environment loaded, run the local check. With an active virtual environment on macOS or Linux, replace the PowerShell executable with `python`.

@@ -410,6 +410,8 @@ class ChannelMessage(models.Model):
     channel = models.CharField(max_length=9, choices=CommunicationChannel.choices)
     channel_account = models.CharField(max_length=254)
     external_id = models.CharField(max_length=255, blank=True)
+    internet_message_id = models.CharField(max_length=255, blank=True, db_index=True)
+    sender_address = models.EmailField(blank=True)
     direction = models.CharField(max_length=8, choices=ChannelDirection.choices)
     delivery_status = models.CharField(max_length=9, choices=DeliveryStatus.choices)
 
@@ -443,6 +445,12 @@ class ChannelMessage(models.Model):
                 name="support_external_message_uniq",
             ),
         ]
+
+
+class EmailMailbox(models.Model):
+    recipient = models.EmailField(unique=True)
+    credential_hash = models.CharField(max_length=256, editable=False)
+    active = models.BooleanField(default=True)
 
 
 REPLY_LANGUAGE_CHOICES = (("en", "English"), ("fr", "French"))

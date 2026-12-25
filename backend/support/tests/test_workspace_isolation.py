@@ -125,6 +125,28 @@ def test_connector_events_are_scoped_to_workspace(companies):
         assert result["id"] == str(message.conversation_id)
 
 
+def test_postmark_mailbox_credentials_and_receipts_are_scoped(companies):
+    from django.contrib.auth.hashers import make_password
+
+    from support.models import ChannelMessage, EmailMailbox
+
+    from .test_inbound_email import MAILBOX, TEST_PASSWORD, URL, _basic, _payload
+
+    with workspace_scope(HOSTS[ALPHA]):
+        EmailMailbox.objects.create(
+            recipient=MAILBOX, credential_hash=make_password(TEST_PASSWORD)
+        )
+    event = _payload()
+    for host, status in ((BETA, 401), (ALPHA, 200)):
+        client = APIClient(HTTP_HOST=host, enforce_csrf_checks=True)
+        response = client.post(URL, event, format="json", HTTP_AUTHORIZATION=_basic())
+        assert response.status_code == status
+    with workspace_scope(HOSTS[ALPHA]):
+        assert ChannelMessage.objects.filter(external_id=event["MessageID"]).exists()
+    with workspace_scope(HOSTS[BETA]):
+        assert not ChannelMessage.objects.exists()
+
+
 def test_customer_directory_and_profile_are_scoped(companies):
     alpha, alpha_conversation, _, _ = companies[ALPHA]
     beta, _, _, beta_csrf = companies[BETA]

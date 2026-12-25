@@ -96,6 +96,27 @@ def _job_url(conversation, message):
     return reverse("support:message-analysis", args=[conversation.pk, message.pk])
 
 
+def test_customer_directory_and_profile_are_scoped(companies):
+    alpha, alpha_conversation, _, _ = companies[ALPHA]
+    beta, _, _, beta_csrf = companies[BETA]
+    assert [
+        row["name"]
+        for row in alpha.get(reverse("support:customer-list")).json()["results"]
+    ] == [ALPHA]
+    assert [
+        row["name"]
+        for row in beta.get(reverse("support:customer-list")).json()["results"]
+    ] == [BETA]
+    args = [alpha_conversation.customer_id]
+    url = reverse("support:customer-detail", args=args)
+    assert beta.get(url).status_code == 404
+    assert (
+        beta.get(reverse("support:customer-conversations", args=args)).status_code
+        == 404
+    )
+    assert beta.patch(url, {}, format="json", **beta_csrf).status_code == 404
+
+
 def test_sessions_hosts_nested_reads_and_cross_company_writes(companies):
     alpha, alpha_conversation, alpha_message, alpha_csrf = companies[ALPHA]
     beta, beta_conversation, _, beta_csrf = companies[BETA]

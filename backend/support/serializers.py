@@ -39,6 +39,57 @@ class CustomerSummarySerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class CustomerDirectorySerializer(CustomerSummarySerializer):
+    class Meta(CustomerSummarySerializer.Meta):
+        fields = (*CustomerSummarySerializer.Meta.fields, "created_at", "updated_at")
+        read_only_fields = fields
+
+
+class CustomerProfileSerializer(CustomerDirectorySerializer):
+    account_reference = serializers.SerializerMethodField()
+
+    def get_account_reference(self, customer):
+        link = getattr(customer, "account_link", None)
+        if link is None:
+            return None
+        return {"id": str(link.pk), "is_active": link.is_active}
+
+    class Meta(CustomerDirectorySerializer.Meta):
+        fields = (*CustomerDirectorySerializer.Meta.fields, "account_reference")
+        read_only_fields = fields
+
+
+class CustomerInputSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=200)
+    email = serializers.EmailField(max_length=254)
+
+    def to_internal_value(self, data):
+        if isinstance(data, Mapping):
+            errors = {}
+            for name, value in data.items():
+                if name not in self.fields:
+                    errors[name] = ["This field is not accepted."]
+                elif not isinstance(value, str):
+                    errors[name] = ["Provide a string."]
+            if errors:
+                raise serializers.ValidationError(errors)
+        return super().to_internal_value(data)
+
+    def validate_email(self, value):
+        return self.fields["email"].run_validation(value.lower())
+
+
+class CustomerUpdateSerializer(CustomerInputSerializer):
+    name = serializers.CharField(max_length=200, required=False)
+    email = serializers.EmailField(max_length=254, required=False)
+    expected_updated_at = serializers.DateTimeField()
+
+    def validate(self, attrs):
+        if not (attrs.keys() & {"name", "email"}):
+            raise serializers.ValidationError("Provide a name or email to update.")
+        return attrs
+
+
 class ConversationSerializer(serializers.ModelSerializer):
     customer = CustomerSummarySerializer(read_only=True)
 

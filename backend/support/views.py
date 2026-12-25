@@ -3,6 +3,7 @@ from datetime import timedelta
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import DatabaseError
+from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -16,9 +17,11 @@ from rest_framework.response import Response
 
 from accounts.roles import (
     ADD_CONVERSATION,
+    ADD_CUSTOMER,
     ADD_KNOWLEDGE_DOCUMENT,
     ADD_MESSAGE,
     ANALYZE_MESSAGE_PERMISSIONS,
+    CHANGE_CUSTOMER,
     CHANGE_DRAFT_RESPONSE,
     GENERATE_CONVERSATION_SUMMARY_PERMISSIONS,
     REVIEW_DRAFT_RESPONSE,
@@ -26,6 +29,7 @@ from accounts.roles import (
     VIEW_ANALYSIS_RESULT_PERMISSIONS,
     VIEW_CONVERSATION,
     VIEW_CONVERSATION_SUMMARY_PERMISSIONS,
+    VIEW_CUSTOMER,
     VIEW_DRAFT_RESPONSE,
     VIEW_KNOWLEDGE_DOCUMENT,
     VIEW_MESSAGE,
@@ -46,12 +50,19 @@ from .conversation_summaries import (
     enqueue_conversation_summary,
     get_conversation_summary,
 )
+from .customer_profiles import (
+    DuplicateCustomerEmail,
+    StaleCustomerProfile,
+    create_customer,
+    update_customer,
+)
 from .dashboard import support_dashboard
 from .document_ingestion import KnowledgeDocumentUploadParser, ingest_document
 from .document_search import search_documents
 from .models import (
     AnalysisJob,
     Conversation,
+    Customer,
     DraftResponse,
     DraftStatus,
     KnowledgeDocument,
@@ -64,6 +75,10 @@ from .serializers import (
     ConversationCreateSerializer,
     ConversationQuerySerializer,
     ConversationSerializer,
+    CustomerDirectorySerializer,
+    CustomerInputSerializer,
+    CustomerProfileSerializer,
+    CustomerUpdateSerializer,
     DraftEditSerializer,
     DraftReviewSerializer,
     DraftSerializer,
@@ -166,6 +181,90 @@ class ConversationListView(SupportListCreateView):
         query = ConversationQuerySerializer(data=params.dict())
         query.is_valid(raise_exception=True)
         return super().get_queryset().filter(**query.validated_data)
+
+
+def _duplicate_customer_response():
+    return Response(
+        {
+            "code": "duplicate_email",
+            "detail": "A customer with this email already exists.",
+        },
+        status=status.HTTP_409_CONFLICT,
+    )
+
+
+class CustomerListView(SupportAPIView, generics.ListAPIView):
+    support_permissions = {
+        "GET": (VIEW_CUSTOMER,),
+        "POST": (VIEW_CUSTOMER, ADD_CUSTOMER),
+    }
+    serializer_class = CustomerDirectorySerializer
+    pagination_class = SupportPagination
+    queryset = Customer.objects.all()
+
+    def get_queryset(self):
+        query = self.request.query_params.getlist("q")
+        if len(query) > 1 or (query and len(query[0]) > 254):
+            raise ValidationError(
+                {"q": ["Provide one search of up to 254 characters."]}
+            )
+        queryset = super().get_queryset()
+        if query and (term := query[0].strip()):
+            queryset = queryset.filter(
+                Q(name__icontains=term) | Q(email__icontains=term)
+            )
+        return queryset
+
+    def post(self, request):
+        serializer = CustomerInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            customer = create_customer(**serializer.validated_data)
+        except DuplicateCustomerEmail:
+            return _duplicate_customer_response()
+        return Response(
+            CustomerProfileSerializer(customer).data, status=status.HTTP_201_CREATED
+        )
+
+
+class CustomerDetailView(SupportAPIView, generics.RetrieveAPIView):
+    support_permissions = {
+        "GET": (VIEW_CUSTOMER,),
+        "PATCH": (VIEW_CUSTOMER, CHANGE_CUSTOMER),
+    }
+    serializer_class = CustomerProfileSerializer
+    queryset = Customer.objects.select_related("account_link")
+
+    def patch(self, request, pk):
+        customer = self.get_object()
+        serializer = CustomerUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            customer = update_customer(customer.pk, **serializer.validated_data)
+        except Customer.DoesNotExist:
+            raise NotFound from None
+        except DuplicateCustomerEmail:
+            return _duplicate_customer_response()
+        except StaleCustomerProfile:
+            return Response(
+                {
+                    "code": "stale_profile",
+                    "detail": "The profile changed. Reload it before editing.",
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        return Response(self.get_serializer(customer).data)
+
+
+class CustomerConversationsView(SupportAPIView, generics.ListAPIView):
+    support_permissions = {"GET": (VIEW_CUSTOMER, VIEW_CONVERSATION)}
+    serializer_class = ConversationSerializer
+    pagination_class = SupportPagination
+
+    def get_queryset(self):
+        customer = generics.get_object_or_404(Customer, pk=self.kwargs["pk"])
+        self.check_object_permissions(self.request, customer)
+        return customer.conversations.select_related("customer")
 
 
 class ConversationDetailView(SupportAPIView, generics.RetrieveAPIView):

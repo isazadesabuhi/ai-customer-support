@@ -6,6 +6,9 @@ VIEW_CONVERSATION = "support.view_conversation"
 ADD_CONVERSATION = "support.add_conversation"
 VIEW_MESSAGE = "support.view_message"
 ADD_MESSAGE = "support.add_message"
+VIEW_CUSTOMER = "support.view_customer"
+ADD_CUSTOMER = "support.add_customer"
+CHANGE_CUSTOMER = "support.change_customer"
 VIEW_AI_ANALYSIS = "support.view_aianalysis"
 VIEW_DRAFT_RESPONSE = "support.view_draftresponse"
 CHANGE_DRAFT_RESPONSE = "support.change_draftresponse"
@@ -46,6 +49,9 @@ SUPPORT_PERMISSIONS = (
     ADD_CONVERSATION,
     VIEW_MESSAGE,
     ADD_MESSAGE,
+    VIEW_CUSTOMER,
+    ADD_CUSTOMER,
+    CHANGE_CUSTOMER,
     *_AI_ARTIFACT_PERMISSIONS,
     CHANGE_DRAFT_RESPONSE,
     VIEW_CONVERSATION_SUMMARY,

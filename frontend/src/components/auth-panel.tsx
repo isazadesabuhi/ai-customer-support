@@ -6,8 +6,14 @@ import { AuthenticationError, CurrentUser, getCurrentUser, signIn, signOut } fro
 import { ConversationsInbox } from '@/components/conversations-inbox';
 import { ConversationDetail } from '@/components/conversation-detail';
 import { SupportDashboard } from '@/components/support-dashboard';
+import { CustomerProfileView, CustomersDirectory } from '@/components/customer-profiles';
 
-type AuthPanelProps = { conversationId?: string; dashboard?: boolean };
+type AuthPanelProps = {
+  conversationId?: string;
+  dashboard?: boolean;
+  customers?: boolean;
+  customerId?: string;
+};
 
 function canViewDashboard(user: CurrentUser) {
   return (
@@ -18,7 +24,12 @@ function canViewDashboard(user: CurrentUser) {
   );
 }
 
-export function AuthPanel({ conversationId, dashboard = false }: AuthPanelProps) {
+export function AuthPanel({
+  conversationId,
+  dashboard = false,
+  customers = false,
+  customerId,
+}: AuthPanelProps) {
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
   const [sessionUnavailable, setSessionUnavailable] = useState(false);
@@ -211,12 +222,20 @@ export function AuthPanel({ conversationId, dashboard = false }: AuthPanelProps)
             </button>
           </form>
         )}
-        {user && !dashboard && !conversationId && canViewDashboard(user) && (
+        {user && !customers && !dashboard && !conversationId && canViewDashboard(user) && (
           <Link
             className="mt-4 inline-block font-medium text-teal-900 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
             href="/dashboard"
           >
             View support dashboard
+          </Link>
+        )}
+        {user && !customers && user.permissions.includes('support.view_customer') && (
+          <Link
+            className="mt-4 ml-0 block w-fit font-medium text-teal-900 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            href="/customers"
+          >
+            Customers
           </Link>
         )}
         {message && (
@@ -231,6 +250,23 @@ export function AuthPanel({ conversationId, dashboard = false }: AuthPanelProps)
         ) : (
           <p className="mt-6 text-slate-700" role="alert">
             You do not have dashboard access.
+          </p>
+        )
+      ) : user && customers ? (
+        user.permissions.includes('support.view_customer') ? (
+          customerId ? (
+            <CustomerProfileView
+              key={customerId}
+              customerId={customerId}
+              canChange={user.permissions.includes('support.change_customer')}
+              canViewHistory={user.permissions.includes('support.view_conversation')}
+            />
+          ) : (
+            <CustomersDirectory canCreate={user.permissions.includes('support.add_customer')} />
+          )
+        ) : (
+          <p className="mt-6 text-slate-700" role="alert">
+            You do not have customer access.
           </p>
         )
       ) : user && conversationId ? (

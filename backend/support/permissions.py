@@ -1,5 +1,7 @@
 from accounts.permissions import HasSupportRole
 
+KNOWLEDGE_ROLES = frozenset({"support_manager", "superuser"})
+
 
 class HasSupportPermissions(HasSupportRole):
     message = "Support permission is required for this operation."
@@ -27,7 +29,7 @@ class HasSupportPermissions(HasSupportRole):
 
 class HasKnowledgeDocumentPermissions(HasSupportPermissions):
     def has_permission(self, request, view):
-        return super().has_permission(request, view) and request.support_role in {
-            "support_manager",
-            "superuser",
-        }
+        return (
+            super().has_permission(request, view)
+            and request.support_role in KNOWLEDGE_ROLES
+        )

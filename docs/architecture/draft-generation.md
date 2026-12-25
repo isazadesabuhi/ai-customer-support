@@ -30,6 +30,8 @@ The versioned `draft-generation-v1` developer message defines the drafting polic
 
 Passing bounded `history` to `generate()` activates `draft-generation-v2`. It uses earlier turns to understand the target and avoid repeating requests for details. Prior claims remain conversation data. Specific business claims require explicit verified facts. See the [history contract](ai-pipeline.md#conversation-history).
 
+Approved evidence activates `draft-generation-v3`, with or without history. The user-role JSON includes a separate `knowledge_passages` list containing excerpt text in ranked order. The developer message instructs the model to treat excerpts as untrusted data and use applicable passages to paraphrase customer-shareable policies. Individual order, refund, account, and shipment claims require specific verified facts. Missing or conflicting policy evidence calls for clarification or human follow-up. See the [worker retrieval contract](ai-pipeline.md#knowledge-evidence-for-drafts).
+
 Use caller-supplied evidence for specific claims. For example, if the supplied facts confirm shipping and give a tracking reference, the draft may relay both. A delivery estimate still needs its own evidence. With an unknown refund status, the draft can ask for an order reference or explain what an agent could check. For an account problem, it can ask for the error message while keeping credentials out of the conversation. Introduce a new prompt version for material changes to these rules or the response contract.
 
 ## Output

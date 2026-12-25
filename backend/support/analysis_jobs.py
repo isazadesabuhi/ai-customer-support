@@ -6,6 +6,7 @@ from uuid import UUID
 from django.db import transaction
 from django.utils import timezone
 
+from ai.errors import LLMConfigurationError
 from ai.workflow import AIWorkflowError, StageExecution
 from config.observability import emit_event, reset_job_id, set_job_id
 
@@ -20,6 +21,7 @@ from .analysis import (
 )
 from .analysis_limits import reserve_analysis_quota
 from .analysis_usage import record_stage_execution
+from .draft_knowledge import draft_evidence_still_eligible, retrieve_draft_evidence
 from .models import AIAnalysis, AnalysisJob, AnalysisJobStatus, Message, MessageSender
 
 logger = logging.getLogger(__name__)
@@ -163,8 +165,16 @@ def _process_claimed_job(job: AnalysisJob) -> bool:
         snapshot = job.message
         if snapshot.conversation_id != job.conversation_id:
             raise InvalidAnalysisTarget
+        validate_analysis_target(snapshot)
+        with transaction.atomic():
+            if _lock_live_job(job.pk) is None:
+                return True
+        evidence = retrieve_draft_evidence(snapshot.content, job.requested_by_id)
+        with transaction.atomic():
+            if _lock_live_job(job.pk) is None:
+                return True
         inferred = infer_message_analysis(
-            snapshot, on_stage=partial(_observe_stage, job.pk)
+            snapshot, on_stage=partial(_observe_stage, job.pk), evidence=evidence
         )
         with transaction.atomic():
             current = Message.objects.select_for_update().get(
@@ -173,7 +183,19 @@ def _process_claimed_job(job: AnalysisJob) -> bool:
             running = _lock_live_job(job.pk)
             if running is None:
                 return True
-            result = save_message_analysis(snapshot, current, inferred)
+            if evidence:
+                eligible = draft_evidence_still_eligible(
+                    evidence, running.requested_by_id
+                )
+                now = timezone.now()
+                if _expire_if_due(running, now):
+                    return True
+                if not eligible:
+                    _fail_job(running, "internal", now)
+                    return True
+            result = save_message_analysis(
+                snapshot, current, inferred, evidence=evidence
+            )
             running.analysis = result.analysis
             running.draft = result.draft
             running.status = AnalysisJobStatus.SUCCEEDED
@@ -183,6 +205,8 @@ def _process_claimed_job(job: AnalysisJob) -> bool:
         return True
     except AIWorkflowError as exc:
         error_code = exc.failure.value
+    except LLMConfigurationError:
+        error_code = "configuration"
     except (InvalidAnalysisTarget, Message.DoesNotExist):
         error_code = "invalid_target"
     except AnalysisTargetChanged:

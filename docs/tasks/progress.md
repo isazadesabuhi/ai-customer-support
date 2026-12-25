@@ -12,15 +12,31 @@
 | --- | --- |
 | Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, and TASK-035 through TASK-036 |
 | In progress | None |
-| Not started | TASK-037 through TASK-073 |
-| Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, and TASK-034 |
+| Not started | TASK-038 through TASK-073 |
+| Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, TASK-034, and TASK-037 |
 | Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary) |
 
 The [commercial delivery plan](commercial-delivery-plan.md) covers TASK-041 through TASK-065 across customer communication, the embeddable chatbot, business integrations, and commercial launch. All 25 tasks remain Not Started.
 
-Support and chatbot gap review: TASK-066 through TASK-073 add language detection and multilingual support, conversation summaries, customer profiles, knowledge-base management UI, PDF/DOCX ingestion, semantic retrieval, customer satisfaction feedback, and conditional carrier tracking. The plan refines TASK-038, TASK-039, TASK-047, TASK-049, TASK-050, TASK-055 and TASK-056 and documents the required release gates. All eight new tasks are Not Started; no implementation or verification status has changed. TASK-037 is still the next Not Started task in roadmap order. The active scope is limited to Customer Support and AI Chatbot.
+Support and chatbot gap review: TASK-066 through TASK-073 add language detection and multilingual support, conversation summaries, customer profiles, knowledge-base management UI, PDF/DOCX ingestion, semantic retrieval, customer satisfaction feedback, and conditional carrier tracking. The plan refines TASK-038, TASK-039, TASK-047, TASK-049, TASK-050, TASK-055 and TASK-056 and documents the required release gates. All eight new tasks are Not Started. The active scope is limited to Customer Support and AI Chatbot.
 
 Historical task entries reflect their recorded verification dates. The current TASK-001 state and any later resolution are recorded in its latest follow-up section below.
+
+## TASK-037 — RAG-powered responses
+
+[TASK-037](TASK-037.md) is **Partially Completed** pending hosted CI. The worker ranks allowlisted passages for eligible requesters, sends the same excerpts to the generation and safety stages, and records the original source references with a pending draft. It rechecks source eligibility, authorization, and lease before persisting a grounded result. The HTTP draft and job contracts remain compatible, and draft approval creates no customer message.
+
+| Verification | Result |
+| --- | --- |
+| `python -m pytest -m "not postgres"` | 798 passed, 413 deselected. |
+| `python -m pytest -m postgres --ds=config.postgres_test_settings` | 413 passed, 798 deselected on isolated PostgreSQL 17.12 with a non-superuser test role. |
+| Ruff, Django, and dependencies | `ruff check .`, `ruff format --check .`, `manage.py check`, `manage.py makemigrations --check --dry-run`, and `python -m pip check` passed. |
+| Documentation and Compose | Local Markdown links and Git whitespace checks passed. Compose validation with synthetic configuration confirmed the allowlist is passed to the worker. |
+| Hosted CI | Pending on the TASK-037 changes before merge. |
+
+Both pytest suites used separate temporary directories and disabled the cache provider. The first focused PostgreSQL run exposed a test assumption that classification always received JSON. The test now checks the existing plain-text contract when history is empty. The rerun passed, and the final full suites passed.
+
+Same-session review checked permission and source revalidation, prompt isolation, response and log fields, migration compatibility, rollback, and human review. Review identified that an empty search could return after the lease expired. The worker now rechecks the lease after retrieval regardless of match count, and the final PostgreSQL suite passed that regression. Verification used synthetic documents and fake model responses. Live grounding quality and resistance to malicious document instructions remain unverified.
 
 ## TASK-036 — Knowledge-base vector search
 
@@ -714,4 +730,4 @@ ESLint 9.39.5 currently emits npm's deprecation warning. The installed Next.js R
 
 ## Next planned task
 
-TASK-037 is the next Not Started task. The partially completed tasks and deployment blockers are recorded above.
+TASK-037 is the selected task. TASK-038 is the next Not Started task in roadmap order.

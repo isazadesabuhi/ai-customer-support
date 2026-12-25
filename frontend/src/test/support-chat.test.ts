@@ -129,6 +129,47 @@ test('removes private replies when the visitor is no longer verified', async () 
   await waitFor(() => expect(shadow.querySelector('ol li')).toBeNull());
 });
 
+test('requests handoff and receives a staff reply through polling', async () => {
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(json(config))
+    .mockResolvedValueOnce(json({ token }, 201))
+    .mockResolvedValueOnce(
+      json({
+        results: [],
+        cursor: '0',
+        has_more: false,
+        handoff: { state: 'bot', available: true },
+      }),
+    )
+    .mockResolvedValueOnce(json({ state: 'waiting', available: false }))
+    .mockResolvedValueOnce(
+      json({
+        results: [{ id: 'human-message', sender: 'agent', content: 'I can help.' }],
+        cursor: '1',
+        has_more: false,
+        handoff: { state: 'human', available: false },
+      }),
+    );
+  vi.stubGlobal('fetch', fetcher);
+  const shadow = install();
+  fireEvent.click(shadow.querySelector('.launcher')!);
+  const handoff = shadow.querySelectorAll('.actions button')[3];
+  await waitFor(() => expect(handoff).not.toHaveAttribute('hidden'));
+  fireEvent.click(handoff);
+  await waitFor(() =>
+    expect(shadow.querySelector('.handoff-status')).toHaveTextContent('Waiting for an agent.'),
+  );
+  await waitFor(() => expect(shadow.querySelector('ol p')).toHaveTextContent('I can help.'), {
+    timeout: 3500,
+  });
+  expect(shadow.querySelector('.handoff-status')).toHaveTextContent(
+    'An agent is handling this chat.',
+  );
+  fireEvent.click(shadow.querySelector('header button')!);
+});
+
 test('applies plain-text branding and saves the widget language preference', async () => {
   const fetcher = vi
     .fn()

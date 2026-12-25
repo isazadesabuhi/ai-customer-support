@@ -517,6 +517,8 @@ class ChatSession(models.Model):
     messages_accepted = models.PositiveSmallIntegerField(default=0)
     language = models.CharField(max_length=2, blank=True)
     replies_enqueued = models.PositiveSmallIntegerField(default=0)
+    handoff_requested_at = models.DateTimeField(null=True)
+    human_started_at = models.DateTimeField(null=True)
     verified_link = models.ForeignKey(
         CustomerAccountLink, on_delete=models.SET_NULL, null=True, related_name="+"
     )

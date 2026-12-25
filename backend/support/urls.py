@@ -23,6 +23,7 @@ from .views import (
     MessageDraftListView,
     MessageDraftReviewView,
     MessageDraftSendView,
+    StaffChatView,
     SupportDashboardView,
     TicketEventsView,
     TicketWorkflowView,
@@ -32,6 +33,7 @@ app_name = "support"
 
 # DRF validates UUID lookups after permission checks and returns JSON 404s.
 urlpatterns = [
+    path("conversations/<uuid:pk>/chat/", StaffChatView.as_view(), name="staff-chat"),
     path("chat-settings/", ChatSettingsListView.as_view(), name="chat-settings-list"),
     path(
         "chat-settings/<uuid:pk>/",

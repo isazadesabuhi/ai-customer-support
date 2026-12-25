@@ -7,6 +7,7 @@ from rest_framework.serializers import as_serializer_error
 from accounts.roles import VIEW_ANALYSIS_RESULT_PERMISSIONS
 from config.workspace import workspace_atomic
 
+from .chat_handoff import handoff_state
 from .models import (
     BODY_MAX_LENGTH,
     AIAnalysis,
@@ -140,6 +141,15 @@ class CustomerUpdateSerializer(CustomerInputSerializer):
 
 class ConversationSerializer(serializers.ModelSerializer):
     customer = CustomerSummarySerializer(read_only=True)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if (
+            instance.channel == CommunicationChannel.CHAT
+            and (session := getattr(instance, "chatsession", None)) is not None
+        ):
+            data["chat_state"] = handoff_state(session, instance)
+        return data
 
     class Meta:
         model = Conversation

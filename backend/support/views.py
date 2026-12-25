@@ -56,6 +56,15 @@ from .automation_rules import (
 )
 from .channels import ChannelConflict
 from .chat_admin import WidgetSettingsSerializer
+from .chat_handoff import (
+    handoff_state,
+    publish_staff_reply,
+    staff_chat_access,
+    staff_chat_events,
+    take_over_chat,
+)
+from .chat_sessions import ChatError, parse_public_uuid
+from .chat_views import chat_message_data
 from .conversation_summaries import (
     enqueue_conversation_summary,
     get_conversation_summary,
@@ -76,6 +85,7 @@ from .knowledge_management import (
 )
 from .models import (
     AnalysisJob,
+    ChatSession,
     ChatWidget,
     Conversation,
     Customer,
@@ -274,7 +284,7 @@ class KnowledgeDocumentPassagesView(SupportAPIView, generics.ListAPIView):
 
 class ConversationListView(SupportListCreateView):
     support_permissions = {"GET": (VIEW_CONVERSATION,), "POST": (ADD_CONVERSATION,)}
-    queryset = Conversation.objects.select_related("customer")
+    queryset = Conversation.objects.select_related("customer", "chatsession")
     serializer_class = ConversationSerializer
     create_serializer_class = ConversationCreateSerializer
 
@@ -380,7 +390,7 @@ class CustomerConversationsView(SupportAPIView, generics.ListAPIView):
     def get_queryset(self):
         customer = generics.get_object_or_404(Customer, pk=self.kwargs["pk"])
         self.check_object_permissions(self.request, customer)
-        return customer.conversations.select_related("customer")
+        return customer.conversations.select_related("customer", "chatsession")
 
 
 class ChatSettingsListView(SupportListCreateView):
@@ -443,8 +453,74 @@ class AutomationSettingsView(SupportAPIView):
 
 class ConversationDetailView(SupportAPIView, generics.RetrieveAPIView):
     support_permissions = {"GET": (VIEW_CONVERSATION,)}
-    queryset = Conversation.objects.select_related("customer")
+    queryset = Conversation.objects.select_related("customer", "chatsession")
     serializer_class = ConversationSerializer
+
+
+class StaffChatView(SupportAPIView):
+    grants = (VIEW_CONVERSATION, VIEW_MESSAGE)
+    support_permissions = {
+        "GET": grants,
+        "POST": (*grants, CHANGE_CONVERSATION, ADD_MESSAGE),
+    }
+
+    def _session(self, pk, *, lock=False):
+        queryset = ChatSession.objects.select_related("widget", "conversation")
+        if lock:
+            queryset = queryset.select_for_update(of=("self",))
+        session = generics.get_object_or_404(queryset, conversation_id=pk)
+        self.check_object_permissions(self.request, session.conversation)
+        return session
+
+    def _state(self, session, ticket, user):
+        state = handoff_state(session, ticket)
+        allowed = staff_chat_access(session, ticket, user)
+        return {
+            "state": state,
+            "can_take_over": allowed
+            and (state != "human" or ticket.assigned_to_id is None),
+            "can_reply": allowed
+            and state == "human"
+            and ticket.assigned_to_id == user.pk,
+        }
+
+    def get(self, request, pk):
+        session = self._session(pk)
+        events = list(staff_chat_events(session).order_by("-pk")[:30])
+        return Response(
+            {
+                **self._state(session, session.conversation, request.user),
+                "results": [chat_message_data(event) for event in reversed(events)],
+            }
+        )
+
+    @workspace_atomic
+    def post(self, request, pk):
+        session = self._session(pk, lock=True)
+        ticket = Conversation.objects.select_for_update().get(pk=pk)
+        body = request.data
+        if not isinstance(body, dict):
+            raise ValidationError({"detail": "Provide a valid chat action."})
+        try:
+            if body == {"action": "takeover"}:
+                ticket = take_over_chat(session, ticket, request.user)
+                return Response(self._state(session, ticket, request.user))
+            if body.get("action") != "reply" or set(body) != {
+                "action",
+                "client_id",
+                "text",
+            }:
+                raise ValidationError({"detail": "Provide a valid chat action."})
+            event, created = publish_staff_reply(
+                session,
+                ticket,
+                request.user,
+                parse_public_uuid(body["client_id"]),
+                body["text"],
+            )
+        except ChatError as error:
+            return Response({"code": error.code}, status=error.status)
+        return Response(chat_message_data(event), status=201 if created else 200)
 
 
 class TicketWorkflowView(SupportAPIView, generics.RetrieveAPIView):

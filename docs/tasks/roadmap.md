@@ -108,7 +108,7 @@ The [TASK-012 through TASK-018 audit](progress.md#task-012-through-task-018-audi
 | [TASK-048](TASK-048.md) | Build the embeddable JavaScript chatbot widget. | Completed |
 | [TASK-049](TASK-049.md) | Implement chatbot appearance, behavior, and language configuration. | Completed |
 | [TASK-050](TASK-050.md) | Implement multilingual, RAG-powered chatbot responses with authorized business data. | Completed |
-| TASK-051 | Implement real-time messaging and human takeover. | Not Started |
+| [TASK-051](TASK-051.md) | Implement real-time messaging and human takeover. | Completed |
 | TASK-052 | Harden chatbot security, domain restrictions, and abuse prevention. | Not Started |
 | TASK-053 | Build chatbot analytics. | Not Started |
 | TASK-072 | Implement customer satisfaction feedback and reporting. | Not Started |

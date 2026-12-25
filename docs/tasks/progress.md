@@ -2,17 +2,17 @@
 
 ## Overview
 
-- Overall progress is 50 of 73 tasks completed.
+- Overall progress is 51 of 73 tasks completed.
 - Current phase is Phase 9 — Embeddable Chatbot.
-- Latest completed roadmap task is TASK-050 — Multilingual chatbot replies.
+- Latest completed roadmap task is TASK-051 — Live chat messaging and human takeover.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-035 through TASK-050, and TASK-066 through TASK-071 |
+| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-035 through TASK-051, and TASK-066 through TASK-071 |
 | In progress | None |
-| Not started | TASK-051 through TASK-065, TASK-072, and TASK-073 |
+| Not started | TASK-052 through TASK-065, TASK-072, and TASK-073 |
 | Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, and TASK-034 |
 | Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary) |
 
@@ -21,6 +21,10 @@ The [commercial delivery plan](commercial-delivery-plan.md) covers customer comm
 TASK-066 through TASK-071 add multilingual replies, summaries, customer profiles, knowledge-base management, PDF and DOCX ingestion, and semantic draft retrieval. TASK-072 covers customer satisfaction feedback and TASK-073 covers conditional carrier tracking. The commercial delivery plan documents the associated release gates.
 
 Historical task entries reflect their recorded verification dates. The current TASK-001 state and any later resolution are recorded in its latest follow-up section below.
+
+## TASK-051 — Live chat messaging and human takeover
+
+The visitor and staff panels refresh while visible. Staff can claim a waiting chat and publish idempotent replies. Handoff and publishing serialize on the chat session, blocking replies from an in-flight bot. Local verification passed 31 PostgreSQL tests and 30 frontend tests, plus Ruff, Django checks, migration consistency, types and lint. Same-session review checked concurrent ownership, ticket resolution, visible history and reconnect behavior.
 
 ## TASK-050 — Multilingual chatbot replies
 
@@ -888,4 +892,4 @@ ESLint 9.39.5 currently emits npm's deprecation warning. The installed Next.js R
 
 ## Next planned task
 
-TASK-051 is the next Not Started task in the displayed roadmap order.
+TASK-052 is the next Not Started task in the displayed roadmap order.

@@ -9,6 +9,7 @@ from django.views.decorators.csrf import csrf_exempt
 
 from config.workspace import workspace_atomic
 
+from .chat_handoff import request_human, visitor_handoff
 from .chat_sessions import (
     ChatError,
     accept_chat_message,
@@ -30,6 +31,7 @@ CHAT_METHODS = {
     "session": ("GET", "PATCH", "DELETE"),
     "messages": ("GET", "POST"),
     "verify": ("POST",),
+    "handoff": ("POST",),
 }
 
 
@@ -57,7 +59,7 @@ def _session_data(session, widget):
     }
 
 
-def _message_data(event):
+def chat_message_data(event):
     return {
         "id": str(event.message_id),
         "sender": event.message.sender,
@@ -89,10 +91,11 @@ def _history(request, session):
     results = events[:MESSAGE_PAGE_SIZE]
     return JsonResponse(
         {
-            "results": [_message_data(event) for event in results],
+            "results": [chat_message_data(event) for event in results],
             "cursor": str(results[-1].pk if results else cursor),
             "has_more": len(events) > MESSAGE_PAGE_SIZE,
             "verified": customer_id is not None,
+            "handoff": visitor_handoff(session, session.widget),
         }
     )
 
@@ -131,11 +134,14 @@ def _dispatch(request, action, widget, origin):
             proof = _read_fields(request, {"proof"})["proof"]
             redeem_chat_proof(session, proof)
             return JsonResponse(_session_data(session, widget))
+        if action == "handoff":
+            _read_fields(request, set())
+            return JsonResponse(request_human(session, widget))
         body = _read_fields(request, {"client_id", "text"})
         event, created = accept_chat_message(
             session, parse_public_uuid(body["client_id"]), body["text"]
         )
-        return JsonResponse(_message_data(event), status=201 if created else 200)
+        return JsonResponse(chat_message_data(event), status=201 if created else 200)
 
 
 @csrf_exempt

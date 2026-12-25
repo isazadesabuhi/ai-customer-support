@@ -346,10 +346,13 @@ The pilot surface uses `/api/chat/v1/<widget-uuid>/` on a configured workspace h
 | `GET session/` | Returns the current session ID, expiry, verification state, and effective language. |
 | `PATCH session/` | JSON `{ "language": "en" }`. Saves an enabled language and returns the current session. |
 | `DELETE session/` | Revokes the bearer token. |
-| `GET messages/?after=<cursor>` | Returns a bounded message page, cursor, and `has_more`. |
+| `GET messages/?after=<cursor>` | Returns a bounded message page, cursor, `has_more`, verification state, and handoff status. |
 | `POST messages/` | JSON `{ "client_id": "<uuid>", "text": "..." }`. Retry with the same ID and text after connection loss. |
 | `POST verify/` | JSON `{ "proof": "<one-time proof>" }`. Returns the current verification state. |
+| `POST handoff/` | JSON `{}`. Requests a human after a chat starts, when allowed by the widget and support schedule. |
 
 Use the session bearer token in the `Authorization` header for session and message operations. The origin-bound config and session creation routes accept requests without a token. Sessions expire after two hours. Messages are limited to 2,000 characters, request bodies to 16 KiB, and accepted messages to 100 per session. A widget can create up to 250 sessions per UTC day. A chat appears in the staff inbox when a visitor sends the first message. Visitor history includes channel messages and omits internal staff notes.
 
 Support managers use the staff-authenticated `GET/POST /api/chat-settings/` and `GET/PATCH /api/chat-settings/<widget-uuid>/` endpoints. Updates carry the last observed revision. A stale revision gets `409`. Enablement still requires the separate API pilot switch.
+
+The staff-authenticated `GET /api/conversations/<uuid>/chat/` endpoint returns the current ownership state and up to 30 recent channel messages. With the normal staff CSRF token and conversation and message permissions, send `{"action":"takeover"}` or `{"action":"reply","client_id":"<uuid>","text":"..."}` via POST. The active assignee can send a reply after taking over. The visitor and staff panels poll while visible and retry transient read failures.

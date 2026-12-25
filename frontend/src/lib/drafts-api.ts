@@ -215,3 +215,44 @@ export function reviewDraft(
     'POST',
   );
 }
+
+export const emailStatusLabels = {
+  queued: 'Queued',
+  sending: 'Sending',
+  sent: 'Accepted by email provider',
+  delivered: 'Delivered',
+  bounced: 'Bounced',
+  failed: 'Failed',
+  uncertain: 'Awaiting delivery confirmation',
+};
+
+export type DraftDelivery = {
+  status: keyof typeof emailStatusLabels | null;
+  available: boolean;
+};
+
+export async function draftDelivery(
+  conversationId: string,
+  messageId: string,
+  draftId: string,
+  send = false,
+): Promise<DraftDelivery> {
+  if (!uuidPattern.test(draftId))
+    throw new DraftApiError('Choose a valid draft.', 'request_failed');
+  const url = `${API_BASE_URL}${path(conversationId, messageId)}${encodeURIComponent(draftId)}/send/`;
+  const result = await fetchJson(
+    url,
+    send ? { method: 'POST', headers: { 'X-CSRFToken': await getCsrfToken() } } : undefined,
+  );
+  if (
+    !record(result) ||
+    typeof result.available !== 'boolean' ||
+    (result.status !== null &&
+      (typeof result.status !== 'string' || !Object.hasOwn(emailStatusLabels, result.status)))
+  )
+    throw invalid();
+  return {
+    status: result.status as DraftDelivery['status'],
+    available: result.available,
+  };
+}

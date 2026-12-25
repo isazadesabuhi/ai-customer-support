@@ -315,6 +315,7 @@ export function ConversationDetail({
                           />
                           {permissions.includes('support.view_draftresponse') && (
                             <DraftReviewPanel
+                              email={conversation.channel === 'email'}
                               conversationId={conversationId}
                               messageId={message.id}
                               messageOrdinal={messageIndex + 1}

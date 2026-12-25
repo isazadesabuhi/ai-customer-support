@@ -17,6 +17,7 @@ from .inbound_email import (
     receive_inbound_email,
 )
 from .models import EmailMailbox
+from .outbound_email import record_email_event
 
 MAX_EMAIL_PAYLOAD = 1024 * 1024
 
@@ -86,4 +87,29 @@ def postmark_inbound(request):
         return JsonResponse(
             {"detail": "Invalid or unsupported email event."}, status=400
         )
+    return JsonResponse({"status": result})
+
+
+@csrf_exempt
+@require_POST
+@never_cache
+def postmark_delivery(request):
+    mailbox = authenticated_mailbox(request)
+    if mailbox is None:
+        return unauthorized_mailbox()
+    payload, error = read_webhook_payload(request)
+    if error is not None:
+        return error
+    try:
+        result = record_email_event(mailbox, payload)
+    except InvalidMailbox:
+        return unauthorized_mailbox()
+    except RecipientMismatch:
+        return JsonResponse(
+            {"detail": "Delivery is outside the authorized mailbox."}, status=403
+        )
+    except ChannelConflict:
+        return JsonResponse({"detail": "Conflicting delivery event."}, status=409)
+    except (AttributeError, TypeError, ValueError):
+        return JsonResponse({"detail": "Invalid delivery event."}, status=400)
     return JsonResponse({"status": result})

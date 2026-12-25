@@ -196,7 +196,11 @@ For each standalone workspace, provision its original receiving address with `py
 
 Point Postmark at the workspace HTTPS host and `/api/email/postmark/inbound/`. The normalized mailbox address is the Basic authentication username. Percent-encode the credentials when entering the webhook URL in Postmark. Redact the URL's user information and Authorization header from request logs. Allow JSON requests up to 1 MiB at the proxy and forward the Authorization header. [Postmark webhook authentication](https://postmarkapp.com/developer/webhooks/webhooks-overview)
 
-The inbox retains plain text up to the message limit. HTML and attachments are omitted. Automatic messages and mail from configured receiving addresses are ignored. [Postmark inbound event format](https://postmarkapp.com/developer/webhooks/inbound-webhook)
+The inbox retains plain text up to the message limit. HTML and attachments are omitted. Automatic messages and mail from configured receiving or sending addresses are ignored. [Postmark inbound event format](https://postmarkapp.com/developer/webhooks/inbound-webhook)
+
+To enable outgoing replies, add `--outbound-sender <verified-sender>` when configuring the mailbox and supply `POSTMARK_SERVER_TOKEN` to the standalone worker. Enable delivery and bounce webhooks for the server's outbound stream at `/api/email/postmark/delivery/` with the same mailbox authentication. Use a separate Postmark server or stream for each mailbox integration so events reach the associated workspace. [Postmark send API](https://postmarkapp.com/developer/api/email-api) · [Delivery events](https://postmarkapp.com/developer/webhooks/delivery-webhook) · [Bounce events](https://postmarkapp.com/developer/webhooks/bounce-webhook)
+
+Staff queue a reply with **Send email reply** after draft approval. A reply is marked delivered when the receiving server accepts it. An uncertain reply can be confirmed by a webhook or investigated in Postmark using the delivery metadata. The worker retries confirmed rate-limit responses up to a total of three attempts. `--disable-outbound` stops new queue entries and workers skip provider calls for that mailbox.
 
 ## Deployment prerequisites and limitations
 

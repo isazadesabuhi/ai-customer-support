@@ -22,7 +22,8 @@ from .chat_sessions import (
     verified_chat_customer,
 )
 from .chat_settings import chat_language, public_chat_settings, supported_chat_languages
-from .models import ChatWidget
+from .feedback import feedback_state, issue_feedback, submit_feedback
+from .models import ChatWidget, CommunicationChannel
 
 MAX_CHAT_PAYLOAD = 16 * 1024
 MESSAGE_PAGE_SIZE = 25
@@ -33,10 +34,12 @@ CHAT_METHODS = {
     "messages": ("GET", "POST"),
     "verify": ("POST",),
     "handoff": ("POST",),
+    "feedback-token": ("POST",),
+    "feedback": ("POST",),
 }
 
 
-def _read_fields(request, names):
+def read_chat_fields(request, names, *, optional=()):
     if request.content_type != "application/json":
         raise ChatError(415, "json_required")
     if request.headers.get("Content-Encoding", "identity").lower() != "identity":
@@ -54,7 +57,7 @@ def _read_fields(request, names):
         body = json.loads(raw)
     except (ValueError, RecursionError):
         raise ChatError(400, "invalid_request") from None
-    if not isinstance(body, dict) or set(body) != names:
+    if not isinstance(body, dict) or not names <= body.keys() <= names.union(optional):
         raise ChatError(400, "invalid_request")
     return body
 
@@ -98,13 +101,19 @@ def _history(request, session):
         .order_by("pk")[: MESSAGE_PAGE_SIZE + 1]
     )
     results = events[:MESSAGE_PAGE_SIZE]
+    handoff = visitor_handoff(session, session.widget)
     return JsonResponse(
         {
             "results": [chat_message_data(event) for event in results],
             "cursor": str(results[-1].pk if results else cursor),
             "has_more": len(events) > MESSAGE_PAGE_SIZE,
             "verified": customer_id is not None,
-            "handoff": visitor_handoff(session, session.widget),
+            "handoff": handoff,
+            **(
+                {"feedback": feedback_state(session.conversation)}
+                if handoff["state"] == "closed"
+                else {}
+            ),
         }
     )
 
@@ -113,7 +122,7 @@ def _dispatch(request, action, widget, origin):
     if action == "config":
         return JsonResponse(public_chat_settings(widget))
     if action == "sessions":
-        _read_fields(request, set())
+        read_chat_fields(request, set())
         session, token = create_chat_session(widget, origin)
         return JsonResponse(
             {**_session_data(session, widget), "token": token}, status=201
@@ -140,7 +149,7 @@ def _dispatch(request, action, widget, origin):
         session.widget = widget
         if action == "session":
             if request.method == "PATCH":
-                language = _read_fields(request, {"language"})["language"]
+                language = read_chat_fields(request, {"language"})["language"]
                 if language not in supported_chat_languages(widget):
                     raise ChatError(400, "invalid_language")
                 session.language = language
@@ -150,13 +159,28 @@ def _dispatch(request, action, widget, origin):
             session.save(update_fields=["revoked_at"])
             return HttpResponse(status=204)
         if action == "verify":
-            proof = _read_fields(request, {"proof"})["proof"]
+            proof = read_chat_fields(request, {"proof"})["proof"]
             redeem_chat_proof(session, proof)
             return JsonResponse(_session_data(session, widget))
         if action == "handoff":
-            _read_fields(request, set())
+            read_chat_fields(request, set())
             return JsonResponse(request_human(session, widget))
-        body = _read_fields(request, {"client_id", "text"})
+        if action == "feedback-token":
+            read_chat_fields(request, set())
+            return JsonResponse(
+                issue_feedback(session.conversation_id, CommunicationChannel.CHAT)
+            )
+        if action == "feedback":
+            body = read_chat_fields(request, {"proof", "rating"}, optional=("comment",))
+            created = submit_feedback(
+                body["proof"],
+                body["rating"],
+                body.get("comment", ""),
+                channel=CommunicationChannel.CHAT,
+                conversation_id=session.conversation_id,
+            )
+            return JsonResponse({"submitted": True}, status=201 if created else 200)
+        body = read_chat_fields(request, {"client_id", "text"})
         event, created = accept_chat_message(
             session, parse_public_uuid(body["client_id"]), body["text"]
         )

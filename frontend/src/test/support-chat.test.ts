@@ -170,6 +170,41 @@ test('requests handoff and receives a staff reply through polling', async () => 
   fireEvent.click(shadow.querySelector('header button')!);
 });
 
+test('offers and submits optional feedback after a resolved chat', async () => {
+  const proof = 'p'.repeat(43);
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(json(config))
+    .mockResolvedValueOnce(json({ token }, 201))
+    .mockResolvedValueOnce(
+      json({
+        results: [],
+        cursor: '0',
+        has_more: false,
+        handoff: { state: 'closed', available: false },
+        feedback: { available: true, submitted: false },
+      }),
+    )
+    .mockResolvedValueOnce(json({ proof }))
+    .mockResolvedValueOnce(json({ submitted: true }, 201));
+  vi.stubGlobal('fetch', fetcher);
+  const shadow = install();
+  fireEvent.click(shadow.querySelector('.launcher')!);
+  const form = shadow.querySelector('.feedback')!;
+  await waitFor(() => expect(form.querySelector('select')).toBeEnabled());
+  expect(form).not.toHaveAttribute('hidden');
+  fireEvent.change(form.querySelector('select')!, { target: { value: '4' } });
+  fireEvent.submit(form);
+  await waitFor(() =>
+    expect(shadow.querySelector('section')).toHaveTextContent(
+      'Thank you for sharing your feedback.',
+    ),
+  );
+  expect(fetcher.mock.calls[3][0].pathname).toMatch(/feedback-token\/$/);
+  expect(JSON.parse(fetcher.mock.calls[4][1].body)).toEqual({ proof, rating: 4, comment: '' });
+  expect(form).toHaveAttribute('hidden');
+});
+
 test('applies plain-text branding and saves the widget language preference', async () => {
   const fetcher = vi
     .fn()

@@ -128,6 +128,13 @@ def test_analytics_from_recorded_events_and_documented_denominators(
             "skipped": 1,
             "fallback_rate": {"numerator": 1, "denominator": 3, "percent": 33.33},
         },
+        "feedback": {
+            channel: {
+                value: {"numerator": 0, "denominator": 0, "percent": None}
+                for value in ("response_rate", "csat")
+            }
+            for channel in ("chat", "email")
+        },
     }
 
 

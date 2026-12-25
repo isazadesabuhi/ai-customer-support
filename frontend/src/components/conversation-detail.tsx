@@ -8,6 +8,7 @@ import { ConversationSummaryPanel } from '@/components/conversation-summary-pane
 import { TicketWorkflow } from '@/components/ticket-workflow';
 import { DraftReviewPanel } from '@/components/draft-review-panel';
 import { StaffChatPanel } from '@/components/staff-chat';
+import { StaffFeedbackLink } from '@/components/customer-feedback';
 import {
   CHANNEL_LABELS,
   CONVERSATION_PAGE_SIZE,
@@ -279,6 +280,12 @@ export function ConversationDetail({
                 }
               />
             )}
+            {conversation.channel === 'email' &&
+              (conversation.status === 'resolved' || conversation.status === 'closed') &&
+              permissions.includes('support.add_message') &&
+              permissions.includes('support.view_message') && (
+                <StaffFeedbackLink key={conversationId} conversationId={conversationId} />
+              )}
             {permissions.includes('support.view_conversationsummary') && (
               <ConversationSummaryPanel
                 key={conversationId}

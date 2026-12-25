@@ -4,6 +4,7 @@ from django.db.models import Avg, Count, Exists, F, OuterRef, Q, Subquery
 from django.utils import timezone
 
 from .dashboard import _duration
+from .feedback import feedback_aggregates
 from .models import (
     ChannelDirection,
     ChannelMessage,
@@ -112,6 +113,7 @@ def chat_analytics(*, days=30, now=None):
         fallback=Count("pk", filter=Q(status="completed", outcome="fallback")),
         skipped=Count("pk", filter=Q(status="skipped")),
     )
+    feedback = feedback_aggregates(start, end)
     return {
         "period": {"start": start.isoformat(), "end": end.isoformat(), "days": days},
         "sessions": ChatSession.objects.filter(
@@ -130,5 +132,12 @@ def chat_analytics(*, days=30, now=None):
             "completed": jobs["completed"],
             "skipped": jobs["skipped"],
             "fallback_rate": _rate(jobs["fallback"], jobs["completed"]),
+        },
+        "feedback": {
+            channel: {
+                "response_rate": _rate(row["responded"], row["invited"]),
+                "csat": _rate(row["positive"], row["responded"]),
+            }
+            for channel, row in feedback.items()
         },
     }

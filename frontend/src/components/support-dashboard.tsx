@@ -59,6 +59,7 @@ export function ChatAnalyticsPanel({ onSessionExpired }: { onSessionExpired: () 
   const [data, setData] = useState<ChatAnalytics>();
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
+  const feedback = data?.feedback;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -159,6 +160,23 @@ export function ChatAnalyticsPanel({ onSessionExpired }: { onSessionExpired: () 
               ]}
             />
           </div>
+          {feedback && (
+            <section aria-label="Customer satisfaction" className="space-y-3">
+              <h2 className="text-xl font-semibold">Customer satisfaction</h2>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {(['chat', 'email'] as const).map((channel) => (
+                  <MetricGroup
+                    key={channel}
+                    title={channel === 'chat' ? 'Chat feedback' : 'Email feedback'}
+                    metrics={[
+                      ['Response rate', rateLabel(feedback[channel].response_rate)],
+                      ['CSAT (ratings of 4 or 5)', rateLabel(feedback[channel].csat)],
+                    ]}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
         </>
       )}
     </section>

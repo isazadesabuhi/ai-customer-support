@@ -564,6 +564,31 @@ class ChatReplyJob(models.Model):
         ]
 
 
+class FeedbackInvitation(models.Model):
+    conversation = models.OneToOneField(Conversation, on_delete=models.CASCADE)
+    resolution = models.ForeignKey(TicketEvent, on_delete=models.CASCADE)
+    proof_digest = models.CharField(max_length=64, unique=True, editable=False)
+    invited_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    expires_at = models.DateTimeField()
+
+
+class CustomerFeedback(models.Model):
+    invitation = models.OneToOneField(
+        FeedbackInvitation, on_delete=models.CASCADE, related_name="response"
+    )
+    rating = models.PositiveSmallIntegerField()
+    comment = models.CharField(max_length=1000, blank=True)
+    submitted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(rating__gte=1, rating__lte=5),
+                name="support_feedback_rating_range",
+            ),
+        ]
+
+
 class AutomationPolicy(models.Model):
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
     revision = models.PositiveIntegerField(default=0)

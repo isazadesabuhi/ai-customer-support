@@ -350,6 +350,8 @@ The pilot surface uses `/api/chat/v1/<widget-uuid>/` on a configured workspace h
 | `POST messages/` | JSON `{ "client_id": "<uuid>", "text": "..." }`. Retry with the same ID and text after connection loss. |
 | `POST verify/` | JSON `{ "proof": "<one-time proof>" }`. Returns the current verification state. |
 | `POST handoff/` | JSON `{}`. Requests a human after a chat starts, when allowed by the widget and support schedule. |
+| `POST feedback-token/` | JSON `{}`. Issues a feedback proof after the visitor's chat is resolved. |
+| `POST feedback/` | JSON `{ "proof": "...", "rating": 5 }` with an optional `comment`. |
 
 Use the session bearer token in the `Authorization` header for session and message operations. The origin-bound config and session creation routes accept requests without a token. Sessions expire after two hours. Messages are limited to 2,000 characters, request bodies to 16 KiB, and accepted messages to 100 per session. A widget can create up to 250 sessions per UTC day. A chat appears in the staff inbox when a visitor sends the first message. Visitor history includes channel messages and omits internal staff notes.
 
@@ -371,3 +373,11 @@ The staff-authenticated `GET /api/conversations/<uuid>/chat/` endpoint returns t
 | Automatic fallback rate | Completed automatic jobs that published a fallback divided by completed automatic jobs. |
 
 Rates return their numerator, denominator and percentage. A zero denominator returns a null percentage. Timing returns a sample count and a null average when no timing is known. The report is aggregated within the selected workspace and contains no transcripts, account identifiers or session credentials.
+
+## Customer satisfaction feedback
+
+The staff-authenticated `GET/POST /api/conversations/<uuid>/feedback/` routes check eligibility and issue a link for resolved email tickets. The POST requires the normal staff CSRF token and takes an empty JSON object. The public feedback page receives the proof in its URL fragment and submits it in the JSON body to `POST /api/customer-feedback/` with the rating and optional comment. The page omits session cookies.
+
+Feedback proofs expire after three days. Reissuing a proof replaces the previous one, and reopening the ticket invalidates invitations from its previous resolution. A successfully submitted rating belongs to the conversation and is counted once. Identical retries return success, while attempts to change an accepted rating do not overwrite it. Comments are limited to 1,000 characters and omitted from aggregate reports.
+
+Chatbot analytics also reports chat and email feedback separately. The invitation cohort contains conversations first issued a feedback credential during the reporting period. Response rate divides submitted ratings by issued invitations. CSAT divides ratings of 4 or 5 by submitted ratings. A missing denominator returns a null percentage. These metrics use customer submissions and do not use AI sentiment labels.

@@ -100,6 +100,7 @@ export function AiAnalysisPanel({
   const [pollAttempt, setPollAttempt] = useState(0);
   const [language, setLanguage] = useState<DraftLanguage | undefined>();
   const requestLock = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null);
   const submissionController = useRef<AbortController | null>(null);
   const pollingJobId = job?.id ?? (followingAutomatic ? automaticJobId : undefined);
   const canRetryJob =
@@ -193,6 +194,7 @@ export function AiAnalysisPanel({
   async function startAnalysis() {
     if (requestLock.current) return;
     requestLock.current = true;
+    heading.current?.focus();
     const controller = new AbortController();
     submissionController.current = controller;
     setFollowingAutomatic(false);
@@ -264,6 +266,7 @@ export function AiAnalysisPanel({
 
   async function retryStatus() {
     if (pollingJobId) {
+      heading.current?.focus();
       setPhase('polling');
       setPollAttempt((value) => value + 1);
       setError('');
@@ -278,9 +281,10 @@ export function AiAnalysisPanel({
           ? `AI analysis for customer message ${messageOrdinal}`
           : 'AI message analysis'
       }
-      aria-busy={phase === 'submitting' || phase === 'polling'}
     >
-      <h4 className="font-semibold text-slate-900">AI analysis</h4>
+      <h4 ref={heading} tabIndex={-1} className="font-semibold text-slate-900">
+        AI analysis
+      </h4>
       {phase === 'idle' && skipReason && (
         <p role="status" className="mt-2 text-sm">
           {
@@ -303,7 +307,7 @@ export function AiAnalysisPanel({
               const value = event.target.value;
               setLanguage(isDraftLanguage(value) ? value : undefined);
             }}
-            className="mt-1 min-h-11 rounded-md border border-slate-400 bg-white px-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            className="mt-1 min-h-11 rounded-md border border-slate-500 bg-white px-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
           >
             <option value="">Automatic</option>
             <option value="en">English</option>
@@ -316,38 +320,29 @@ export function AiAnalysisPanel({
           type="button"
           onClick={startAnalysis}
           aria-label={
-            messageOrdinal ? `Analyze customer message ${messageOrdinal}` : 'Analyze message'
+            messageOrdinal ? `Analyze message for customer message ${messageOrdinal}` : undefined
           }
           className="mt-2 min-h-11 rounded-md bg-teal-800 px-3 py-2 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
         >
           Analyze message
         </button>
       )}
-      {(phase === 'submitting' || phase === 'polling') && (
-        <p role="status" className="mt-2 text-sm">
-          {phase === 'submitting' ? 'Submitting analysis…' : 'Analysis is processing…'}
-        </p>
-      )}
+      <p role="status" className="text-sm not-empty:mt-2">
+        {phase === 'submitting' && 'Submitting analysis…'}
+        {phase === 'polling' && 'Analysis is processing…'}
+        {phase === 'complete' &&
+          (job?.draft
+            ? 'Analysis complete. A draft is available for human review.'
+            : 'Analysis complete. No draft is available.')}
+        {phase === 'existing' && 'Previously saved analysis. No new draft is available.'}
+      </p>
       {phase === 'complete' && job?.analysis && (
-        <>
-          <p role="status" className="mt-2 text-sm">
-            Analysis complete.{' '}
-            {job.draft ? 'A draft is available for human review.' : 'No draft is available.'}
-          </p>
-          <Labels
-            analysis={job.analysis}
-            draftLanguage={job.draft ? (job.draft.language ?? null) : undefined}
-          />
-        </>
+        <Labels
+          analysis={job.analysis}
+          draftLanguage={job.draft ? (job.draft.language ?? null) : undefined}
+        />
       )}
-      {phase === 'existing' && existing && (
-        <>
-          <p role="status" className="mt-2 text-sm">
-            Previously saved analysis. No new draft is available.
-          </p>
-          <Labels analysis={existing} />
-        </>
-      )}
+      {phase === 'existing' && existing && <Labels analysis={existing} />}
       {phase === 'failed' && (
         <div role="alert" className="mt-2 text-sm text-rose-900">
           <p>{messageFor(job?.error_code ?? null)}</p>
@@ -378,7 +373,7 @@ export function AiAnalysisPanel({
           <button
             type="button"
             onClick={retryStatus}
-            className="mt-2 rounded-md border border-slate-400 px-3 py-2 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            className="mt-2 rounded-md border border-slate-500 px-3 py-2 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
           >
             {pollingJobId ? 'Retry status check' : 'Retry analysis request'}
           </button>

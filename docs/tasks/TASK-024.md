@@ -68,14 +68,14 @@ No request, response, database, or API contract changes are in scope.
 
 ## Acceptance Criteria
 
-- [ ] The end-to-end sign-in, inbox, detail, analysis, and draft review workflow can be completed with keyboard alone (FR-01, FR-02, FR-06).
-- [ ] Automated accessibility checks for representative pages/states report no unresolved critical/serious findings; any excluded findings are documented with rationale (FR-01 through FR-07).
+- [x] The end-to-end sign-in, inbox, detail, analysis, and draft review workflow can be completed with keyboard alone (FR-01, FR-02, FR-06).
+- [x] Automated accessibility checks for representative pages/states report no unresolved critical/serious findings; any excluded findings are documented with rationale (FR-01 through FR-07).
 - [ ] Manual checks cover keyboard flow, focus visibility/order, narrow viewport reflow, 200% zoom, and at least one supported screen reader/browser combination when available.
 - [ ] Loading, polling, errors, form validation, and review result announcements are useful and not excessively repetitive (FR-03, FR-06).
 - [ ] Contrast is checked for normal text, large text, controls, focus indicators, and status colors against WCAG 2.2 AA targets (FR-04).
-- [ ] Existing frontend behavior, session/authentication tests, backend contracts, and API permissions remain unchanged (FR-08).
-- [ ] Frontend lint, types, formatting, tests, and production build pass; meaningful accessibility regression tests are included.
-- [ ] Accessibility findings, verification environment, and any unavailable manual checks are recorded in documentation and progress tracking.
+- [x] Existing frontend behavior, session/authentication tests, backend contracts, and API permissions remain unchanged (FR-08).
+- [x] Frontend lint, types, formatting, tests, and production build pass; meaningful accessibility regression tests are included.
+- [x] Accessibility findings, verification environment, and any unavailable manual checks are recorded in documentation and progress tracking.
 
 ## Test Plan
 
@@ -96,9 +96,9 @@ No request, response, database, or API contract changes are in scope.
 
 ### Manual procedure for the remaining verification
 
-The current environment did not provide a working browser-control bridge, a configured accessibility scanner, or a screen reader. Complete these checks in a local browser before changing this task to Completed:
+The [verification tracker](progress.md#task-024-follow-up-browser-verification) records the keyboard-driven browser tests, axe scans, sampled contrast ratios, and visual inspection of the focused draft editor. Complete the interactive browser and assistive-technology review before changing this task to Completed:
 
-1. Start Django and Next.js using the local setup guide, sign in with a development support account, and use only Tab, Shift+Tab, Enter, and Space through sign-in, inbox filters/pagination, conversation navigation, analysis submission/retry, draft editing, save/discard, and review. Confirm visible focus, logical order, no traps, and useful focus after errors and route changes.
+1. Start Django and Next.js using the local setup guide, sign in with a development support account, and use only the keyboard through sign-in, inbox filters/pagination, conversation navigation, analysis submission/retry, draft editing, save/discard, and review. Use a fake worker. Confirm visible focus, logical order, no traps, and useful focus after errors and route changes.
 2. Inspect the same flows at 320 CSS pixels wide, a desktop viewport, and 200% browser zoom. Confirm no page-level horizontal scrolling and that controls/content remain available, including long subjects and messages.
 3. Use browser devtools or an accessibility scanner to inspect rendered foreground/background contrast for normal and large text, buttons, borders/focus indicators, disabled controls, alerts, and status text. Record actual measured ratios and any exceptions.
 4. With a supported screen reader/browser pair such as NVDA with Firefox or Chrome, verify labels, field errors, loading/status announcements, analysis completion, save/review results, and session-expiry recovery.

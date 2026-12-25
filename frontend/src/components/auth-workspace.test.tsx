@@ -56,6 +56,7 @@ test('returns an authenticated workspace to sign-in when the list and session ch
 
   expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument();
   expect(screen.getByRole('alert')).toHaveTextContent('Your session expired. Sign in again.');
+  expect(screen.getByRole('heading', { name: 'Support workspace' })).toHaveFocus();
   expect(screen.queryByText(/private permission detail|anonymous/)).not.toBeInTheDocument();
 });
 

@@ -77,6 +77,7 @@ test('submits once and renders validated result labels without draft text', asyn
     />,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Analyze message' }));
+  expect(screen.getByRole('heading', { name: 'AI analysis' })).toHaveFocus();
   expect(
     await screen.findByText('Previously saved analysis. No new draft is available.'),
   ).toBeInTheDocument();
@@ -94,7 +95,7 @@ test('gives repeated analysis controls message-specific names and visible keyboa
       onSessionExpired={vi.fn()}
     />,
   );
-  const button = screen.getByRole('button', { name: 'Analyze customer message 4' });
+  const button = screen.getByRole('button', { name: 'Analyze message for customer message 4' });
   const select = screen.getByRole('combobox', { name: 'Reply language' });
   expect(select).toHaveValue('');
   select.focus();

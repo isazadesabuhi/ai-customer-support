@@ -18,6 +18,8 @@ from .views import (
     MessageDraftListView,
     MessageDraftReviewView,
     SupportDashboardView,
+    TicketEventsView,
+    TicketWorkflowView,
 )
 
 app_name = "support"
@@ -67,6 +69,16 @@ urlpatterns = [
         "conversations/<str:pk>/summary/",
         ConversationSummaryView.as_view(),
         name="conversation-summary",
+    ),
+    path(
+        "conversations/<str:pk>/workflow/",
+        TicketWorkflowView.as_view(),
+        name="ticket-workflow",
+    ),
+    path(
+        "conversations/<str:pk>/workflow/events/",
+        TicketEventsView.as_view(),
+        name="ticket-events",
     ),
     path(
         "conversations/<str:conversation_id>/messages/<str:message_id>/analysis/",

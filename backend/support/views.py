@@ -21,6 +21,7 @@ from accounts.roles import (
     ADD_KNOWLEDGE_DOCUMENT,
     ADD_MESSAGE,
     ANALYZE_MESSAGE_PERMISSIONS,
+    CHANGE_CONVERSATION,
     CHANGE_CUSTOMER,
     CHANGE_DRAFT_RESPONSE,
     CHANGE_KNOWLEDGE_DOCUMENT,
@@ -97,7 +98,11 @@ from .serializers import (
     MessageAnalysisSerializer,
     MessageCreateSerializer,
     MessageSerializer,
+    TicketActionSerializer,
+    TicketEventSerializer,
+    TicketWorkflowSerializer,
 )
+from .ticket_workflow import InvalidAssignee, TicketConflict, change_ticket
 
 logger = logging.getLogger(__name__)
 
@@ -268,9 +273,19 @@ class ConversationListView(SupportListCreateView):
             raise ValidationError({"status": ["Provide one status."]})
         if len(params.getlist("channel")) > 1:
             raise ValidationError({"channel": ["Provide one channel."]})
+        if len(params.getlist("queue")) > 1:
+            raise ValidationError({"queue": ["Provide one ticket queue."]})
         query = ConversationQuerySerializer(data=params.dict())
         query.is_valid(raise_exception=True)
-        return super().get_queryset().filter(**query.validated_data)
+        filters = dict(query.validated_data)
+        queue = filters.pop("queue", None)
+        if queue == "mine":
+            filters["assigned_to_id"] = self.request.user.pk
+        elif queue == "unassigned":
+            filters["assigned_to__isnull"] = True
+        elif queue == "escalated":
+            filters["escalated_at__isnull"] = False
+        return super().get_queryset().filter(**filters)
 
 
 def _duplicate_customer_response():
@@ -361,6 +376,44 @@ class ConversationDetailView(SupportAPIView, generics.RetrieveAPIView):
     support_permissions = {"GET": (VIEW_CONVERSATION,)}
     queryset = Conversation.objects.select_related("customer")
     serializer_class = ConversationSerializer
+
+
+class TicketWorkflowView(SupportAPIView, generics.RetrieveAPIView):
+    support_permissions = {
+        "GET": (VIEW_CONVERSATION,),
+        "PATCH": (VIEW_CONVERSATION, CHANGE_CONVERSATION),
+    }
+    queryset = Conversation.objects.select_related("assigned_to")
+    serializer_class = TicketWorkflowSerializer
+
+    def patch(self, request, pk):
+        ticket = self.get_object()
+        inputs = TicketActionSerializer(data=request.data)
+        inputs.is_valid(raise_exception=True)
+        try:
+            changed = change_ticket(
+                ticket.pk, actor=request.user, **inputs.validated_data
+            )
+        except Conversation.DoesNotExist:
+            raise NotFound from None
+        except InvalidAssignee as error:
+            raise ValidationError({"assignee": [str(error)]}) from None
+        except TicketConflict as error:
+            return Response({"detail": str(error)}, status=status.HTTP_409_CONFLICT)
+        return Response(self.get_serializer(changed).data)
+
+
+class TicketEventsView(SupportAPIView, generics.ListAPIView):
+    support_permissions = {"GET": (VIEW_CONVERSATION,)}
+    serializer_class = TicketEventSerializer
+    pagination_class = SupportPagination
+
+    def get_queryset(self):
+        ticket = generics.get_object_or_404(
+            Conversation.objects.only("id"), pk=self.kwargs["pk"]
+        )
+        self.check_object_permissions(self.request, ticket)
+        return ticket.ticket_events.all()
 
 
 class ConversationSummaryView(SupportAPIView):

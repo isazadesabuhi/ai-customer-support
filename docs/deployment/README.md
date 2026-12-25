@@ -139,6 +139,9 @@ The release keeps lexical retrieval until a workspace explicitly indexes
 allowlisted documents and enables semantic draft retrieval on its worker.
 [Semantic index setup](../development/setup.md#semantic-knowledge-index).
 
+For TASK-041 and TASK-042, apply migrations 0015 and 0016 in each workspace
+and rerun `provision_support_roles` to grant staff ticket workflow updates.
+
 Arrange external routing through the authorized TLS proxy. If Django admin
 static files are exposed, make the shared volume available to the trusted proxy
 or a dedicated static server. The example does not provision PostgreSQL, TLS, a

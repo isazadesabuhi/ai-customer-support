@@ -10,6 +10,7 @@ import {
   ConversationApiError,
   ConversationPage,
   ConversationStatusFilter,
+  TicketQueue,
   ChannelFilter,
   getConversations,
 } from '@/lib/conversations-api';
@@ -36,6 +37,7 @@ function formatCreatedAt(value: string): string {
 export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps) {
   const [status, setStatus] = useState<ConversationStatusFilter>('all');
   const [channel, setChannel] = useState<ChannelFilter>('all');
+  const [queue, setQueue] = useState<TicketQueue>('all');
   const [page, setPage] = useState(1);
   const [retry, setRetry] = useState(0);
   const [data, setData] = useState<ConversationPage | null>(null);
@@ -55,7 +57,7 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
       setAccessDenied(false);
       setStalePage(false);
       try {
-        const result = await getConversations(status, page, controller.signal, channel);
+        const result = await getConversations(status, page, controller.signal, channel, queue);
         if (active) setData(result);
       } catch (error) {
         if (!active) return;
@@ -89,7 +91,7 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
       active = false;
       controller.abort();
     };
-  }, [onSessionExpired, page, retry, status, channel]);
+  }, [onSessionExpired, page, retry, status, channel, queue]);
 
   function changeStatus(value: ConversationStatusFilter) {
     setStatus(value);
@@ -147,6 +149,22 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
                 {label}
               </option>
             ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-medium text-slate-800">
+          Ticket queue
+          <select
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2"
+            value={queue}
+            onChange={(event) => {
+              setQueue(event.target.value as TicketQueue);
+              setPage(1);
+            }}
+          >
+            <option value="all">All tickets</option>
+            <option value="mine">Assigned to me</option>
+            <option value="unassigned">Unassigned</option>
+            <option value="escalated">Escalated</option>
           </select>
         </label>
       </div>

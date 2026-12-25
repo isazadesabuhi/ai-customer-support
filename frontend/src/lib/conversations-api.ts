@@ -8,6 +8,7 @@ export type ConversationStatusFilter = ConversationStatus | 'all';
 export const CHANNEL_LABELS = { workspace: 'Workspace', email: 'Email', chat: 'Chat' } as const;
 export type ConversationChannel = keyof typeof CHANNEL_LABELS;
 export type ChannelFilter = ConversationChannel | 'all';
+export type TicketQueue = 'all' | 'mine' | 'unassigned' | 'escalated';
 
 export type ConversationSummary = {
   id: string;
@@ -310,6 +311,7 @@ export async function getConversations(
   page: number,
   signal?: AbortSignal,
   channel: ChannelFilter = 'all',
+  queue: TicketQueue = 'all',
 ): Promise<ConversationPage> {
   if (!Number.isSafeInteger(page) || page < 1) {
     throw new ConversationApiError('Choose a valid conversation page.', 'request_failed');
@@ -321,6 +323,7 @@ export async function getConversations(
   });
   if (status !== 'all') query.set('status', status);
   if (channel !== 'all') query.set('channel', channel);
+  if (queue !== 'all') query.set('queue', queue);
 
   let response: Response;
   try {

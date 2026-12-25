@@ -21,6 +21,8 @@ from .models import (
     KnowledgePublication,
     Message,
     MessageSender,
+    TicketAction,
+    TicketEvent,
 )
 
 
@@ -156,6 +158,68 @@ class ConversationQuerySerializer(serializers.Serializer):
     channel = serializers.ChoiceField(
         choices=CommunicationChannel.choices, required=False
     )
+    queue = serializers.ChoiceField(
+        choices=("mine", "unassigned", "escalated"), required=False
+    )
+
+
+class TicketWorkflowSerializer(serializers.ModelSerializer):
+    assignee = serializers.SlugRelatedField(
+        source="assigned_to", slug_field="username", read_only=True
+    )
+
+    class Meta:
+        model = Conversation
+        fields = (
+            "status",
+            "assignee",
+            "escalated_at",
+            "escalation_reason",
+            "updated_at",
+        )
+        read_only_fields = fields
+
+
+class TicketActionSerializer(serializers.Serializer):
+    action = serializers.ChoiceField(choices=TicketAction.choices)
+    expected_updated_at = serializers.DateTimeField()
+    assignee = serializers.CharField(max_length=150, required=False)
+    reason = serializers.CharField(max_length=500, required=False)
+
+    def to_internal_value(self, data):
+        if (
+            not isinstance(data, Mapping)
+            or data.keys() - self.fields.keys()
+            or not all(isinstance(value, str) for value in data.values())
+        ):
+            raise serializers.ValidationError("Provide a valid ticket action.")
+        return super().to_internal_value(data)
+
+    def validate(self, attrs):
+        action = attrs["action"]
+        if ("assignee" in attrs) != (action == TicketAction.ASSIGN) or (
+            "reason" in attrs
+        ) != (action == TicketAction.ESCALATE):
+            raise serializers.ValidationError(
+                "Provide an assignee only for assignment or a reason only for escalation."
+            )
+        return attrs
+
+
+class TicketEventSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = TicketEvent
+        fields = (
+            "id",
+            "action",
+            "actor",
+            "assignee",
+            "reason",
+            "previous_status",
+            "status",
+            "created_at",
+        )
+        read_only_fields = fields
 
 
 class MessageSerializer(serializers.ModelSerializer):

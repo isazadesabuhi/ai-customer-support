@@ -1,5 +1,6 @@
 from django.urls import path
 
+from .chat_views import CHAT_METHODS, chat_api
 from .email_webhooks import postmark_delivery, postmark_inbound
 from .views import (
     AnalysisJobView,
@@ -29,6 +30,15 @@ app_name = "support"
 
 # DRF validates UUID lookups after permission checks and returns JSON 404s.
 urlpatterns = [
+    *[
+        path(
+            f"chat/v1/<uuid:widget_id>/{action}/",
+            chat_api,
+            {"action": action},
+            name=f"chat-{action}",
+        )
+        for action in CHAT_METHODS
+    ],
     path(
         "automation/settings/",
         AutomationSettingsView.as_view(),

@@ -121,6 +121,7 @@ def _integer_setting(name: str, default: int, maximum: int) -> int:
     return int(value)
 
 
+CHAT_PILOT_ENABLED = _boolean_setting("CHAT_PILOT_ENABLED", False)
 SECURE_SSL_REDIRECT = _boolean_setting(
     "DJANGO_SECURE_SSL_REDIRECT", not local_development
 )

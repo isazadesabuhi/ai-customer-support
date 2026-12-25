@@ -476,6 +476,36 @@ class EmailMailbox(models.Model):
     )
 
 
+class ChatWidget(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    enabled = models.BooleanField(default=False)
+    allowed_origins = models.JSONField(default=list)
+    creation_day = models.DateField(null=True)
+    sessions_created = models.PositiveIntegerField(default=0)
+
+
+class ChatSession(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    widget = models.ForeignKey(ChatWidget, on_delete=models.CASCADE)
+    origin = models.CharField(max_length=254)
+    token_digest = models.CharField(max_length=64, unique=True, editable=False)
+    conversation = models.OneToOneField(
+        Conversation, on_delete=models.CASCADE, null=True
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(db_index=True)
+    revoked_at = models.DateTimeField(null=True)
+    messages_accepted = models.PositiveSmallIntegerField(default=0)
+    verified_link = models.ForeignKey(
+        CustomerAccountLink, on_delete=models.SET_NULL, null=True, related_name="+"
+    )
+    proof_link = models.ForeignKey(
+        CustomerAccountLink, on_delete=models.SET_NULL, null=True, related_name="+"
+    )
+    proof_digest = models.CharField(max_length=64, blank=True, editable=False)
+    proof_expires_at = models.DateTimeField(null=True)
+
+
 class AutomationPolicy(models.Model):
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
     revision = models.PositiveIntegerField(default=0)

@@ -1,6 +1,6 @@
 # API endpoints
 
-The API uses Django session cookies. Authenticated writes require the CSRF cookie and `X-CSRFToken` header. Responses include private and no-store cache directives. See the [local API setup](../development/setup.md#inspect-the-api-locally) and [authentication architecture](../architecture/authentication.md).
+The staff API uses Django session cookies. Authenticated writes require the CSRF cookie and `X-CSRFToken` header. Responses include private and no-store cache directives. See the [local API setup](../development/setup.md#inspect-the-api-locally) and [authentication architecture](../architecture/authentication.md).
 
 ## Obtain a CSRF token
 
@@ -335,3 +335,17 @@ Round-trip `updated_at` exactly, including fractional seconds. Successful change
 POST to `{draft_id}/review/` with `decision` set to `approved` or `rejected` and `expected_updated_at` set to the exact revision reviewed. The server records the reviewer and current time. Review decisions do not create or send a customer message.
 
 Both writes require an authenticated session and CSRF token. They return the updated draft with `200`, `400` for invalid input, `403` for missing grants, `404` for mismatched IDs, or `409` when the draft changed or was already reviewed. Read the current revision before retrying a stale write. Approved and rejected drafts are final. Draft access and review grants are described in the [role matrix](../architecture/authentication.md#roles-and-permissions).
+## Chat visitor API
+
+The pilot surface uses `/api/chat/v1/<widget-uuid>/` on a configured workspace host. Requests supply the installation's exact `Origin`. The API returns that origin for permitted requests and uses explicit preflight methods and headers. Browser calls use `credentials: 'omit'`. [CORS request headers and origin policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS)
+
+| Route | Request |
+| --- | --- |
+| `POST sessions/` | JSON `{}`. Returns the visitor session ID, bearer token, expiry, and verification state. |
+| `GET session/` | Returns the current session ID, expiry, and verification state. |
+| `DELETE session/` | Revokes the bearer token. |
+| `GET messages/?after=<cursor>` | Returns a bounded message page, cursor, and `has_more`. |
+| `POST messages/` | JSON `{ "client_id": "<uuid>", "text": "..." }`. Retry with the same ID and text after connection loss. |
+| `POST verify/` | JSON `{ "proof": "<one-time proof>" }`. Returns the current verification state. |
+
+Use the session bearer token in the `Authorization` header for every route except session creation. Sessions expire after two hours. Messages are limited to 2,000 characters, request bodies to 16 KiB, and accepted messages to 100 per session. A widget can create up to 250 sessions per UTC day. A chat appears in the staff inbox when a visitor sends the first message. Visitor history includes channel messages and omits internal staff notes.

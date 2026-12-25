@@ -206,6 +206,12 @@ To opt a mailbox into automatic analysis, run `python manage.py configure_inboun
 
 Support managers can open **Automation settings** in the workspace to control automatic analysis and drafting, category-based routing, escalation, and separate draft approval and sending. Routing only assigns unassigned open or pending tickets. Escalation keeps existing staff escalations. If the approval rule changes before dispatch, a blocked email can be queued again by a different authorized sender. The workspace database records changes and decisions in `support_automationaudit` and ticket actions in `support_ticketevent`.
 
+## Chat pilot provisioning
+
+For an authorized pilot environment, run `python manage.py configure_chat_widget --origin <site-origin> --enable` with that workspace's standalone configuration. Record the resulting public widget UUID. Enable the process-level `CHAT_PILOT_ENABLED=true` setting in the pilot API process. To disable a widget, rerun the command with its `--widget-id` and omit `--enable`. Keep the pilot switch disabled on public production infrastructure until the roadmap release gates pass.
+
+After authenticating a customer through an authorized channel, an operator can run `python manage.py issue_chat_proof --session <visitor-session-id> --verified-link <active-link-id>` with standalone workspace settings. Transfer the one-time output directly to the authenticated customer through the authorized channel. Treat the proof as a credential. It expires in five minutes and a new proof replaces any unused proof for that session.
+
 ## Deployment prerequisites and limitations
 
 - TASK-001's Node.js 24 runtime is exercised by hosted CI. Its outstanding

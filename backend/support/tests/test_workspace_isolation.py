@@ -166,6 +166,22 @@ def test_automation_settings_and_audit_are_workspace_scoped(companies):
     assert not AutomationAudit.objects.using("workspace_beta").exists()
 
 
+def test_chat_visitor_cannot_cross_workspace_hosts(companies, settings):
+    from support.models import ChatWidget
+
+    from .test_chat_api import ORIGIN, _url, create_visitor, origin_client
+
+    settings.CHAT_PILOT_ENABLED = True
+    with workspace_scope(HOSTS[ALPHA]):
+        widget = ChatWidget.objects.create(enabled=True, allowed_origins=[ORIGIN])
+    with workspace_scope(HOSTS[BETA]):
+        ChatWidget.objects.create(pk=widget.pk, enabled=True, allowed_origins=[ORIGIN])
+    _, auth = create_visitor(origin_client(HTTP_HOST=ALPHA), widget)
+    uri = _url(widget, "messages")
+    assert origin_client(HTTP_HOST=ALPHA).get(uri, **auth).status_code == 200
+    assert origin_client(HTTP_HOST=BETA).get(uri, **auth).status_code == 401
+
+
 def test_customer_directory_and_profile_are_scoped(companies):
     alpha, alpha_conversation, _, _ = companies[ALPHA]
     beta, _, _, beta_csrf = companies[BETA]

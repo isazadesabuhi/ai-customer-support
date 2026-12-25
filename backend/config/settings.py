@@ -122,6 +122,17 @@ def _integer_setting(name: str, default: int, maximum: int) -> int:
 
 
 CHAT_PILOT_ENABLED = _boolean_setting("CHAT_PILOT_ENABLED", False)
+CHAT_PUBLIC_RELEASE_APPROVED = _boolean_setting("CHAT_PUBLIC_RELEASE_APPROVED", False)
+try:
+    CHAT_TRUSTED_PROXIES = frozenset(
+        ipaddress.ip_address(value.strip())
+        for value in os.getenv("CHAT_TRUSTED_PROXIES", "").split(",")
+        if value.strip()
+    )
+except ValueError:
+    raise ImproperlyConfigured(
+        "CHAT_TRUSTED_PROXIES must contain exact IP addresses."
+    ) from None
 SECURE_SSL_REDIRECT = _boolean_setting(
     "DJANGO_SECURE_SSL_REDIRECT", not local_development
 )

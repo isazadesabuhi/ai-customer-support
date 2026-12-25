@@ -228,6 +228,12 @@ Support managers can create disabled widgets or update existing installations fr
 
 Automatic chat replies require the widget's separate opt-in and `CHAT_PILOT_ENABLED=true` on both the pilot API and its standalone worker. The worker uses only chatbot-approved documents for public answers and the existing curated semantic index where available. Each widget admits up to 100 reply jobs per UTC day and each visitor session up to 10. Visitors can ask `order <reference>` or `commande <reference>` for status from their verified account. The application returns the recorded status and source timestamp and keeps private messages restricted to the verified customer.
 
+Production chat also requires `CHAT_PUBLIC_RELEASE_APPROVED=true` and HTTPS. Keep release approval off until the project's privacy, security, and operational gates pass. Restrict direct API listener access and configure the trusted TLS proxy to overwrite forwarding headers. Cap chat request bodies at 16 KiB and configure upstream connection, timeout, and request-rate limits, including for unavailable origins and widget IDs. [Django proxy settings](https://docs.djangoproject.com/en/5.2/ref/settings/#secure-proxy-ssl-header) · [OWASP resource consumption guidance](https://api-security.owasp.org/editions/2023/en/0xa4-unrestricted-resource-consumption/)
+
+The application limits approved-origin traffic to 1,500 requests per workspace, 180 per peer, 36 writes per peer, 75 per visitor session, and five verification attempts per visitor session in each UTC minute. The workspace shares a budget of 200 automatic reply jobs per UTC day. Duplicate message retries still use the original client identifier. Disabling a widget or changing its allowed origins requires visitors to obtain fresh sessions.
+
+The server uses the direct peer by default. If a privately reachable reverse proxy must pass the browser's address, set `CHAT_TRUSTED_PROXIES` to its exact IP address or comma-delimited addresses and configure it to overwrite `X-Real-IP` with exactly one client address. Other forwarding headers are ignored for these limits. Run `python manage.py prune_chat_limits` daily per standalone workspace to remove counters older than two days. [MDN guidance on trusted forwarding headers](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Forwarded-For)
+
 ## Deployment prerequisites and limitations
 
 - TASK-001's Node.js 24 runtime is exercised by hosted CI. Its outstanding

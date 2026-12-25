@@ -1,5 +1,6 @@
-from django.conf import settings
 from django.utils import timezone
+
+from config.chat_surface import chat_surface_enabled
 
 from .channels import queue_channel_reply
 from .chat_sessions import ChatError, validate_chat_text
@@ -68,8 +69,9 @@ def request_human(session, widget):
 def staff_chat_access(session, ticket, actor):
     widget = session.widget
     return (
-        settings.CHAT_PILOT_ENABLED
+        chat_surface_enabled()
         and widget.enabled
+        and session.access_revision == widget.access_revision
         and session.origin in widget.allowed_origins
         and ticket.status in OPEN_STATUSES
         and session.expires_at > timezone.now()

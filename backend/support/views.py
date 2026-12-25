@@ -64,6 +64,7 @@ from .chat_handoff import (
     take_over_chat,
 )
 from .chat_sessions import ChatError, parse_public_uuid
+from .chat_settings import widget_access_revision
 from .chat_views import chat_message_data
 from .conversation_summaries import (
     enqueue_conversation_summary,
@@ -424,7 +425,16 @@ class ChatSettingsDetailView(SupportAPIView, generics.RetrieveAPIView):
             return Response(
                 {"detail": "Widget settings changed. Reload before saving."}, status=409
             )
-        inputs.save(revision=widget.revision + 1)
+        inputs.save(
+            revision=widget.revision + 1,
+            access_revision=widget_access_revision(
+                widget,
+                enabled=inputs.validated_data.get("enabled", widget.enabled),
+                origins=inputs.validated_data.get(
+                    "allowed_origins", widget.allowed_origins
+                ),
+            ),
+        )
         return Response(inputs.data)
 
 
@@ -498,6 +508,9 @@ class StaffChatView(SupportAPIView):
     def post(self, request, pk):
         session = self._session(pk, lock=True)
         ticket = Conversation.objects.select_for_update().get(pk=pk)
+        session.widget = ChatWidget.objects.select_for_update().get(
+            pk=session.widget_id
+        )
         body = request.data
         if not isinstance(body, dict):
             raise ValidationError({"detail": "Provide a valid chat action."})

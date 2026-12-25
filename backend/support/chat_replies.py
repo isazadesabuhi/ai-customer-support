@@ -3,7 +3,6 @@ from dataclasses import dataclass, field
 from datetime import UTC, timedelta
 from uuid import UUID, uuid4
 
-from django.conf import settings
 from django.db import DatabaseError
 from django.db.models import Q
 from django.utils import timezone
@@ -12,6 +11,7 @@ from ai.draft_generation import DraftGenerationRequest
 from ai.draft_safety import DraftSafetyOutcome
 from ai.knowledge_evidence import EvidencePassage, KnowledgeEvidence
 from ai.workflow import AIWorkflowError, get_ai_workflow
+from config.chat_surface import chat_surface_enabled
 from config.workspace import workspace_atomic
 
 from .channels import queue_channel_reply
@@ -208,6 +208,7 @@ def _answer(session, content):
 def _can_answer(session, widget, now):
     return (
         widget.enabled
+        and session.access_revision == widget.access_revision
         and widget.automated_replies
         and not session.handoff_requested_at
         and not session.human_started_at
@@ -300,7 +301,7 @@ def _finish_reply(claimed, reply, language):
 
 
 def process_next_chat_reply():
-    if not settings.CHAT_PILOT_ENABLED:
+    if not chat_surface_enabled():
         return False
     job, use_fallback = _claim_reply()
     if job is None:

@@ -11,6 +11,8 @@ from django.http import JsonResponse
 from django.http.request import split_domain_port
 from django.urls import Resolver404, resolve
 
+from .chat_surface import chat_request_enabled
+
 _database_scope = ContextVar("workspace_database", default=None)
 
 
@@ -104,7 +106,7 @@ class WorkspaceMiddleware:
 
     @staticmethod
     def _uses_widget_origin_policy(request):
-        if not settings.CHAT_PILOT_ENABLED or not request.path_info.startswith(
+        if not chat_request_enabled(request) or not request.path_info.startswith(
             "/api/chat/v1/"
         ):
             return False

@@ -69,6 +69,14 @@ The worker records one row for every stage that returns or fails within a live j
 
 Stage records commit independently of the final analysis and draft. A later error can leave an execution trail without publishing a result. A worker crash may leave only the stages it finished. Token metrics reflect typed stage responses, and some failures have no usage metadata. The records do not count physical provider retries or estimate cost. They store operational fields only and are kept out of the job API response. See the [support data model](data-model.md#analysis-jobs-and-stage-executions).
 
+## Conversation summaries
+
+The staff conversation detail page can request a summary from the existing standalone workspace worker. One provider call summarizes up to 12 recent customer and agent messages and 8,000 content characters. The worker takes the newest eligible turns first, then sends them in chronological order. When the newest message alone exceeds the budget, it sends that message's prefix. System messages, earlier summaries, and customer and knowledge records stay out of the provider input.
+
+The stored revision covers the selected IDs, order, senders and excerpts, coverage, and prompt version. Reads compare that revision with the current source selection. Source changes inside the window hide the previous summary and allow staff to request a refresh. Changes outside the selected window only affect freshness if they change coverage or which messages are included. The staff panel rechecks a displayed summary every 15 seconds and the original message history remains available.
+
+Summary admission shares the existing request and output budgets and reserves the smaller of 600 tokens and the configured client output cap for each possible provider attempt. Each workspace worker alternates between the message analysis and summary queues. It checks the requester and source before inference and before publishing. The worker holds no database transaction during inference. A 10-minute claim bounds recovery, and a replacement request fences off an expired worker. [API contract](../api/endpoints.md#summarize-a-conversation).
+
 ## Conversation history
 
 For a new job, the worker selects up to six eligible messages from the authorized conversation in one bounded query. Eligible turns come from customers or human agents and precede the target's `(created_at, id)` key. The loader reads only sender and content, using the existing conversation, timestamp, and ID index for lookup and ordering. It takes a recent suffix of whole turns up to 4,000 characters and returns it in chronological order. If a turn would exceed the budget, the loader stops extending the suffix. An oversized newest turn results in empty history. Replays skip the history query.

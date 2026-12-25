@@ -146,6 +146,10 @@ draft.save()
 
 `AIAnalysisQuota` keeps one counter row per authenticated requester and UTC day, plus one shared global row per UTC day. The requester row also stores the current UTC minute window and its request count. A nullable user identifies the unique global row; partial unique constraints enforce one global row and one user row per period. `request_count` counts newly accepted workflows, while `output_tokens_reserved` records the conservative maximum output tokens reserved for those workflows. Reservations share the transaction that creates a new `AnalysisJob` and are intentionally retained after provider or worker failure. Counters are operational controls, not a usage ledger or billing estimate. See the [AI workflow quota policy](ai-pipeline.md#endpoint-and-persistence).
 
+## Conversation summaries
+
+`ConversationSummary` is a private one-to-one record for a conversation. It holds the latest successful advisory result, its source revision, ordered source message IDs, coverage and generation time. The same row holds the current request's revision, requester, queue and claim timestamps, and an identifier that prevents an expired worker from publishing over a replacement. A partial message index supports bounded source reads without scanning system messages. Deleting a conversation deletes its summary.
+
 ## Knowledge documents
 
 `KnowledgeDocument` stores internal reference text uploaded through the [manager knowledge API](../api/endpoints.md#upload-and-list-knowledge-documents). Each row has a UUID, original basename, normalized UTF-8 text, its SHA-256 digest, an uploader reference that is cleared on account deletion, and a creation timestamp. A unique constraint on filename and digest makes matching uploads replayable and protects concurrent inserts. The listing selects metadata columns only. Each document owns ordered knowledge passages with a sparse word-count vector stored in PostgreSQL JSONB. A GIN index supports term matching. Document deletion cascades to its passages. See the [search contract](../api/endpoints.md#search-knowledge-documents). Multi-company isolation remains planned in TASK-040.

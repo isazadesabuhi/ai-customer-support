@@ -2,25 +2,40 @@
 
 ## Overview
 
-- Overall progress is 36 of 73 tasks completed.
+- Overall progress is 37 of 73 tasks completed.
 - Current phase is Phase 7 — Advanced Features.
-- Latest completed roadmap task is TASK-066 — Automatic language detection and multilingual support.
+- Latest completed roadmap task is TASK-067 — AI conversation summaries.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-035 through TASK-040, and TASK-066 |
+| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-035 through TASK-040, TASK-066 and TASK-067 |
 | In progress | None |
-| Not started | TASK-041 through TASK-065 and TASK-067 through TASK-073 |
+| Not started | TASK-041 through TASK-065 and TASK-068 through TASK-073 |
 | Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, and TASK-034 |
 | Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary) |
 
 The [commercial delivery plan](commercial-delivery-plan.md) covers TASK-041 through TASK-065 across customer communication, the embeddable chatbot, business integrations, and commercial launch. All 25 tasks remain Not Started.
 
-TASK-066 adds language detection and multilingual support to the staff workflow. TASK-067 through TASK-073 cover conversation summaries, customer profiles, knowledge-base management UI, PDF/DOCX ingestion, semantic retrieval, customer satisfaction feedback, and conditional carrier tracking. The commercial delivery plan documents the associated release gates.
+TASK-066 adds language detection and multilingual support to the staff workflow. TASK-067 adds on-demand conversation summaries. TASK-068 through TASK-073 cover customer profiles, knowledge-base management UI, PDF/DOCX ingestion, semantic retrieval, customer satisfaction feedback, and conditional carrier tracking. The commercial delivery plan documents the associated release gates.
 
 Historical task entries reflect their recorded verification dates. The current TASK-001 state and any later resolution are recorded in its latest follow-up section below.
+
+## TASK-067 — AI conversation summaries
+
+[TASK-067](TASK-067.md) is **Completed**. Authorized staff can request, read and refresh a structured summary in conversation detail. The standalone workspace worker processes bounded excerpts and saves the result with its source revision and coverage. A changed source hides the prior result and keeps the original message history available.
+
+| Verification | Result |
+| --- | --- |
+| `python -m pytest -m "not postgres"` | 835 passed, 484 deselected. |
+| `python -m pytest -m postgres --ds=config.postgres_test_settings` | 484 passed, 835 deselected on disposable PostgreSQL 17.12 with a non-superuser role. Includes CSRF and grants, queue admission, revision checks, concurrent replay, expired claims, provider failures, and two-workspace isolation. |
+| Backend quality | Ruff lint and format, Django checks, migration drift, and `python -m pip check` passed. |
+| Frontend | ESLint, Prettier, type checking, 111 tests across 16 files, and the production build passed on Node 24.22.3. |
+| Browser | Chrome with synthetic API responses verified keyboard access, generation and refresh, the hidden stale result, and the original message history. |
+| Documentation | Changed Markdown links and Git whitespace checks passed. |
+
+Same-session review checked the source bounds and ordering, prompt and output validation, request ownership, workspace routing, quota and claim transactions, source freshness on reads, and staff status handling. The review added an index for eligible message reads and checked HEAD and OPTIONS on the summary endpoint. Verification used fake LLM responses. Live summary quality remains unverified.
 
 ## TASK-066 — Automatic language detection and multilingual support
 
@@ -794,4 +809,4 @@ ESLint 9.39.5 currently emits npm's deprecation warning. The installed Next.js R
 
 ## Next planned task
 
-TASK-067 is the next Not Started task in the displayed roadmap order.
+TASK-068 is the next Not Started task in the displayed roadmap order.

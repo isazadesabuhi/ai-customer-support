@@ -8,10 +8,11 @@ from ai.errors import LLMConfigurationError
 from config.workspace import shared_workspace_mode
 from support.analysis import workspace_reply_language
 from support.analysis_jobs import process_next_analysis_job
+from support.conversation_summaries import process_next_summary_job
 
 
 class Command(BaseCommand):
-    help = "Process queued customer message analyses."
+    help = "Process queued customer message analyses and conversation summaries."
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -33,10 +34,13 @@ class Command(BaseCommand):
             workspace_reply_language()
         except LLMConfigurationError as error:
             raise CommandError(str(error)) from None
+        processors = (process_next_analysis_job, process_next_summary_job)
         try:
             while True:
                 close_old_connections()
-                processed = process_next_analysis_job()
+                first, second = processors
+                processed = first() or second()
+                processors = second, first
                 if options["once"]:
                     return
                 if not processed:

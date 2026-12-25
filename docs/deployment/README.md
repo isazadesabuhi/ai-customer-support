@@ -115,6 +115,12 @@ the detection stage. Jobs already queued can resume with their original
 English target and reservation. Set the optional worker fallback through
 `AI_DRAFT_DEFAULT_LANGUAGE` in each workspace's environment.
 
+For TASK-067, apply migration 0011 and run `provision_support_roles` in each
+workspace database before serving the summary endpoint. Restart each standalone
+analysis worker on the upgraded version so it also processes the summary queue.
+The shared API serves summary state and admits work. Provider calls use the
+workspace worker's existing configuration.
+
 Arrange external routing through the authorized TLS proxy. If Django admin
 static files are exposed, make the shared volume available to the trusted proxy
 or a dedicated static server. The example does not provision PostgreSQL, TLS, a

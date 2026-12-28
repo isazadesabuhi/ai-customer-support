@@ -83,7 +83,11 @@ test('retries the same message identifier and renders markup as literal text', a
   await waitFor(() => expect(retry).toHaveTextContent('Retry send'));
   expect(field).toHaveAttribute('readonly');
   fireEvent.submit(retry.closest('form')!);
-  await waitFor(() => expect(shadow.querySelector('ol p')).toHaveTextContent(message));
+  await waitFor(() =>
+    expect(
+      shadow.querySelector('[role="log"] ol > li[data-sender="customer"] p'),
+    ).toHaveTextContent(message),
+  );
   expect(shadow.querySelector('img')).toBeNull();
   expect(fetcher.mock.calls[3][1].body).toBe(fetcher.mock.calls[4][1].body);
 });

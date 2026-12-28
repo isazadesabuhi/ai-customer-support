@@ -32,7 +32,7 @@ function durationLabel(value: { average_seconds: number | null; samples: number 
 
 function MetricGroup({ title, metrics }: { title: string; metrics: [string, number | string][] }) {
   return (
-    <section className="rounded-2xl bg-white p-5 ring-1 ring-slate-200 sm:p-6">
+    <section className="metric rounded-2xl bg-white p-5 ring-1 ring-slate-200 sm:p-6">
       <h3 className="text-lg font-semibold text-slate-950">{title}</h3>
       <dl className="mt-4 divide-y divide-slate-200">
         {metrics.map(([label, value]) => (
@@ -251,6 +251,8 @@ export function SupportDashboard({ onSessionExpired }: { onSessionExpired: () =>
     );
   }
   const { period, conversations, analysis, drafts } = state.data;
+  const statusTotal =
+    conversations.open + conversations.pending + conversations.resolved + conversations.closed;
   const empty =
     Object.values(conversations).every((count) => count === 0) &&
     analysis.succeeded === 0 &&
@@ -272,6 +274,21 @@ export function SupportDashboard({ onSessionExpired }: { onSessionExpired: () =>
             No recorded activity.
           </p>
         )}
+      </div>
+      <div className="distribution" aria-hidden="true">
+        {(['open', 'pending', 'resolved', 'closed'] as const).map((status) => (
+          <div key={status} data-status={status}>
+            <span>{status}</span>
+            <b>{number.format(conversations[status])}</b>
+            <div>
+              <div
+                style={{
+                  width: (100 * conversations[status]) / Math.max(1, statusTotal) + '%',
+                }}
+              />
+            </div>
+          </div>
+        ))}
       </div>
       <div className="grid gap-4 lg:grid-cols-3">
         <MetricGroup

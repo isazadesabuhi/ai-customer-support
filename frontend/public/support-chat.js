@@ -114,12 +114,13 @@
     const languageSelect = element('select', '', { id: 'chat-language' });
     languageLabel.hidden = languageSelect.hidden = true;
 
-    const transcript = element('ol', '', {
+    const messageLog = element('div', '', {
       'aria-label': 'Chat messages',
       role: 'log',
       'aria-live': 'polite',
-      tabindex: '0',
     });
+    const transcript = element('ol', '', { tabindex: '0' });
+    messageLog.append(transcript);
     const status = element('p', '', { class: 'status', role: 'status' });
     const identity = element('p', '', { class: 'identity', role: 'status' });
     const handoffNotice = element('p', '', { class: 'handoff-status', role: 'status' });
@@ -167,7 +168,7 @@
       top,
       welcome,
       office,
-      transcript,
+      messageLog,
       status,
       actions,
       languageLabel,
@@ -206,7 +207,7 @@
       launch.textContent = config.title || t('Chat with support');
       title.textContent = config.title || t('Support chat');
       close.textContent = t('Close');
-      transcript.setAttribute('aria-label', t('Chat messages'));
+      messageLog.setAttribute('aria-label', t('Chat messages'));
       connect.textContent = t('Connect');
       refresh.textContent = t('Refresh messages');
       end.textContent = t('End chat');
@@ -370,6 +371,7 @@
       if (shownIds.has(message.id)) return;
       shownIds.add(message.id);
       const row = element('li');
+      row.dataset.sender = message.sender === 'customer' ? 'customer' : 'support';
       if (message.private === true) row.dataset.privateMessage = message.id;
       row.append(
         element('strong', t(message.sender === 'customer' ? 'You' : 'Support')),

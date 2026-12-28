@@ -1,4 +1,5 @@
 'use client';
+import { Avatar } from '@/components/identity';
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -122,11 +123,8 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
     : 0;
 
   return (
-    <section
-      aria-labelledby="conversations-heading"
-      className="mt-6 w-full rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-8"
-    >
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <section aria-labelledby="conversations-heading" className="inbox">
+      <div className="inbox-toolbar">
         <div>
           <h2 id="conversations-heading" className="text-2xl font-semibold tracking-tight">
             Conversations
@@ -239,8 +237,9 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
         <>
           <ul aria-label="Customer conversations" className="mt-6 divide-y divide-slate-200">
             {data.results.map((conversation) => (
-              <li key={conversation.id} className="py-4 first:pt-0 last:pb-0">
-                <article className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+              <li key={conversation.id}>
+                <article className="ticket">
+                  <Avatar name={conversation.customer.name} />
                   <div className="min-w-0">
                     <h3 className="break-words font-semibold text-slate-950">
                       <Link
@@ -253,14 +252,14 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
                     <p className="mt-1 break-words text-sm text-slate-700">
                       {conversation.customer.name} · {conversation.customer.email}
                     </p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      Created{' '}
-                      <time dateTime={conversation.created_at}>
-                        {formatCreatedAt(conversation.created_at)}
-                      </time>
-                    </p>
                   </div>
-                  <span className="w-fit rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-800">
+                  <p className="timestamp">
+                    Created{' '}
+                    <time dateTime={conversation.created_at}>
+                      {formatCreatedAt(conversation.created_at)}
+                    </time>
+                  </p>
+                  <span className="ticket-state" data-status={conversation.status}>
                     {STATUS_LABELS[conversation.status]}
                     {conversation.channel && ' · ' + CHANNEL_LABELS[conversation.channel]}
                     {conversation.chat_state === 'waiting' && ' · Waiting for an agent'}

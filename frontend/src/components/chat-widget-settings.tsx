@@ -156,181 +156,208 @@ export function ChatWidgetSettings() {
         </div>
       )}
       {selected && (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            save();
-          }}
-        >
-          <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
-            <p className="break-all text-sm sm:col-span-2">
-              Widget ID <code>{selected.id}</code>
-            </p>
-            <label className="text-sm">
-              <input
-                type="checkbox"
-                className="mr-2"
-                checked={selected.enabled}
-                onChange={(event) => setSelected({ ...selected, enabled: event.target.checked })}
-              />
-              Enable widget
-            </label>
-            <label className="text-sm">
-              <input
-                type="checkbox"
-                className="mr-2"
-                checked={selected.handoff_enabled}
-                onChange={(event) =>
-                  setSelected({ ...selected, handoff_enabled: event.target.checked })
-                }
-              />
-              Allow human handoff
-            </label>
-            <label className="text-sm sm:col-span-2">
-              <input
-                type="checkbox"
-                className="mr-2"
-                checked={selected.automated_replies}
-                onChange={(event) =>
-                  setSelected({ ...selected, automated_replies: event.target.checked })
-                }
-              />
-              Allow automatic replies from approved knowledge
-            </label>
-            <label className="text-sm">
-              Title
-              <input
-                className={entry}
-                maxLength={60}
-                value={selected.title}
-                onChange={(event) => setSelected({ ...selected, title: event.target.value })}
-              />
-            </label>
-            <label className="text-sm">
-              Accent color
-              <input
-                className={entry}
-                type="color"
-                value={selected.accent_color}
-                onChange={(event) => setSelected({ ...selected, accent_color: event.target.value })}
-              />
-            </label>
-            <label className="text-sm">
-              Welcome message
-              <textarea
-                className={entry}
-                maxLength={300}
-                value={selected.welcome_text}
-                onChange={(event) => setSelected({ ...selected, welcome_text: event.target.value })}
-              />
-            </label>
-            <label className="text-sm">
-              Approved origins, one per line
-              <textarea
-                className={entry}
-                value={origins}
-                onChange={(event) => setOrigins(event.target.value)}
-              />
-            </label>
-            <label className="text-sm">
-              Default language
-              <select
-                className={entry}
-                value={selected.default_language}
-                onChange={(event) =>
-                  setSelected({
-                    ...selected,
-                    default_language: event.target.value as DraftLanguage,
-                  })
-                }
+        <div className="widget-layout">
+          <aside className="preview" aria-label="Widget preview">
+            <p className="eyebrow">Welcome preview</p>
+            <div>
+              <strong
+                style={{
+                  borderColor: /^#[0-9a-f]{6}$/i.test(selected.accent_color)
+                    ? selected.accent_color
+                    : undefined,
+                }}
               >
-                {selected.supported_languages.map((code) => (
-                  <option key={code} value={code}>
-                    {languages[code]}
-                  </option>
+                {selected.title || 'Support chat'}
+              </strong>
+              {selected.welcome_text && <p>{selected.welcome_text}</p>}
+            </div>
+          </aside>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              save();
+            }}
+          >
+            <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
+              <p className="break-all text-sm sm:col-span-2">
+                Widget ID <code>{selected.id}</code>
+              </p>
+              <label className="text-sm">
+                <input
+                  type="checkbox"
+                  className="mr-2"
+                  checked={selected.enabled}
+                  onChange={(event) => setSelected({ ...selected, enabled: event.target.checked })}
+                />
+                Enable widget
+              </label>
+              <label className="text-sm">
+                <input
+                  type="checkbox"
+                  className="mr-2"
+                  checked={selected.handoff_enabled}
+                  onChange={(event) =>
+                    setSelected({ ...selected, handoff_enabled: event.target.checked })
+                  }
+                />
+                Allow human handoff
+              </label>
+              <label className="text-sm sm:col-span-2">
+                <input
+                  type="checkbox"
+                  className="mr-2"
+                  checked={selected.automated_replies}
+                  onChange={(event) =>
+                    setSelected({ ...selected, automated_replies: event.target.checked })
+                  }
+                />
+                Allow automatic replies from approved knowledge
+              </label>
+              <label className="text-sm">
+                Title
+                <input
+                  className={entry}
+                  maxLength={60}
+                  value={selected.title}
+                  onChange={(event) => setSelected({ ...selected, title: event.target.value })}
+                />
+              </label>
+              <label className="text-sm">
+                Accent color
+                <input
+                  className={entry}
+                  type="color"
+                  value={selected.accent_color}
+                  onChange={(event) =>
+                    setSelected({ ...selected, accent_color: event.target.value })
+                  }
+                />
+              </label>
+              <label className="text-sm">
+                Welcome message
+                <textarea
+                  className={entry}
+                  maxLength={300}
+                  value={selected.welcome_text}
+                  onChange={(event) =>
+                    setSelected({ ...selected, welcome_text: event.target.value })
+                  }
+                />
+              </label>
+              <label className="text-sm">
+                Approved origins, one per line
+                <textarea
+                  className={entry}
+                  value={origins}
+                  onChange={(event) => setOrigins(event.target.value)}
+                />
+              </label>
+              <label className="text-sm">
+                Default language
+                <select
+                  className={entry}
+                  value={selected.default_language}
+                  onChange={(event) =>
+                    setSelected({
+                      ...selected,
+                      default_language: event.target.value as DraftLanguage,
+                    })
+                  }
+                >
+                  {selected.supported_languages.map((code) => (
+                    <option key={code} value={code}>
+                      {languages[code]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <fieldset className="flex flex-wrap gap-3 text-sm">
+                <legend>Available languages</legend>
+                {Object.entries(languages).map(([code, name]) => (
+                  <label key={code}>
+                    <input
+                      type="checkbox"
+                      className="mr-1"
+                      checked={selected.supported_languages.includes(code as DraftLanguage)}
+                      disabled={code === selected.default_language}
+                      onChange={(event) =>
+                        setSelected({
+                          ...selected,
+                          supported_languages: event.target.checked
+                            ? [...selected.supported_languages, code as DraftLanguage]
+                            : selected.supported_languages.filter((language) => language !== code),
+                        })
+                      }
+                    />
+                    {name}
+                  </label>
                 ))}
-              </select>
-            </label>
-            <fieldset className="flex flex-wrap gap-3 text-sm">
-              <legend>Available languages</legend>
-              {Object.entries(languages).map(([code, name]) => (
-                <label key={code}>
-                  <input
-                    type="checkbox"
-                    className="mr-1"
-                    checked={selected.supported_languages.includes(code as DraftLanguage)}
-                    disabled={code === selected.default_language}
-                    onChange={(event) =>
-                      setSelected({
-                        ...selected,
-                        supported_languages: event.target.checked
-                          ? [...selected.supported_languages, code as DraftLanguage]
-                          : selected.supported_languages.filter((language) => language !== code),
-                      })
-                    }
-                  />
-                  {name}
-                </label>
-              ))}
+              </fieldset>
+              <fieldset className="flex flex-wrap gap-3 text-sm sm:col-span-2">
+                <legend>Office days, leave empty for all hours</legend>
+                {days.map((day, index) => (
+                  <label key={day}>
+                    <input
+                      type="checkbox"
+                      className="mr-1"
+                      checked={selected.office_days.includes(index)}
+                      onChange={(event) =>
+                        setSelected({
+                          ...selected,
+                          office_days: event.target.checked
+                            ? [...selected.office_days, index]
+                            : selected.office_days.filter((value) => value !== index),
+                        })
+                      }
+                    />
+                    {day}
+                  </label>
+                ))}
+              </fieldset>
+              <label className="text-sm sm:col-span-2">
+                Office timezone
+                <input
+                  className={entry}
+                  required
+                  maxLength={64}
+                  value={selected.office_timezone}
+                  onChange={(event) =>
+                    setSelected({ ...selected, office_timezone: event.target.value })
+                  }
+                />
+              </label>
+              <label className="text-sm">
+                Opens
+                <input
+                  className={entry}
+                  type="time"
+                  required
+                  value={selected.office_start}
+                  onChange={(event) =>
+                    setSelected({ ...selected, office_start: event.target.value })
+                  }
+                />
+              </label>
+              <label className="text-sm">
+                Closes
+                <input
+                  className={entry}
+                  type="time"
+                  required
+                  value={selected.office_end}
+                  onChange={(event) => setSelected({ ...selected, office_end: event.target.value })}
+                />
+              </label>
             </fieldset>
-            <fieldset className="flex flex-wrap gap-3 text-sm sm:col-span-2">
-              <legend>Office days, leave empty for all hours</legend>
-              {days.map((day, index) => (
-                <label key={day}>
-                  <input
-                    type="checkbox"
-                    className="mr-1"
-                    checked={selected.office_days.includes(index)}
-                    onChange={(event) =>
-                      setSelected({
-                        ...selected,
-                        office_days: event.target.checked
-                          ? [...selected.office_days, index]
-                          : selected.office_days.filter((value) => value !== index),
-                      })
-                    }
-                  />
-                  {day}
-                </label>
-              ))}
-            </fieldset>
-            <label className="text-sm sm:col-span-2">
-              Office timezone
-              <input
-                className={entry}
-                required
-                maxLength={64}
-                value={selected.office_timezone}
-                onChange={(event) =>
-                  setSelected({ ...selected, office_timezone: event.target.value })
-                }
-              />
-            </label>
-            <label className="text-sm">
-              Opens
-              <input
-                className={entry}
-                type="time"
-                required
-                value={selected.office_start}
-                onChange={(event) => setSelected({ ...selected, office_start: event.target.value })}
-              />
-            </label>
-            <label className="text-sm">
-              Closes
-              <input
-                className={entry}
-                type="time"
-                required
-                value={selected.office_end}
-                onChange={(event) => setSelected({ ...selected, office_end: event.target.value })}
-              />
-            </label>
-          </fieldset>
-          <button type="submit" className={`${button} mt-5 bg-teal-800 text-white`} disabled={busy}>
-            Save widget settings
-          </button>
-        </form>
+            <button
+              type="submit"
+              className={`${button} mt-5 bg-teal-800 text-white`}
+              disabled={busy}
+            >
+              Save widget settings
+            </button>
+          </form>
+        </div>
       )}
     </section>
   );

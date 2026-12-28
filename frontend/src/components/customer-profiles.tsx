@@ -1,4 +1,5 @@
 'use client';
+import { Avatar } from '@/components/identity';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -153,7 +154,7 @@ export function CustomersDirectory({ canCreate }: { canCreate: boolean }) {
   }
 
   return (
-    <div className="mt-6 grid gap-6">
+    <div className="directory">
       <section aria-label="Search customers" className="rounded-xl bg-white p-5 shadow-sm">
         <form
           className="flex flex-wrap items-end gap-2"
@@ -192,11 +193,14 @@ export function CustomersDirectory({ canCreate }: { canCreate: boolean }) {
             ) : (
               <ul className="mt-3 divide-y divide-slate-200">
                 {directory.results.map((customer) => (
-                  <li key={customer.id} className="break-words py-3">
-                    <Link href={`/customers/${customer.id}`} className={linkStyle}>
-                      {customer.name}
-                    </Link>
-                    <p className="text-sm text-slate-600">{customer.email}</p>
+                  <li key={customer.id} className="contact">
+                    <Avatar name={customer.name} />
+                    <div>
+                      <Link href={`/customers/${customer.id}`} className={linkStyle}>
+                        {customer.name}
+                      </Link>
+                      <p className="text-sm text-slate-600">{customer.email}</p>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -251,11 +255,13 @@ function CustomerHistory({ customerId }: { customerId: string }) {
           ) : (
             <ul className="mt-2 divide-y divide-slate-200">
               {history.results.map((conversation) => (
-                <li key={conversation.id} className="break-words py-3">
+                <li key={conversation.id} className="record">
                   <Link href={`/conversations/${conversation.id}`} className={linkStyle}>
                     {conversation.subject}
                   </Link>
-                  <p className="text-sm capitalize">{conversation.status}</p>
+                  <p className="ticket-state capitalize" data-status={conversation.status}>
+                    {conversation.status}
+                  </p>
                 </li>
               ))}
             </ul>
@@ -315,8 +321,9 @@ export function CustomerProfileView({
       </p>
     );
   return (
-    <>
+    <div className="profile">
       <section className="mt-6 rounded-xl bg-white p-5 shadow-sm">
+        <Avatar name={profile.name} />
         <h2 className="break-words text-xl font-semibold">{profile.name}</h2>
         <p className="break-words text-sm text-slate-600">{profile.email}</p>
         <p className="mt-2 text-sm">
@@ -346,6 +353,6 @@ export function CustomerProfileView({
         )}
       </section>
       {canViewHistory && <CustomerHistory customerId={customerId} />}
-    </>
+    </div>
   );
 }

@@ -3,6 +3,7 @@ import { Avatar, Brand, Icon } from '@/components/identity';
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { inboxQuery, readInboxView, type InboxView } from '@/lib/inbox-view';
 import { AuthenticationError, CurrentUser, getCurrentUser, signIn, signOut } from '@/lib/auth-api';
 import { ConversationsInbox } from '@/components/conversations-inbox';
 import { ConversationDetail } from '@/components/conversation-detail';
@@ -14,6 +15,7 @@ import { ChatWidgetSettings } from '@/components/chat-widget-settings';
 
 type AuthPanelProps = {
   conversationId?: string;
+  inboxView?: InboxView;
   dashboard?: boolean;
   customers?: boolean;
   customerId?: string;
@@ -69,6 +71,7 @@ function canViewChatAnalytics(user: CurrentUser) {
 
 export function AuthPanel({
   conversationId,
+  inboxView = readInboxView(''),
   dashboard = false,
   customers = false,
   customerId,
@@ -79,6 +82,7 @@ export function AuthPanel({
 }: AuthPanelProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [user, setUser] = useState<CurrentUser | null>(null);
+  const inboxHref = '/' + inboxQuery(inboxView);
   const [checkingSession, setCheckingSession] = useState(true);
   const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -377,7 +381,7 @@ export function AuthPanel({
                         {items.map((page) => (
                           <Link
                             key={page.href}
-                            href={page.href}
+                            href={page.href === '/' ? inboxHref : page.href}
                             aria-current={
                               page === current
                                 ? customerId || conversationId
@@ -511,12 +515,19 @@ export function AuthPanel({
               ) : user && conversationId ? (
                 <ConversationDetail
                   key={conversationId}
+                  inboxHref={inboxHref}
                   conversationId={conversationId}
                   onSessionExpired={handleSessionExpired}
                   permissions={user.permissions}
                 />
               ) : user ? (
-                <ConversationsInbox onSessionExpired={handleSessionExpired} />
+                <ConversationsInbox
+                  onSessionExpired={handleSessionExpired}
+                  view={inboxView}
+                  onViewChange={(next) =>
+                    window.history.replaceState(null, '', '/' + inboxQuery(next))
+                  }
+                />
               ) : null}
             </div>
           </div>

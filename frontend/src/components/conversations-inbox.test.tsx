@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { readInboxView } from '@/lib/inbox-view';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { ConversationsInbox } from '@/components/conversations-inbox';
@@ -29,8 +31,14 @@ function page(
 }
 
 function renderInbox(onSessionExpired = vi.fn()) {
+  function TestInbox() {
+    const [view, setView] = useState(() => readInboxView(''));
+    return (
+      <ConversationsInbox onSessionExpired={onSessionExpired} view={view} onViewChange={setView} />
+    );
+  }
   return {
-    ...render(<ConversationsInbox onSessionExpired={onSessionExpired} />),
+    ...render(<TestInbox />),
     onSessionExpired,
   };
 }

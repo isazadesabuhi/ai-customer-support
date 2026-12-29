@@ -1,9 +1,9 @@
-import { AuthPanel } from '@/components/auth-panel';
+import { InboxWorkspace } from '@/components/inbox-workspace';
 
 export default function HomePage() {
   return (
     <main>
-      <AuthPanel />
+      <InboxWorkspace />
     </main>
   );
 }

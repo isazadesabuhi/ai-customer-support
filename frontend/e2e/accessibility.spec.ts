@@ -299,9 +299,9 @@ test('axe scans sign-in, inbox, detail, draft review, and the simulated demo', a
   await expect(page.getByRole('heading', { name: longSubject })).toBeVisible();
   await axeScan(page, 'conversation detail');
   await page.getByRole('button', { name: 'Analyze message for customer message 1' }).click();
-  await expect(
-    page.getByText('Analysis complete. A draft is available for human review.'),
-  ).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('Analysis complete. A draft was generated.')).toBeVisible({
+    timeout: 10_000,
+  });
   await expect(page.getByRole('textbox', { name: 'Draft text' })).toBeVisible();
   await axeScan(page, 'analysis and draft review');
 
@@ -351,7 +351,7 @@ async function keyboardWorkflow(page: Page) {
   await expect(page.getByText('Analysis is processing…')).toBeVisible();
   const analysisHeading = page.getByRole('heading', { name: 'AI analysis', exact: true });
   await expect(analysisHeading).toBeFocused();
-  const completion = page.getByText('Analysis complete. A draft is available for human review.');
+  const completion = page.getByText('Analysis complete. A draft was generated.');
   await expect(completion).toBeVisible({ timeout: 10_000 });
   await expect(analysisHeading).toBeFocused();
   await expect(page.getByRole('textbox', { name: 'Draft text' })).toBeVisible();
@@ -384,8 +384,17 @@ async function keyboardWorkflow(page: Page) {
     page.getByRole('status').filter({ hasText: 'Draft approved. No message was sent.' }),
   ).toBeVisible();
   expect(state.draft?.status).toBe('approved');
+  await expect(completion).toBeVisible();
+  await expect(
+    page.getByText('A draft is available for human review.', { exact: false }),
+  ).toHaveCount(0);
   await checkLayout(page, 'draft-approved');
   expect(state.analysisSubmissions).toBe(1);
+
+  await tabTo(page, page.getByRole('link', { name: 'Return to conversations' }));
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Filter by status')).toHaveValue('open');
+  await expect(page.getByText('Page 2', { exact: true })).toBeVisible();
 
   const menu = page.getByRole('button', { name: 'Menu', exact: true });
   if (await menu.isVisible()) {
@@ -393,6 +402,8 @@ async function keyboardWorkflow(page: Page) {
     await page.keyboard.press('Enter');
     await expect(menu).toHaveAttribute('aria-expanded', 'true');
   }
+  const inboxLink = page.getByRole('link', { name: 'Inbox', exact: true });
+  await expect(inboxLink).toHaveAttribute('href', '/?status=open&page=2');
   await tabTo(page, page.getByRole('button', { name: 'Sign out' }));
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
@@ -402,6 +413,21 @@ async function keyboardWorkflow(page: Page) {
 
 test('completes the support workflow by keyboard at desktop width', async ({ page }) => {
   await keyboardWorkflow(page);
+});
+
+test('restores channel and ticket queue on return, sidebar navigation, and refresh', async ({
+  page,
+}) => {
+  await installApi(page, newState({ session: true }));
+  await page.goto('/?status=open&channel=email&queue=mine&page=2');
+  await page.getByRole('link', { name: longSubject }).click();
+  await page.getByRole('link', { name: 'Inbox', exact: true }).click();
+  await page.getByRole('link', { name: 'Inbox', exact: true }).click();
+  await page.reload();
+  await expect(page.getByLabel('Filter by status')).toHaveValue('open');
+  await expect(page.getByLabel('Filter by channel')).toHaveValue('email');
+  await expect(page.getByLabel('Ticket queue')).toHaveValue('mine');
+  await expect(page.getByText('Page 2', { exact: true })).toBeVisible();
 });
 
 test('completes the support workflow by keyboard at 320 CSS pixels', async ({ page }) => {

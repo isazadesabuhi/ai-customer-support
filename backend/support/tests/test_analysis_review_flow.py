@@ -23,7 +23,10 @@ from support.models import (
     AIAnalysis,
     AIStageExecution,
     AnalysisJob,
+    ChannelDirection,
+    ChannelMessage,
     DraftResponse,
+    EmailDelivery,
     Message,
 )
 
@@ -248,6 +251,10 @@ def test_analysis_worker_and_human_review(
     assert draft.reviewed_at is not None
     assert draft.content == "Please share your order reference."
     assert Message.objects.count() == 1
+    assert not ChannelMessage.objects.filter(
+        direction=ChannelDirection.OUTBOUND
+    ).exists()
+    assert not EmailDelivery.objects.exists()
     factory.assert_called_once()
 
 

@@ -12,13 +12,28 @@
 | --- | --- |
 | Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-034 through TASK-053, TASK-060, TASK-062, and TASK-066 through TASK-072 |
 | In progress | None |
-| Not started | TASK-054 through TASK-059, TASK-063 through TASK-065, and TASK-073 |
-| Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, and TASK-061 |
+| Not started | TASK-054 through TASK-059, TASK-064 through TASK-065, and TASK-073 |
+| Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, TASK-061, and TASK-063 |
 | Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary) |
 
 The [commercial delivery plan](commercial-delivery-plan.md) covers customer communication, the embeddable chatbot, business integrations, and commercial launch.
 
 TASK-066 through TASK-071 add multilingual replies, summaries, customer profiles, knowledge-base management, PDF and DOCX ingestion, and semantic draft retrieval. TASK-072 covers customer satisfaction feedback and TASK-073 covers conditional carrier tracking. The commercial delivery plan documents the associated release gates.
+
+## TASK-063 — Workspace privacy controls
+
+2026-12-29. [TASK-063](TASK-063.md) is **Partially Completed**. The [operator guide](../architecture/workspace-privacy.md) covers workspace-only policy and holds, explicit grants, customer export, preview and confirmed erasure, scheduled retention, and recovery. No real-data policy was enabled. TASK-054 connector inventory, client privacy approval and hosted operator evidence remain outstanding.
+
+**Recovery rehearsal.** Used synthetic data and a loopback-only PostgreSQL 17.12 server. Took a custom-format `pg_dump` before customer and document erasure, completed both erasures through the staff API, and saved the signed receipts independently. Used `pg_restore --exit-on-error` into a fresh isolated database. Before reconciliation the customer profile and chat transcript both returned HTTP 200 and knowledge search found one result. After replay the same requests returned 404, 401 and zero search results. A second replay produced the same outcome. This tests workspace recovery, including denial of the previous visitor token. Production backup retention and external provider actions still require separate evidence.
+
+**Independent review.** Review identified inbound email replay, legacy usage totals, customer identifiers in automation audits, and recovery file permissions and timestamps as issues. The implementation now suppresses erased inbound events, preserves aggregate counts, removes attributable audit references and preserves the original erasure date in restricted recovery receipts. The reviewer rechecked the fixes, the worker race, tests and guide. Earlier test runs also exposed a nested PostgreSQL transaction in a test fixture and a test client that invalidated its own session on a cross-host request. Those test setup issues were corrected.
+
+| Final check from `backend/` | Result |
+| --- | --- |
+| `python -m pytest -m "not postgres" -q` | 891 passed, 615 deselected |
+| `python -m pytest -m postgres --ds=config.postgres_test_settings -q` | 615 passed, 891 deselected, including overlapping workspace IDs, permission revocation, actual worker contention, rollback, replay, policy exceptions and cutoff boundaries |
+| `ruff check .`, `ruff format --check .` | Passed, 296 files formatted |
+| `python manage.py check`, `python manage.py makemigrations --dry-run --check` | No issues or migration drift |
 
 ## TASK-062 — Company AI usage and cost (2026-12-29)
 

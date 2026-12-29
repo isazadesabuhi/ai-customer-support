@@ -133,7 +133,7 @@ export function ConversationDetail({
     : 0;
 
   return (
-    <div className="mt-6 w-full">
+    <div className="case-view">
       {!isConversationId(conversationId) || notFound ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-6" role="alert">
           <h2 className="font-semibold text-amber-950">Conversation not found</h2>
@@ -211,7 +211,7 @@ export function ConversationDetail({
             aria-labelledby="conversation-detail-heading"
           >
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div className="min-w-0">
+              <div className="min-w-0 max-w-full">
                 <h2
                   id="conversation-detail-heading"
                   className="break-words text-2xl font-semibold tracking-tight"
@@ -232,7 +232,7 @@ export function ConversationDetail({
                   · {conversation.customer.email}
                 </p>
               </div>
-              <span className="w-fit rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-800">
+              <span className="ticket-state" data-status={conversation.status}>
                 {STATUS_LABELS[conversation.status]}
                 {conversation.channel && ' · ' + CHANNEL_LABELS[conversation.channel]}
               </span>
@@ -243,6 +243,9 @@ export function ConversationDetail({
             >
               Return to conversations
             </Link>
+            <a className="jump" href="#message-history-heading">
+              Jump to messages ↓
+            </a>
             <dl className="mt-5 grid gap-3 border-t border-slate-200 pt-4 text-sm sm:grid-cols-2">
               <div>
                 <dt className="font-medium text-slate-600">Created</dt>
@@ -300,7 +303,7 @@ export function ConversationDetail({
             className="mt-6 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-8"
             aria-labelledby="message-history-heading"
           >
-            <h2 id="message-history-heading" className="text-xl font-semibold">
+            <h2 id="message-history-heading" tabIndex={-1} className="text-xl font-semibold">
               Message history
             </h2>
             {messages.results.length === 0 ? (
@@ -311,7 +314,10 @@ export function ConversationDetail({
               <ol aria-label="Conversation messages" className="mt-5 space-y-4">
                 {messages.results.map((message, messageIndex) => (
                   <li key={message.id}>
-                    <article className="rounded-xl border border-slate-200 p-4">
+                    <article
+                      data-sender={message.sender}
+                      className="rounded-xl border border-slate-200 p-4"
+                    >
                       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                         <h3 className="text-sm font-semibold">{SENDER_LABELS[message.sender]}</h3>
                         <time className="text-xs text-slate-500" dateTime={message.created_at}>

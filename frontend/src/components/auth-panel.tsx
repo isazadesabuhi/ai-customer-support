@@ -1,4 +1,5 @@
 'use client';
+import { Avatar, Brand, Icon } from '@/components/identity';
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -76,15 +77,26 @@ export function AuthPanel({
   chatbot = false,
   chatAnalytics = false,
 }: AuthPanelProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
   const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
+  const restoreHeadingFocus = useRef(false);
+  const attachHeading = useCallback((element: HTMLHeadingElement | null) => {
+    if (!element) restoreHeadingFocus.current = document.activeElement === heading.current;
+    heading.current = element;
+    if (element && restoreHeadingFocus.current) {
+      element.focus();
+      restoreHeadingFocus.current = false;
+    }
+  }, []);
 
   const handleSessionExpired = useCallback(() => {
     heading.current?.focus();
+    setMenuOpen(false);
     setUser(null);
     setMessage('Your session expired. Sign in again.');
   }, []);
@@ -98,6 +110,7 @@ export function AuthPanel({
       setUser(await getCurrentUser());
     } catch (error) {
       if (error instanceof AuthenticationError && error.code === 'unauthenticated') {
+        setMenuOpen(false);
         setUser(null);
       } else {
         setSessionUnavailable(true);
@@ -122,9 +135,11 @@ export function AuthPanel({
       .catch((error: unknown) => {
         if (!active) return;
         if (error instanceof AuthenticationError && error.code === 'unauthenticated') {
+          setMenuOpen(false);
           setUser(null);
           setSessionUnavailable(false);
         } else {
+          setMenuOpen(false);
           setUser(null);
           setSessionUnavailable(true);
           setMessage('Could not check your session. Check the connection and retry.');
@@ -167,10 +182,12 @@ export function AuthPanel({
     setMessage('');
     try {
       await signOut();
+      setMenuOpen(false);
       setUser(null);
       setSessionUnavailable(false);
     } catch (error) {
       if (error instanceof AuthenticationError && error.code === 'unauthenticated') {
+        setMenuOpen(false);
         setUser(null);
         setMessage('Your session has ended. Sign in again.');
       } else {
@@ -183,6 +200,7 @@ export function AuthPanel({
             sessionError instanceof AuthenticationError &&
             sessionError.code === 'unauthenticated'
           ) {
+            setMenuOpen(false);
             setUser(null);
             setMessage('Your session has ended. Sign in again.');
           } else {
@@ -195,220 +213,302 @@ export function AuthPanel({
     }
   }
 
+  const pages = [
+    { group: 'Workspace', name: 'Inbox', icon: 'inbox', href: '/', visible: true, active: false },
+    {
+      group: 'Workspace',
+      name: 'Customers',
+      icon: 'people',
+      href: '/customers',
+      visible: user?.permissions.includes('support.view_customer'),
+      active: customers,
+    },
+    {
+      group: 'Workspace',
+      name: 'Knowledge base',
+      icon: 'book',
+      href: '/knowledge',
+      visible: user && canViewKnowledge(user),
+      active: knowledge,
+    },
+    {
+      group: 'Reports',
+      name: 'Support dashboard',
+      icon: 'metrics',
+      href: '/dashboard',
+      visible: user && canViewDashboard(user),
+      active: dashboard,
+    },
+    {
+      group: 'Reports',
+      name: 'Chatbot analytics',
+      icon: 'chart',
+      href: '/chat-analytics',
+      visible: user && canViewChatAnalytics(user),
+      active: chatAnalytics,
+    },
+    {
+      group: 'Settings',
+      name: 'Automation settings',
+      icon: 'auto',
+      href: '/automation',
+      visible: user && canManageAutomation(user),
+      active: automation,
+    },
+    {
+      group: 'Settings',
+      name: 'Chatbot settings',
+      icon: 'chat',
+      href: '/chat-settings',
+      visible: user && canManageChatbot(user),
+      active: chatbot,
+    },
+  ] as const;
+  const current = pages.find((page) => page.active) ?? pages[0];
+  const title = customerId
+    ? 'Customer profile'
+    : conversationId
+      ? 'Conversation detail'
+      : current.name;
+  const alert = message && (
+    <p className="mt-4 text-sm text-red-800" id="auth-message" role="alert">
+      {message}
+    </p>
+  );
   return (
-    <div className="w-full max-w-6xl">
-      <section
-        aria-labelledby="auth-heading"
-        className={`w-full ${user ? 'max-w-6xl' : 'max-w-md'} rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8`}
-      >
-        <h2 id="auth-heading" ref={heading} tabIndex={-1} className="text-xl font-semibold">
-          Support workspace
-        </h2>
-        {checkingSession ? (
-          <p role="status" className="mt-5 text-sm text-slate-600">
-            Checking your session…
-          </p>
-        ) : sessionUnavailable ? (
-          <div className="mt-5 space-y-4">
-            <p className="text-sm text-slate-600">Your session could not be checked.</p>
-            <button
-              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
-              disabled={busy}
-              onClick={checkSession}
-              type="button"
-            >
-              {checkingSession ? 'Checking…' : 'Retry connection'}
-            </button>
-          </div>
-        ) : user ? (
-          <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p>
-                Signed in as <strong>{user.username}</strong>
+    <>
+      {!user ? (
+        <div className="entry">
+          <section className="welcome">
+            <Brand />
+            <h1 ref={attachHeading} tabIndex={-1}>
+              Customer support workspace
+            </h1>
+            <p>Sign in to review conversations and AI drafts.</p>
+            {checkingSession ? (
+              <p role="status" className="mt-5 text-sm text-slate-600">
+                Checking your session…
               </p>
-              <p className="text-sm capitalize text-slate-600">{user.role.replaceAll('_', ' ')}</p>
-            </div>
-            <button
-              className="w-fit rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
-              disabled={busy}
-              onClick={handleSignOut}
-              type="button"
-            >
-              {busy
-                ? 'Signing out…'
-                : message.toLowerCase().includes('retry sign out')
-                  ? 'Retry sign out'
-                  : 'Sign out'}
-            </button>
-          </div>
-        ) : (
-          <form className="mt-5 space-y-4" onSubmit={handleSignIn}>
-            <label className="block text-sm font-medium" htmlFor="username">
-              Username
-              <input
-                autoComplete="username"
-                className="mt-1 block w-full rounded-lg border border-slate-500 px-3 py-2 focus:border-teal-700 focus:outline-2 focus:outline-teal-700"
-                id="username"
-                name="username"
-                required
-                disabled={busy}
-                aria-describedby={message ? 'auth-message' : undefined}
-              />
-            </label>
-            <label className="block text-sm font-medium" htmlFor="password">
-              Password
-              <input
-                autoComplete="current-password"
-                className="mt-1 block w-full rounded-lg border border-slate-500 px-3 py-2 focus:border-teal-700 focus:outline-2 focus:outline-teal-700"
-                id="password"
-                name="password"
-                required
-                type="password"
-                disabled={busy}
-                aria-describedby={message ? 'auth-message' : undefined}
-              />
-            </label>
-            <button
-              className="w-full rounded-lg bg-teal-800 px-4 py-2.5 font-medium text-white hover:bg-teal-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
-              disabled={busy}
-              type="submit"
-            >
-              {busy ? 'Signing in…' : 'Sign in'}
-            </button>
-          </form>
-        )}
-        {user &&
-          !knowledge &&
-          !automation &&
-          !chatbot &&
-          !chatAnalytics &&
-          !customers &&
-          !dashboard &&
-          !conversationId &&
-          canViewDashboard(user) && (
-            <Link
-              className="mt-4 inline-block font-medium text-teal-900 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-              href="/dashboard"
-            >
-              View support dashboard
+            ) : sessionUnavailable ? (
+              <div className="mt-5 space-y-4">
+                <p className="text-sm text-slate-600">Your session could not be checked.</p>
+                <button
+                  className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+                  disabled={busy}
+                  onClick={checkSession}
+                  type="button"
+                >
+                  {checkingSession ? 'Checking…' : 'Retry connection'}
+                </button>
+              </div>
+            ) : (
+              <form className="mt-5 space-y-4" onSubmit={handleSignIn}>
+                <label className="block text-sm font-medium" htmlFor="username">
+                  Username
+                  <input
+                    autoComplete="username"
+                    className="mt-1 block w-full rounded-lg border border-slate-500 px-3 py-2 focus:border-teal-700 focus:outline-2 focus:outline-teal-700"
+                    id="username"
+                    name="username"
+                    required
+                    disabled={busy}
+                    aria-describedby={message ? 'auth-message' : undefined}
+                  />
+                </label>
+                <label className="block text-sm font-medium" htmlFor="password">
+                  Password
+                  <input
+                    autoComplete="current-password"
+                    className="mt-1 block w-full rounded-lg border border-slate-500 px-3 py-2 focus:border-teal-700 focus:outline-2 focus:outline-teal-700"
+                    id="password"
+                    name="password"
+                    required
+                    type="password"
+                    disabled={busy}
+                    aria-describedby={message ? 'auth-message' : undefined}
+                  />
+                </label>
+                <button
+                  className="w-full rounded-lg bg-teal-800 px-4 py-2.5 font-medium text-white hover:bg-teal-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+                  disabled={busy}
+                  type="submit"
+                >
+                  {busy ? 'Signing in…' : 'Sign in'}
+                </button>
+              </form>
+            )}
+            {alert}
+            <Link className="demo-link" href="/demo">
+              <Icon name="demo" />
+              Open the simulated demo
             </Link>
-          )}
-        {user && !knowledge && canViewKnowledge(user) && (
-          <Link
-            className="mt-4 block w-fit font-medium text-teal-900 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-            href="/knowledge"
-          >
-            Knowledge base
-          </Link>
-        )}
-        {user && !automation && canManageAutomation(user) && (
-          <Link
-            className="mt-4 block w-fit font-medium text-teal-900 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-            href="/automation"
-          >
-            Automation settings
-          </Link>
-        )}
-        {user && !chatbot && canManageChatbot(user) && (
-          <Link
-            className="mt-4 block w-fit font-medium text-teal-900 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-            href="/chat-settings"
-          >
-            Chatbot settings
-          </Link>
-        )}
-        {user && !chatAnalytics && canViewChatAnalytics(user) && (
-          <Link
-            className="mt-4 block w-fit font-medium text-teal-900 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-            href="/chat-analytics"
-          >
-            Chatbot analytics
-          </Link>
-        )}
-        {user && !customers && user.permissions.includes('support.view_customer') && (
-          <Link
-            className="mt-4 ml-0 block w-fit font-medium text-teal-900 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-            href="/customers"
-          >
-            Customers
-          </Link>
-        )}
-        {message && (
-          <p className="mt-4 text-sm text-red-800" id="auth-message" role="alert">
-            {message}
-          </p>
-        )}
-      </section>
-      {user && dashboard ? (
-        canViewDashboard(user) ? (
-          <SupportDashboard key={user.id} onSessionExpired={handleSessionExpired} />
-        ) : (
-          <p className="mt-6 text-slate-700" role="alert">
-            You do not have dashboard access.
-          </p>
-        )
-      ) : user && chatAnalytics ? (
-        canViewChatAnalytics(user) ? (
-          <ChatAnalyticsPanel key={user.id} onSessionExpired={handleSessionExpired} />
-        ) : (
-          <p className="mt-6 text-slate-700" role="alert">
-            You do not have chatbot analytics access.
-          </p>
-        )
-      ) : user && chatbot ? (
-        canManageChatbot(user) ? (
-          <ChatWidgetSettings key={user.id} />
-        ) : (
-          <p className="mt-6 text-slate-700" role="alert">
-            You do not have chatbot settings access.
-          </p>
-        )
-      ) : user && automation ? (
-        canManageAutomation(user) ? (
-          <AutomationSettingsPanel key={user.id} />
-        ) : (
-          <p className="mt-6 text-slate-700" role="alert">
-            You do not have automation settings access.
-          </p>
-        )
-      ) : user && knowledge ? (
-        canViewKnowledge(user) ? (
-          <KnowledgeManager
-            canUpload={user.permissions.includes('support.add_knowledgedocument')}
-            canChange={user.permissions.includes('support.change_knowledgedocument')}
-          />
-        ) : (
-          <p className="mt-6 text-slate-700" role="alert">
-            You do not have knowledge-base access.
-          </p>
-        )
-      ) : user && customers ? (
-        user.permissions.includes('support.view_customer') ? (
-          customerId ? (
-            <CustomerProfileView
-              key={customerId}
-              customerId={customerId}
-              canChange={user.permissions.includes('support.change_customer')}
-              canViewHistory={user.permissions.includes('support.view_conversation')}
-            />
-          ) : (
-            <CustomersDirectory canCreate={user.permissions.includes('support.add_customer')} />
-          )
-        ) : (
-          <p className="mt-6 text-slate-700" role="alert">
-            You do not have customer access.
-          </p>
-        )
-      ) : user && conversationId ? (
-        <ConversationDetail
-          key={conversationId}
-          conversationId={conversationId}
-          onSessionExpired={handleSessionExpired}
-          permissions={user.permissions}
-        />
-      ) : user ? (
-        <ConversationsInbox onSessionExpired={handleSessionExpired} />
-      ) : null}
-    </div>
+          </section>
+        </div>
+      ) : (
+        <div className="desk">
+          <a className="skip-link" href="#workspace-heading">
+            Skip to workspace content
+          </a>
+          <aside className="rail">
+            <div className="rail-top">
+              <Brand />
+              <button
+                className="menu-toggle"
+                type="button"
+                aria-expanded={menuOpen}
+                aria-controls="rail-menu"
+                onClick={() => setMenuOpen(!menuOpen)}
+              >
+                <Icon name="menu" />
+                Menu
+              </button>
+            </div>
+            <div id="rail-menu" data-open={menuOpen}>
+              <nav aria-label="Workspace navigation">
+                {['Workspace', 'Reports', 'Settings'].map((group) => {
+                  const items = pages.filter((page) => page.group === group && page.visible);
+                  return (
+                    items.length > 0 && (
+                      <div key={group}>
+                        <p className="eyebrow">{group}</p>
+                        {items.map((page) => (
+                          <Link
+                            key={page.href}
+                            href={page.href}
+                            aria-current={
+                              page === current
+                                ? customerId || conversationId
+                                  ? 'location'
+                                  : 'page'
+                                : undefined
+                            }
+                            onClick={() => setMenuOpen(false)}
+                          >
+                            <Icon name={page.icon} />
+                            {page.name}
+                          </Link>
+                        ))}
+                      </div>
+                    )
+                  );
+                })}
+              </nav>
+              <div className="account">
+                <Link className="demo-link" href="/demo">
+                  <Icon name="demo" />
+                  Open the simulated demo
+                </Link>
+                <div className="identity">
+                  <Avatar name={user.username} />
+                  <div>
+                    <p>
+                      Signed in as <strong>{user.username}</strong>
+                    </p>
+                    <p className="capitalize">{user.role.replaceAll('_', ' ')}</p>
+                  </div>
+                </div>
+                <button className="sign-out" disabled={busy} onClick={handleSignOut} type="button">
+                  <Icon name="exit" />
+                  {busy
+                    ? 'Signing out…'
+                    : message.toLowerCase().includes('retry sign out')
+                      ? 'Retry sign out'
+                      : 'Sign out'}
+                </button>
+              </div>
+            </div>
+          </aside>
+          <div className="workspace">
+            <div className="breadcrumb">
+              <Icon name={current.icon} />
+              {current.group} <span>/</span> <b>{title}</b>
+            </div>
+            <div className="canvas">
+              <h1 className="page-title" id="workspace-heading" ref={attachHeading} tabIndex={-1}>
+                {title}
+              </h1>
+              {customerId && (
+                <Link className="back" href="/customers">
+                  Return to customers
+                </Link>
+              )}
+              {alert}
+              {user && dashboard ? (
+                canViewDashboard(user) ? (
+                  <SupportDashboard key={user.id} onSessionExpired={handleSessionExpired} />
+                ) : (
+                  <p className="mt-6 text-slate-700" role="alert">
+                    You do not have dashboard access.
+                  </p>
+                )
+              ) : user && chatAnalytics ? (
+                canViewChatAnalytics(user) ? (
+                  <ChatAnalyticsPanel key={user.id} onSessionExpired={handleSessionExpired} />
+                ) : (
+                  <p className="mt-6 text-slate-700" role="alert">
+                    You do not have chatbot analytics access.
+                  </p>
+                )
+              ) : user && chatbot ? (
+                canManageChatbot(user) ? (
+                  <ChatWidgetSettings key={user.id} />
+                ) : (
+                  <p className="mt-6 text-slate-700" role="alert">
+                    You do not have chatbot settings access.
+                  </p>
+                )
+              ) : user && automation ? (
+                canManageAutomation(user) ? (
+                  <AutomationSettingsPanel key={user.id} />
+                ) : (
+                  <p className="mt-6 text-slate-700" role="alert">
+                    You do not have automation settings access.
+                  </p>
+                )
+              ) : user && knowledge ? (
+                canViewKnowledge(user) ? (
+                  <KnowledgeManager
+                    canUpload={user.permissions.includes('support.add_knowledgedocument')}
+                    canChange={user.permissions.includes('support.change_knowledgedocument')}
+                  />
+                ) : (
+                  <p className="mt-6 text-slate-700" role="alert">
+                    You do not have knowledge-base access.
+                  </p>
+                )
+              ) : user && customers ? (
+                user.permissions.includes('support.view_customer') ? (
+                  customerId ? (
+                    <CustomerProfileView
+                      key={customerId}
+                      customerId={customerId}
+                      canChange={user.permissions.includes('support.change_customer')}
+                      canViewHistory={user.permissions.includes('support.view_conversation')}
+                    />
+                  ) : (
+                    <CustomersDirectory
+                      canCreate={user.permissions.includes('support.add_customer')}
+                    />
+                  )
+                ) : (
+                  <p className="mt-6 text-slate-700" role="alert">
+                    You do not have customer access.
+                  </p>
+                )
+              ) : user && conversationId ? (
+                <ConversationDetail
+                  key={conversationId}
+                  conversationId={conversationId}
+                  onSessionExpired={handleSessionExpired}
+                  permissions={user.permissions}
+                />
+              ) : user ? (
+                <ConversationsInbox onSessionExpired={handleSessionExpired} />
+              ) : null}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

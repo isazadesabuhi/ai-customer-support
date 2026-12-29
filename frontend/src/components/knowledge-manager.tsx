@@ -310,7 +310,7 @@ export function KnowledgeManager({
   }
 
   return (
-    <div className="mt-6 grid gap-5">
+    <div className="knowledge" data-upload={canUpload}>
       {canUpload && (
         <section className={card}>
           <h2 className="text-lg font-semibold">Upload a document</h2>
@@ -418,7 +418,7 @@ export function KnowledgeManager({
             {documents.results.length === 0 && <p className="mt-2 text-sm">No documents yet.</p>}
             <ul className="mt-2 divide-y divide-slate-200">
               {documents.results.map((item) => (
-                <li key={item.id} className="break-words py-3 text-sm">
+                <li key={item.id} className="record" data-publication={item.publication}>
                   <button
                     type="button"
                     className="text-left font-medium text-teal-900 underline"

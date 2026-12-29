@@ -45,3 +45,18 @@ test('chooses a widget and saves its origins, default language and revision', as
   await waitFor(() => expect(save).toHaveBeenLastCalledWith(updated));
   expect(await screen.findByText('Widget settings saved.')).toBeInTheDocument();
 });
+
+test('previews unsaved welcome text without publishing it', async () => {
+  vi.spyOn(api, 'listChatWidgets').mockResolvedValue({ results: [widget], next: null });
+  const save = vi.spyOn(api, 'updateChatWidget');
+  render(<ChatWidgetSettings />);
+  fireEvent.change(await screen.findByLabelText('Existing widgets'), {
+    target: { value: widget.id },
+  });
+  fireEvent.change(screen.getByLabelText('Welcome message'), {
+    target: { value: 'How can we help?' },
+  });
+  const preview = screen.getByRole('complementary', { name: 'Widget preview' });
+  expect(preview).toHaveTextContent('How can we help?');
+  expect(save).not.toHaveBeenCalled();
+});

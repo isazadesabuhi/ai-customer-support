@@ -121,3 +121,71 @@ summary {
   min-block-size: 2.75rem;
   align-content: center;
 }
+.launcher {
+  border: none;
+  border-radius: 2rem;
+  padding: 0.8rem 1.25rem;
+  font-weight: 650;
+  box-shadow: 0 6px 22px #143b3126;
+}
+section {
+  max-block-size: min(44rem, calc(100dvh - 6rem));
+  padding: 1.15rem;
+  border: 1px solid #d5e4de;
+  border-top: 6px solid var(--chat-accent, #174e55);
+  border-radius: 1.1rem;
+  box-shadow: 0 16px 54px #133e3424;
+}
+header {
+  border-bottom: 1px solid #dee9e5;
+  padding-bottom: 0.7rem;
+}
+h2 {
+  overflow-wrap: anywhere;
+  letter-spacing: -0.03em;
+}
+.welcome,
+li {
+  background: #edf4f2;
+  padding: 0.85rem;
+  font-size: 0.92rem;
+  border-radius: 0.2rem 0.9rem 0.9rem;
+  max-width: 90%;
+  margin-bottom: 0.4rem;
+}
+li[data-sender='customer'] {
+  background: #e8effb;
+  margin-left: auto;
+  border-radius: 0.9rem 0.2rem 0.9rem 0.9rem;
+}
+li strong {
+  font-size: 0.8rem;
+}
+.actions button,
+header button {
+  border: 1px solid #c1d3cf;
+  font-size: 0.83rem;
+  font-weight: 550;
+  padding: 0.5rem 0.65rem;
+}
+.actions button {
+  flex: auto;
+}
+.office,
+.identity,
+.status,
+.handoff-status,
+label,
+summary {
+  font-size: 0.84rem;
+  color: #43635c;
+}
+button[type='submit'] {
+  border: 0;
+  font-weight: 650;
+}
+textarea,
+input,
+select {
+  border-radius: 0.65rem;
+}

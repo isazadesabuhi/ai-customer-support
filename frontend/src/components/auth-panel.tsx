@@ -338,6 +338,9 @@ export function AuthPanel({
               </form>
             )}
             {alert}
+            <Link className="demo-link" href="/onboarding">
+              Accept an invitation
+            </Link>
             <Link className="demo-link" href="/demo">
               <Icon name="demo" />
               Open the simulated demo
@@ -394,6 +397,11 @@ export function AuthPanel({
                 })}
               </nav>
               <div className="account">
+                {(user.role === 'support_manager' || user.role === 'superuser') && (
+                  <Link className="demo-link" href="/onboarding/team">
+                    Invite team members
+                  </Link>
+                )}
                 <Link className="demo-link" href="/demo">
                   <Icon name="demo" />
                   Open the simulated demo

@@ -14,14 +14,13 @@ class LoginAttemptThrottle(BaseThrottle):
 
     limit = 10
     window_seconds = 60
+    scope = "login"
 
     def allow_request(self, request, view):
         if request.method != "POST":
             return True
 
-        key = (
-            f"login:{workspace_database()}:{request.META.get('REMOTE_ADDR', 'unknown')}"
-        )
+        key = f"{self.scope}:{workspace_database()}:{request.META.get('REMOTE_ADDR', 'unknown')}"
         cache = caches["login_attempts"]
         with _attempt_lock:
             now = monotonic()
@@ -36,3 +35,7 @@ class LoginAttemptThrottle(BaseThrottle):
 
     def wait(self):
         return self.retry_after
+
+
+class InvitationAttemptThrottle(LoginAttemptThrottle):
+    scope = "invitation"

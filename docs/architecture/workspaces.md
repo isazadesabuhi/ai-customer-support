@@ -5,7 +5,7 @@ The shared HTTP application selects a PostgreSQL database from an explicit hostn
 ## Provision and route a workspace
 
 1. Provision a separate PostgreSQL database and dedicated application role for the company. Confirm that its role can connect to its own database and is denied access to the other company databases. Use a migration role as appropriate. Use an empty database for a new company. An existing standalone database can become one configured workspace without copying its records or sessions to a second company.
-2. With the existing standalone environment pointed at the company database, run `python manage.py migrate` and `python manage.py provision_support_roles`. Provision the company's staff accounts there. Repeat with each company's own settings.
+2. With the standalone environment pointed at the company database, run `python manage.py migrate` and `python manage.py provision_support_roles`. For a new company using invitation-based registration, leave the user table empty until the representative activates the workspace. Manually managed installations may provision staff accounts directly. Repeat with each company's own settings.
 3. Inject `SUPPORT_WORKSPACE_DATABASES` into the shared API process through the deployment secret manager. Each key is a stable workspace alias, and each entry supplies one distinct lowercase hostname and its own database configuration. The shared process derives its allowed hosts from the map and requires debug mode to be off. Leave `DJANGO_FRONTEND_ORIGINS` unset for this process.
 4. Route the frontend and `/api/` through the same HTTPS origin for each company. Build the frontend with `NEXT_PUBLIC_API_BASE_URL=/api`. Configure the trusted proxy to preserve and validate the incoming `Host`, and forward HTTPS information according to the existing proxy settings. Limit direct API listener access to that proxy.
 5. Start one or more analysis workers per company using the standalone environment for that database. Leave `SUPPORT_WORKSPACE_DATABASES` unset in each worker and use that company's provider credentials and `AI_DRAFT_KNOWLEDGE_DOCUMENT_IDS` approval list. Keep the worker's request timeout, transport retries and output-token settings compatible with the shared API's quota reservations. Quota counters are stored in the company database.
@@ -45,4 +45,13 @@ The shared API uses request-local ORM routing and binds transactions and commit 
 
 The pilot chat API first selects the workspace by the same hostname map, then validates the exact installation origin in that workspace. Staff routes remain same-origin in shared mode.
 
-Keep application logs in the operator's deployment environment and verify access controls before using real company data. Company-specific branding, prompt identity and automated onboarding remain follow-up work.
+Keep application logs in the operator's deployment environment and verify access controls before using real company data.
+
+## Register a company and invite staff
+
+1. Verify the company representative and their mailbox through your established business contact. Provision the company's empty database and hostname using the steps above. Run migrations and provision support roles before activation.
+2. Configure invitation delivery in the standalone command environment and shared API process. Set `SUPPORT_ONBOARDING_MAIL_HOST` and `SUPPORT_ONBOARDING_FROM_EMAIL`. Supply `SUPPORT_ONBOARDING_MAIL_USER` and `SUPPORT_ONBOARDING_MAIL_PASSWORD` through server-side secret configuration if the relay requires authentication. The relay must support STARTTLS on port 587.
+3. From `backend/` with standalone settings pointing at the verified company's database, run `python manage.py register_company --company "Example Company" --verified-owner-email owner@example.test` with the verified details. Give the representative the trusted workspace address separately. They enter the emailed code on `/onboarding`, choose their credentials and sign in as a support manager. Run the same command again to replace an expired or undelivered activation invitation. An active organization or existing account prevents bootstrap.
+4. Signed-in managers use **Invite team members** to send an agent or manager invitation. Reissuing to the same email replaces the old code. Codes expire in 24 hours and work once in the issuing workspace. The team page links to the existing automation and widget settings. Anyone can explore `/demo` using simulated data.
+
+Existing workspaces continue using their current accounts. This registration flow initializes new companies. Database creation, DNS, operator identity checks and production mail setup remain deployment operations.

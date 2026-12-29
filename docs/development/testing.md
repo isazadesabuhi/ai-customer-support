@@ -189,6 +189,22 @@ From `backend/`, run the observability tests and the PostgreSQL snapshot aggrega
 
 These tests cover JSON event allowlisting, request ID generation and propagation, safe health responses, the operator snapshot, and provider retry/failure events. The PostgreSQL test verifies aggregate job/stage/quota values and that token usage reported as zero is distinct from missing usage. Tests make no provider calls. The `monitoring_snapshot` command itself requires an available database.
 
+## Support dashboard tests
+
+Run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_dashboard.py` from `backend/` to verify the UTC window, PostgreSQL duration aggregates, record privacy, permissions, and sanitized failures. From `frontend/`, run `npm run test:run -- src/components/support-dashboard.test.tsx` to exercise the staff session gate, missing data, retries, and validation of dashboard responses.
+
+## Knowledge document ingestion
+
+From `backend/`, run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_knowledge_documents.py` against isolated PostgreSQL. The tests cover real sessions and CSRF, Manager permissions and revocation, validation and size limits, metadata pagination, retries, competing inserts, and rollback. The database-free ingestion and browser-security suites check bounded reads, truncated uploads, and trusted-origin preflight. Use synthetic documents for local verification.
+
+## Verified customer and order lookups
+
+From `backend/`, run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_customer_lookup.py` against isolated PostgreSQL. The tests use Django-authenticated sessions with synthetic accounts and orders. They cover ownership, overlapping references, unavailable and malformed adapter results, database constraints, expired and revoked sessions, and access that changes during an order lookup. The focused suite uses the PostgreSQL source and injected fake order sources.
+
+## Company workspace isolation
+
+From `backend/`, run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_workspace_isolation.py` against isolated PostgreSQL. Django creates both test databases. The suite exercises overlapping accounts and customer facts, cross-host session replay, scoped writes and rollbacks, job and knowledge isolation, quotas, dashboard counts and readiness. From `frontend/`, run `npm run test:run -- src/lib/workspace-api.test.ts` to verify that the same-origin frontend configuration sends authenticated API requests to the current workspace.
+
 ## Analysis-to-review integration
 
 Run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_analysis_review_flow.py` from `backend/`. The integration test uses authenticated API requests and the real worker with a fake LLM client. It covers queued submission, stage failure, safety withholding, rollback on a stage-recording failure, and a passing draft that an agent edits and a reviewer finalizes after refreshing a stale revision. Related API tests exercise late workers with and without an expiry sweep and prove that an expired stage records no usage or additional calls.
@@ -197,4 +213,4 @@ Add Playwright for end-to-end flows once the frontend and API communicate.
 
 ### Remaining manual accessibility checks
 
-TASK-024 remains partially completed because the browser bridge, accessibility scanner, and screen reader were unavailable during the recorded verification. To finish it, run the local frontend/backend, complete sign-in through draft review with keyboard only, inspect 320 CSS pixel and desktop layouts at normal and 200% zoom, measure rendered text/control contrast, and verify asynchronous announcements with NVDA plus Firefox or Chrome. Record the actual environment and findings in `docs/tasks/progress.md`; component tests do not establish WCAG conformance.
+The [TASK-024 verification tracker](../tasks/progress.md#task-024-follow-up-browser-verification) records keyboard-driven Chromium tests, axe scans, sampled contrast, and a visual focus check. Complete the [interactive verification procedure](../tasks/TASK-024.md#manual-procedure-for-the-remaining-verification) against the local frontend and backend with synthetic data and a fake worker. Verify asynchronous announcements with NVDA or Narrator and a supported browser, and record the actual environment and findings in the tracker.

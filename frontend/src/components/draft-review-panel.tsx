@@ -4,11 +4,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthenticationError, getCurrentUser } from '@/lib/auth-api';
 import {
   DraftApiError,
+  draftDelivery,
+  type DraftDelivery,
+  emailStatusLabels,
   getMessageDrafts,
   reviewDraft,
   SupportDraft,
   updateDraft,
 } from '@/lib/drafts-api';
+import { draftLanguageLabel } from '@/lib/support-languages';
 
 type Props = {
   conversationId: string;
@@ -18,6 +22,7 @@ type Props = {
   onSessionExpired: () => void;
   refreshToken?: number;
   hideWhenEmpty?: boolean;
+  email?: boolean;
 };
 const EDIT = 'support.change_draftresponse';
 const REVIEW = 'support.review_draftresponse';
@@ -34,6 +39,7 @@ export function DraftReviewPanel({
   onSessionExpired,
   refreshToken = 0,
   hideWhenEmpty = false,
+  email = false,
 }: Props) {
   const [draft, setDraft] = useState<SupportDraft | null>(null);
   const [text, setText] = useState('');
@@ -43,6 +49,8 @@ export function DraftReviewPanel({
   const [notice, setNotice] = useState('');
   const [reload, setReload] = useState(0);
   const loadVersion = useRef(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const editor = useRef<HTMLTextAreaElement>(null);
   const canEdit = permissions.includes(EDIT);
   const canReview = permissions.includes(REVIEW);
 
@@ -91,6 +99,7 @@ export function DraftReviewPanel({
 
   async function mutate(action: () => Promise<SupportDraft>, success: string) {
     if (busy) return;
+    heading.current?.focus();
     setBusy(true);
     setError('');
     setNotice('');
@@ -150,14 +159,18 @@ export function DraftReviewPanel({
       aria-label={
         messageOrdinal ? `Draft review for customer message ${messageOrdinal}` : 'AI draft review'
       }
-      aria-busy={loading || busy}
     >
-      <h4 className="font-semibold text-slate-900">Suggested response</h4>
-      {notice && (
-        <p role="status" className="mt-2 text-sm">
-          {notice}
-        </p>
-      )}
+      <h4 ref={heading} tabIndex={-1} className="font-semibold text-slate-900">
+        Suggested response
+      </h4>
+      <p role="status" className="text-sm not-empty:mt-2">
+        {notice}
+        {pending &&
+          canEdit &&
+          canReview &&
+          hasUnsavedEdits &&
+          `${notice ? ' ' : ''}Save or discard your unsaved edits before reviewing this draft.`}
+      </p>
       {error && (
         <p role="alert" className="mt-2 text-sm text-rose-900">
           {error}
@@ -167,11 +180,12 @@ export function DraftReviewPanel({
         <label className="mt-3 block text-sm font-medium" htmlFor={`draft-${draft.id}`}>
           Draft text
           <textarea
+            ref={editor}
             id={`draft-${draft.id}`}
             aria-describedby={`draft-help-${draft.id}`}
             aria-invalid={text.length > 0 && !text.trim()}
             required
-            className="mt-1 min-h-32 w-full rounded-md border border-slate-400 bg-white p-3 font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            className="mt-1 min-h-32 w-full rounded-md border border-slate-500 bg-white p-3 font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
             maxLength={10000}
             value={text}
             onChange={(event) => setText(event.target.value)}
@@ -190,11 +204,21 @@ export function DraftReviewPanel({
         Status: {draft.status}.{' '}
         {draft.requires_human_review ? 'Human review required.' : 'Review complete.'}
       </p>
+      <p className="text-sm text-slate-700">Draft language: {draftLanguageLabel(draft.language)}</p>
       {draft.reviewed_at && (
         <p className="text-sm text-slate-700">
           Reviewed {formatDate(draft.reviewed_at)}
           {draft.reviewed_by_id !== null ? ` by support user ${draft.reviewed_by_id}` : ''}.
         </p>
+      )}
+      {email && draft.status === 'approved' && (
+        <EmailDeliveryActions
+          key={draft.id}
+          conversationId={conversationId}
+          messageId={messageId}
+          draftId={draft.id}
+          canSend={permissions.includes('support.add_message')}
+        />
       )}
       <p className="text-xs text-slate-600">
         Last updated <time dateTime={draft.updated_at}>{formatDate(draft.updated_at)}</time>
@@ -218,7 +242,10 @@ export function DraftReviewPanel({
             <button
               type="button"
               disabled={busy}
-              onClick={() => setText(draft.text)}
+              onClick={() => {
+                editor.current?.focus();
+                setText(draft.text);
+              }}
               className="min-h-11 rounded-md border border-indigo-900 px-3 py-2 text-sm font-medium text-indigo-950 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
             >
               Discard edits
@@ -228,11 +255,6 @@ export function DraftReviewPanel({
       )}
       {pending && canReview && (
         <div className="mt-3 flex flex-wrap gap-2">
-          {canEdit && hasUnsavedEdits && (
-            <p className="basis-full text-sm text-amber-950" role="status">
-              Save or discard your unsaved edits before reviewing this draft.
-            </p>
-          )}
           <button
             type="button"
             disabled={busy || (canEdit && hasUnsavedEdits)}
@@ -264,5 +286,72 @@ export function DraftReviewPanel({
         </div>
       )}
     </section>
+  );
+}
+
+function EmailDeliveryActions({
+  conversationId,
+  messageId,
+  draftId,
+  canSend,
+}: {
+  conversationId: string;
+  messageId: string;
+  draftId: string;
+  canSend: boolean;
+}) {
+  const [delivery, setDelivery] = useState<DraftDelivery>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const request = useCallback(
+    async (send: boolean) => {
+      setBusy(true);
+      setError('');
+      try {
+        setDelivery(await draftDelivery(conversationId, messageId, draftId, send));
+      } catch {
+        setError(
+          send
+            ? 'The send could not be confirmed. Refresh delivery status before retrying.'
+            : 'Could not load delivery status.',
+        );
+      } finally {
+        setBusy(false);
+      }
+    },
+    [conversationId, draftId, messageId],
+  );
+  useEffect(() => {
+    const timer = setTimeout(() => void request(false), 0);
+    return () => clearTimeout(timer);
+  }, [request]);
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 text-sm" aria-busy={busy}>
+      {delivery?.status && (
+        <p role="status">Email delivery · {emailStatusLabels[delivery.status]}</p>
+      )}
+      {delivery && !delivery.status && !delivery.available && <p>Email delivery is unavailable.</p>}
+      {error && <p role="alert">{error}</p>}
+      {!error && delivery?.available && canSend && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void request(true)}
+          className="min-h-11 rounded-md border border-teal-800 px-3 py-2 font-medium disabled:opacity-50"
+        >
+          Send email reply
+        </button>
+      )}
+      {(delivery?.status || error) && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void request(false)}
+          className="min-h-11 rounded-md border border-slate-500 px-3 py-2 disabled:opacity-50"
+        >
+          Refresh delivery status
+        </button>
+      )}
+    </div>
   );
 }

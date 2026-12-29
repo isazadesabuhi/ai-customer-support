@@ -2,20 +2,256 @@
 
 ## Overview
 
-- Overall progress is 29 of 40 tasks completed.
-- Current phase is Phase 6 — Production and Portfolio.
-- Latest completed roadmap task is TASK-031 — Configure Continuous Integration.
+- Overall progress is 57 of 73 tasks completed.
+- Latest completed commercial task is TASK-060 in Phase 11. Phase 10 integration work remains open.
+- Latest completed portfolio task is TASK-034 — Portfolio documentation.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031 |
+| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-034 through TASK-053, TASK-060, and TASK-066 through TASK-072 |
 | In progress | None |
-| Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, and TASK-034 |
+| Not started | TASK-054 through TASK-059, TASK-062 through TASK-065, and TASK-073 |
+| Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, and TASK-061 |
 | Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary) |
 
+The [commercial delivery plan](commercial-delivery-plan.md) covers customer communication, the embeddable chatbot, business integrations, and commercial launch.
+
+TASK-066 through TASK-071 add multilingual replies, summaries, customer profiles, knowledge-base management, PDF and DOCX ingestion, and semantic draft retrieval. TASK-072 covers customer satisfaction feedback and TASK-073 covers conditional carrier tracking. The commercial delivery plan documents the associated release gates.
+
 Historical task entries reflect their recorded verification dates. The current TASK-001 state and any later resolution are recorded in its latest follow-up section below.
+
+## TASK-061 — Subscription plans and billing
+
+On 2026-12-29 the opt-in Stripe test checkout, entitlement updates on verified billing events, period-end cancellation, and Starter/Team seat limits passed local verification. See [billing setup and recovery](../architecture/billing.md).
+
+- Backend: 857 database-free tests passed. The PostgreSQL account and workspace-isolation regression run passed 68 tests, followed by a final focused run of all seven billing database tests. The suites covered competing seat redemptions, idempotent and concurrent checkout, ambiguous response recovery, failed/recovered payments, cancellation, stale notifications and cross-host signature isolation.
+- Frontend: 141 tests passed in 27 files, including pending checkout, manager denial, explicit cancellation confirmation and failure handling. Lint, formatting, TypeScript and the production build passed. Django checks, migration drift and both Ruff checks passed.
+- Independent review identified endpoint-specific signing secrets, recovery after the idempotency window and cancellation dates for unpaid subscriptions. Corrections were re-reviewed and included in the local coverage.
+- Outstanding gate: complete an actual provider-hosted test checkout and receive its signed notification in a synthetic workspace. The backend environment had no Stripe sandbox key, configured price or endpoint signing secret. All provider traffic in the automated tests was mocked. No live billing was activated.
+
+## TASK-060 — Company registration and onboarding
+
+Completed locally on 2026-12-29. A verified representative can activate a pre-provisioned workspace from a private mailbox invitation. Managers can enroll agents or managers and access existing workspace settings. The public onboarding page links to the synthetic demo. See the [operator procedure](../architecture/workspaces.md#register-a-company-and-invite-staff).
+
+- Backend verification from `backend/`: `python -m pytest -q -p no:cacheprovider -m "not postgres"` passed 854 tests (593 deselected). `python -m pytest -q -p no:cacheprovider -m postgres --ds=config.postgres_test_settings accounts/tests support/tests/test_workspace_isolation.py` passed 63 tests (one database-free test deselected). These runs covered registration, expiry, replacement, revoked manager authority, role bounds, concurrent redemption, cross-host replay, delivery failure and the outbound email envelope with a fake mail connection.
+- Django system checks passed and `makemigrations --check --dry-run` detected no drift using test settings. Both Ruff checks passed.
+- Frontend verification from `frontend/`: 138 tests passed in 26 files. Lint, Prettier, TypeScript and the Next.js production build passed. Both onboarding routes appeared in the build output.
+- An independent reviewer identified native form fallback, Unicode username expansion, organization lock contention and missing mail transport coverage. The fixes and regression tests were re-reviewed. The operator guide was clarified to keep new workspaces free of pre-created accounts until activation.
+- Verification used synthetic accounts and disposable local PostgreSQL databases. Live SMTP delivery, real organization verification, hosted CI and deployment were not exercised.
+
+## TASK-072 — Customer satisfaction feedback
+
+Optional customer ratings are available in resolved chats and through staff-issued links for resolved email tickets. Workspace analytics reports submitted satisfaction separately from invitation response rate. Local verification passed 27 PostgreSQL tests and 29 frontend tests plus Ruff, Django checks, migration consistency, types and lint. Same-session review checked proof scope, replacement and expiry, reopening, idempotency, privacy and denominators.
+
+## TASK-053 — Chatbot analytics
+
+Managers can explore chat activity in 7-, 30-, and 90-day UTC windows. The report aggregates recorded volume, handoff, containment, first substantive reply time and automatic reply outcomes. Local verification passed seven PostgreSQL and 21 frontend tests, plus Ruff, Django checks, migration consistency, types and lint. Same-session review checked workspace boundary, time samples, window cutoffs and denominators.
+
+## TASK-052 — Chatbot security and abuse prevention
+
+Production chat requires explicit release approval and HTTPS. Approved-origin traffic now uses shared PostgreSQL budgets, widget access edits revoke earlier credentials, and automated replies share a workspace limit. Local verification passed 54 PostgreSQL tests, 50 configuration tests and seven frontend tests, plus Ruff, Django and migration checks. Same-session review checked trusted-proxy scope, CORS, compound denial, concurrent admission and default-disabled release. No production proxy or release gate was exercised.
+
+## TASK-051 — Live chat messaging and human takeover
+
+The visitor and staff panels refresh while visible. Staff can claim a waiting chat and publish idempotent replies. Handoff and publishing serialize on the chat session, blocking replies from an in-flight bot. Local verification passed 31 PostgreSQL tests and 30 frontend tests, plus Ruff, Django checks, migration consistency, types and lint. Same-session review checked concurrent ownership, ticket resolution, visible history and reconnect behavior.
+
+## TASK-050 — Multilingual chatbot replies
+
+Optional pilot answers reuse chatbot-approved retrieval, language detection, typed drafts and safety checks. Verified order status uses a separate read-only path and disappears from visitor reads after verification is revoked. Local verification passed 68 PostgreSQL tests and six frontend tests plus lint, types, Django and migration checks. Same-session review checked source withdrawal, worker claims, scoped history and opt-in defaults. Providers were faked or mocked.
+
+## TASK-049 — Chatbot appearance and behavior settings
+
+Support managers can configure installation origins, branding, office hours, language fallback and human-handoff preference. The visitor configuration exposes only public fields. Local verification passed 21 PostgreSQL tests and 15 frontend tests, plus Ruff, migration checks, types and lint. Same-session review checked stale edits, enabled language fallback, literal rendering, and origin and workspace boundaries.
+
+## TASK-048 — Embeddable chatbot widget
+
+The standalone script installs on an approved storefront, keeps the session credential in memory, and handles message retries and verification. Three widget tests and seven PostgreSQL tests passed, with Ruff, frontend lint and a production build. Chrome passed the 375px external storefront check using standalone-built assets and a synthetic API. Same-session review checked browser authorization, focus and literal text rendering.
+
+## TASK-047 — Public chatbot API and visitor identity
+
+The opt-in visitor API adds scoped bearer sessions, a public message ledger, and one-time verified-account proofs. Local verification passed 23 PostgreSQL tests, 50 browser and workspace configuration tests, and Ruff, Django and migration checks. Same-session review checked the exact-origin exception, channel visibility, credential scope and concurrency. The pilot switch defaults off.
+
+## TASK-046 — Workspace automation and approval rules
+
+Managers can configure automatic analysis and drafting, category routing, high-urgency escalation, and separation of draft review and send. Policy changes and applied decisions are audited. Local verification passed 28 PostgreSQL tests, 34 workflow tests and 43 frontend tests, plus Ruff, Django checks, migration consistency, types and lint. Same-session review checked workspace scope, routing precedence, approval changes before dispatch, and safe defaults. LLM and mail provider behavior was mocked.
+
+## TASK-045 — Automatic analysis of incoming customer messages
+
+Opted-in mailboxes queue deduplicated analysis under a designated support account. Quota and configuration outcomes remain visible on the email. Local verification passed 77 PostgreSQL regressions, one separate cross-workspace test and 32 frontend tests, plus Ruff, Django checks, migration consistency, types and lint. Same-session review checked permission loss, quota rollback, job reuse and artifact access. The workflow used a fake LLM.
+
+## TASK-044 — Outgoing email and delivery tracking
+
+Staff explicitly queue approved drafts for Postmark. Delivery and bounce events reconcile uncertain attempts. Local verification passed 31 PostgreSQL tests and 21 frontend tests, plus Ruff, Django checks, migration consistency, types, lint and Compose rendering. Same-session review checked permission boundaries, attempt recovery, and event ordering. Provider traffic was mocked.
+
+## TASK-043 — Incoming email integration
+
+Authenticated Postmark events enter the unified inbox once and thread by workspace, mailbox and customer. Six PostgreSQL tests passed with synthetic events, including concurrent retries, credential rotation and cross-workspace rejection. Ruff, Django checks and migration consistency passed. Same-session review checked event identity, request bounds, credential handling and threading. Live mail was not exercised.
+
+## TASK-042 — Ticket assignment, escalation, and resolution
+
+Staff can assign, unassign, escalate, resolve, and reopen eligible conversations. The inbox has personal, unassigned, and escalated queues. Revision-checked changes and their audit records are saved in one transaction. Focused local verification passed 23 PostgreSQL tests and 24 frontend tests, plus Ruff, migration checks, frontend lint and types. Same-session review checked requester permissions, active assignees, concurrency and audit behavior.
+
+## TASK-041 — Unified communication channels
+
+The staff inbox displays and filters by channel. External connectors can register idempotent inbound events and queue outbound agent messages in the same workspace database. Staff message creation and draft review retain their existing behavior.
+
+Local verification passed 26 targeted PostgreSQL tests, one additional cross-workspace connector test, and 38 frontend tests. Ruff, migration drift, Django checks, frontend lint and types, and Git whitespace checks passed. Same-session review checked event identity, concurrent replay and rollback, tenant scope, and the staff API contract. No external connector or send was exercised.
+
+## TASK-071 — Semantic knowledge retrieval
+
+[TASK-071](TASK-071.md) is **Completed**. An explicit workspace command indexes allowlisted passages. The opt-in worker uses bounded hybrid retrieval with lexical fallback and applies the existing access, publication, and source checks. The manager can inspect semantic coverage without initiating provider requests.
+
+The database-free suite passed 852 tests and isolated PostgreSQL 17.12 passed 508 tests. Tests covered paraphrase retrieval against the lexical baseline, provider response validation, fallback, stale and withdrawn sources, index batch recovery, and tenant isolation. Ruff, Django checks, migration drift and `pip check` passed. On Node 24.22.3, lint, formatting, types, 115 frontend tests and the production build passed. Chrome checked the semantic index coverage display. Rendered Compose configuration kept the opt-in flag in the worker.
+
+Same-session review checked candidate bounds, response values, permission and withdrawal handling, and safe restart of index batches. Fake vectors and mocked transport verified the application flow. No paid provider requests were made. Live relevance and cost were not measured.
+
+## TASK-070 — PDF and DOCX knowledge ingestion
+
+[TASK-070](TASK-070.md) is **Completed**. Staff can upload text-based PDF and DOCX sources and inspect indexed passages by page or section. A bounded subprocess extracts text before the existing atomic index write. Unreadable or unsupported documents leave no partial index.
+
+The database-free suite passed 845 tests. Isolated PostgreSQL 17.12 passed 498 tests including real binary fixtures, duplicate replay and search. A final focused extractor run passed 12 tests after enforcing the DOCX ZIP signature. Ruff quality checks, Django checks, migration drift and `pip check` passed. On Node 24.22.3, lint, formatting, types, 115 tests and the production build passed. Chrome checked the binary file picker, upload forwarding, size and format metadata, and source section rendering with synthetic responses.
+
+Same-session review checked subprocess isolation and timeouts, input and decompression bounds, atomic persistence and existing upload behavior. PDF support uses the pinned [pypdf 7.4.2 release](https://pypi.org/project/pypdf/7.4.2/). Scanned-only documents require an OCR workflow outside this task.
+
+## TASK-069 — Knowledge-base management
+
+[TASK-069](TASK-069.md) is **Completed**. Authorized managers can upload, list and search documents, inspect passages, preview chatbot-approved sources, and change publication. Withdrawal removes a source from future retrieval and stops publication of an in-flight draft that depended on it.
+
+The database-free suite passed 835 tests and isolated PostgreSQL 17.12 passed 496 tests. A final focused PostgreSQL rerun passed 69 tests after management pagination was ordered explicitly. Ruff, Django checks, migration drift, and Git whitespace checks passed. On Node 24.22.3, lint, formatting, types, 115 frontend tests and the production build passed. Chrome verified upload, plain-text passage inspection and revision-protected publication with synthetic API responses. The initial frontend test used a click with a synthetic file list that did not satisfy browser form validation. The test now simulates submission and Chrome verifies native form behavior.
+
+Same-session review checked permission enforcement, old API responses, search scope, and draft revalidation. The chatbot preview is authenticated staff functionality.
+
+## TASK-068 — Customer profiles and conversation history
+
+[TASK-068](TASK-068.md) is **Completed**. Staff can search contacts, create and edit profiles and open their conversation history. The API enforces workspace scope, permission and CSRF checks, case-insensitive unique emails, and revision-protected updates. Workspace account references are read-only.
+
+| Verification | Result |
+| --- | --- |
+| Backend | 835 database-free tests and 492 PostgreSQL tests passed. PostgreSQL coverage used an isolated 17.12 server with a non-superuser role and included concurrent creation and updates, duplicate rollback, and workspace isolation. |
+| Frontend | 113 tests passed. Lint, formatting, types, and production build passed on Node 24.22.3. |
+| Browser | Chrome with synthetic responses verified directory navigation, linked conversation history, and revision-protected profile editing. |
+| Quality | Ruff lint and format, Django checks, migration drift and Git whitespace checks passed. |
+
+Same-session review checked input validation, lock and uniqueness behavior, profile and conversation scope, and exposure of identity references. The authenticated customer lookup continues to use its existing session grant.
+
+## TASK-067 — AI conversation summaries
+
+[TASK-067](TASK-067.md) is **Completed**. Authorized staff can request, read and refresh a structured summary in conversation detail. The standalone workspace worker processes bounded excerpts and saves the result with its source revision and coverage. A changed source hides the prior result and keeps the original message history available.
+
+| Verification | Result |
+| --- | --- |
+| `python -m pytest -m "not postgres"` | 835 passed, 484 deselected. |
+| `python -m pytest -m postgres --ds=config.postgres_test_settings` | 484 passed, 835 deselected on disposable PostgreSQL 17.12 with a non-superuser role. Includes CSRF and grants, queue admission, revision checks, concurrent replay, expired claims, provider failures, and two-workspace isolation. |
+| Backend quality | Ruff lint and format, Django checks, migration drift, and `python -m pip check` passed. |
+| Frontend | ESLint, Prettier, type checking, 111 tests across 16 files, and the production build passed on Node 24.22.3. |
+| Browser | Chrome with synthetic API responses verified keyboard access, generation and refresh, the hidden stale result, and the original message history. |
+| Documentation | Changed Markdown links and Git whitespace checks passed. |
+
+Same-session review checked the source bounds and ordering, prompt and output validation, request ownership, workspace routing, quota and claim transactions, source freshness on reads, and staff status handling. The review added an index for eligible message reads and checked HEAD and OPTIONS on the summary endpoint. Verification used fake LLM responses. Live summary quality remains unverified.
+
+## TASK-066 — Automatic language detection and multilingual support
+
+[TASK-066](TASK-066.md) is **Completed**. The staff workflow detects English, French, or unknown from the stored target message. A new job uses the agent's selection, the detected supported language, or the workspace worker's fallback, in that order. Successful results store the detected and draft languages and enter human review. Migration 0010 preserves historical results and the English reply target and quota reservation for earlier queued jobs.
+
+| Verification | Result |
+| --- | --- |
+| `python -m pytest -m "not postgres"` | 827 passed, 470 deselected. |
+| `python -m pytest -m postgres --ds=config.postgres_test_settings` | 470 passed, 827 deselected on disposable PostgreSQL 17.12 with a non-superuser role. Coverage includes legacy migration, language selection, worker failures and leases, concurrent overrides, and different defaults in two isolated workspace databases. |
+| Backend quality | Ruff lint and format, Django checks, migration drift, and `python -m pip check` passed. |
+| Frontend | ESLint, Prettier, type checking, and 107 tests across 14 files passed on Node 24.22.3. Turbopack production builds passed on Windows and Linux. The first Debian container install lacked the glibc SWC binding. Rerunning the locked install with `npm ci --libc=glibc` supplied that binding and the Linux build passed. |
+| Browser | Local Chrome with synthetic API responses verified the accessible name, visible keyboard focus, French selection and submission, English detection, and the French draft still pending review after reload. |
+| Release configuration and docs | The example Compose configuration accepted and passed through a French fallback with synthetic settings. Changed Markdown links and Git whitespace checks passed. |
+
+Same-session review inspected the specification, diff, tests, provider inputs, API grants and CSRF handling, scope and quota checks, migration behavior, and preservation of inference metadata through staff review. Provider and browser fixtures exercised the workflow. Live detection accuracy and draft quality are unverified. No paid provider requests were made.
+
+## TASK-040 — Multi-company SaaS capabilities
+
+[TASK-040](TASK-040.md) is **Completed**. An opt-in shared API routes verified hostnames to separate company databases before loading sessions. Standalone workers use their company's database and provider configuration. Existing standalone installations retain the same schema and environment contract. The [workspace guide](../architecture/workspaces.md) describes provisioning and same-origin application routing.
+
+| Verification | Result |
+| --- | --- |
+| Database-free backend suite | 814 passed, 455 deselected. |
+| Full PostgreSQL backend suite | 455 passed, 814 deselected against PostgreSQL 17.12. |
+| Focused workspace regression | Six dual-database integration tests and 53 configuration, health and browser-security tests passed on the final focused rerun. |
+| Shared runtime smoke | Configured two real database aliases with dedicated non-superuser roles in a disposable PostgreSQL container. Each role connected to its own database and was denied access to the other. Both companies migrated in standalone mode. Real login, inbox, dashboard and readiness requests routed correctly in shared mode. Cross-host session replay and unknown hosts were denied. |
+| Frontend | 106 tests passed on Node.js 24.22.3 using a single threads worker. The new test verifies same-origin browser API requests. ESLint and Prettier passed on the new test file. |
+| Backend quality and documentation | Ruff lint and format, Django checks, migration drift, dependency consistency, local Markdown links and Git whitespace checks passed. |
+| Hosted CI | All eight jobs passed, including the two-database PostgreSQL suite, frontend, dependency audits, secret scanning, and the aggregate check. [PR #21](https://github.com/isazadesabuhi/ai-customer-support/pull/21) · [CI run](https://github.com/isazadesabuhi/ai-customer-support/actions/runs/51831622569) |
+
+Same-session review checked router choice, transaction boundaries, cookie and origin handling, and worker configuration. Review made the public health probes independent of staff session authentication. The focused test confirmed liveness made no database query and readiness queried only the selected company's database, even with a session cookie. Earlier focused runs exposed test fixture and assertion errors that were corrected before the final passes. Testing used synthetic data and fake model responses. A hosted proxy and production database provisioning remain outside this verification.
+
+## TASK-039 — AI quality and support performance dashboard
+
+[TASK-039](TASK-039.md) is **Completed**. It adds a dashboard for authorized managers and superusers with current ticket status, 30-day analysis outcomes and human draft decisions, and sample-aware processing and review times. It uses existing PostgreSQL records and a private read-only API. The task branch starts from `main`.
+
+| Verification | Result |
+| --- | --- |
+| Dashboard PostgreSQL tests | 4 passed on isolated PostgreSQL 17.12. |
+| Database-free backend suite | 798 passed, 417 deselected. |
+| Full PostgreSQL backend suite | 417 passed, 798 deselected with PostgreSQL 17.12 and a non-superuser test role. |
+| Ruff, Django, and dependencies | Ruff lint and formatting, Django checks, migration drift and `python -m pip check` passed. |
+| Frontend | Lint, formatting, type checking, 105 tests across 13 files, and production build passed on Node.js 24.22.3. The build generated `/dashboard`. |
+| Documentation and Git | Local links and Git whitespace checks passed. |
+| Hosted CI | All eight jobs passed, including frontend, PostgreSQL 17, dependency audits, secret scanning, and the aggregate check. [PR #20](https://github.com/isazadesabuhi/ai-customer-support/pull/20) · [CI run](https://github.com/isazadesabuhi/ai-customer-support/actions/runs/51821002180) |
+
+The first parallel frontend run hit test deadlines. Review adjusted the dashboard test to wait for the mocked render lifecycle. The serial rerun passed on both Linux and Windows on Node.js 24.22.3. The Linux container also built the production bundle. The Windows fork pool timed out during startup, so the Windows rerun used the threads pool. No repository test timeouts were changed.
+
+Same-session review inspected the diff, access checks, timestamp boundaries, aggregate payload, and authentication and retry states. Backend verification used synthetic PostgreSQL records, and frontend tests used mocked responses.
+
+## TASK-038 — Authorized customer and order lookups
+
+[TASK-038](TASK-038.md) is **Completed**. It provides internal, read-only customer and order lookups. A live Django session requires a customer lookup grant bound to an active, operator-verified account link. Lookups return minimal facts scoped to that customer. The PostgreSQL source enforces ownership in its query, and the service validates adapter results and rechecks access before returning an order. Public sign-in and storefront adapters remain follow-up tasks.
+
+| Verification | Result |
+| --- | --- |
+| Focused PostgreSQL lookup tests | 32 passed on isolated PostgreSQL 17.12 with a non-superuser test role. |
+| `python -m pytest -m "not postgres"` | 798 passed, 445 deselected. |
+| `python -m pytest -m postgres --ds=config.postgres_test_settings` | 445 passed, 798 deselected on isolated PostgreSQL 17.12. |
+| Ruff, Django, and dependencies | Ruff lint and format, Django system check, migration drift, and `python -m pip check` passed. |
+| Documentation and Git | Local Markdown links and Git whitespace checks passed. |
+| Hosted CI | All eight jobs passed, including PostgreSQL 17, dependency audits, secret scanning, and the aggregate check. [PR #19](https://github.com/isazadesabuhi/ai-customer-support/pull/19) · [CI run](https://github.com/isazadesabuhi/ai-customer-support/actions/runs/51813767269) |
+
+An initial parallel test run hit the existing Django startup test's 10-second subprocess timeout. The sequential database-free rerun passed. Tests used synthetic accounts and orders and fake adapters. Same-session review checked the source diff and tightened session authorization so a former staff session cannot gain lookup access after a role change. The focused run passed the added regression.
+
+## TASK-037 — RAG-powered responses
+
+[TASK-037](TASK-037.md) is **Completed**. The worker ranks allowlisted passages for eligible requesters, sends the same excerpts to the generation and safety stages, and records the original source references with a pending draft. It rechecks source eligibility, authorization, and lease before persisting a grounded result. The HTTP draft and job contracts remain compatible, and draft approval creates no customer message.
+
+| Verification | Result |
+| --- | --- |
+| `python -m pytest -m "not postgres"` | 798 passed, 413 deselected. |
+| `python -m pytest -m postgres --ds=config.postgres_test_settings` | 413 passed, 798 deselected on isolated PostgreSQL 17.12 with a non-superuser test role. |
+| Ruff, Django, and dependencies | `ruff check .`, `ruff format --check .`, `manage.py check`, `manage.py makemigrations --check --dry-run`, and `python -m pip check` passed. |
+| Documentation and Compose | Local Markdown links and Git whitespace checks passed. Compose validation with synthetic configuration confirmed the allowlist is passed to the worker. |
+| Hosted CI | All eight jobs passed, including PostgreSQL 17, dependency audits, secret scanning, and the aggregate check. [PR #18](https://github.com/isazadesabuhi/ai-customer-support/pull/18) · [CI run](https://github.com/isazadesabuhi/ai-customer-support/actions/runs/51808253209) |
+
+Both pytest suites used separate temporary directories and disabled the cache provider. The first focused PostgreSQL run exposed a test assumption that classification always received JSON. The test now checks the existing plain-text contract when history is empty. The rerun passed, and the final full suites passed.
+
+Same-session review checked permission and source revalidation, prompt isolation, response and log fields, migration compatibility, rollback, and human review. Review identified that an empty search could return after the lease expired. The worker now rechecks the lease after retrieval regardless of match count, and the final PostgreSQL suite passed that regression. Verification used synthetic documents and fake model responses. Live grounding quality and resistance to malicious document instructions remain unverified.
+
+## TASK-036 — Knowledge-base vector search
+
+[TASK-036](TASK-036.md) is **Completed**. Existing documents receive passage vectors through migration 0007. New uploads create the same index atomically. The private search endpoint returns up to five source passages scored by word-count cosine similarity. Semantic paraphrase quality and production throughput were outside the verified scope.
+
+Same-session review checked permission enforcement, migration and ingestion parity, deterministic ranking, rollback, and the API contract. The full database-free suite passed 791 tests and the isolated PostgreSQL 17.12 suite passed 394. The focused knowledge-document suite passed all 26 tests after the final API metadata change. Ruff lint and formatting, migration consistency, and Git whitespace checks passed.
+
+## TASK-035 — Document upload and ingestion
+
+[TASK-035](TASK-035.md) is **Completed**. Support Managers with the relevant document permission and superusers can upload UTF-8 text or Markdown and list document metadata. PostgreSQL stores normalized text with a unique filename and digest pair for repeatable submissions. The API uses the existing single-workspace access boundary and keeps document text internal. Existing installations must run `migrate` followed by `provision_support_roles`.
+
+| Verification | Result |
+| --- | --- |
+| `ruff check .` and `ruff format --check .` | Passed. 180 Python files formatted. |
+| `python manage.py makemigrations --check --dry-run --settings=config.test_settings` | Passed. No pending model changes. |
+| `python -m pytest -m "not postgres"` | 791 passed, 390 deselected. |
+| `python -m pytest -m postgres --ds=config.postgres_test_settings` | 390 passed, 791 deselected. The suite ran against PostgreSQL 17.12 in a disposable loopback container with a non-superuser test role. |
+| Documentation and Git checks | Relative Markdown links and anchors resolved, and `git diff --check` passed. |
+
+Same-session review reproduced an upload stream that ended before its declared length. The parser now rejects a partial body, and the final database-free suite passed the new regression and bounded-read tests. The PostgreSQL suite exercised real session and CSRF checks, permission revocation, pagination, rollback, and competing inserts. Verification used synthetic files. Hosted deployment and browser automation were outside this API task.
+
+The first hosted CI run passed the backend, frontend, and secret checks. Its dependency audit flagged the existing Django 5.2.19 pin, which failed the aggregate check. The pin was updated to Django 5.2.20 within the same LTS series. On 5.2.20, the database-free suite passed 791 tests and the PostgreSQL 17.12 suite passed 390. Ruff, migration consistency, and `pip check` passed. `python -m pip_audit -r requirements/dev.txt` reported no known vulnerabilities. [Initial CI run](https://github.com/isazadesabuhi/ai-customer-support/actions/runs/50692750707), [Django 5.2.20 release notes](https://docs.djangoproject.com/en/5.2/releases/5.2.20/)
 
 ## TASK-034 — Portfolio documentation
 
@@ -23,7 +259,9 @@ The [root README](../../README.md) introduces the support workflow, local setup,
 
 Local verification resolved 169 links across the six changed Markdown files, including 37 anchors. Mermaid CLI 11.17.1 rendered the architecture diagram. Prettier and `git diff --check` passed. The independent reviewer found no critical documentation defects and identified clarifications to app responsibility, verified context, and the TASK-033 merge record. No application behavior changed or needed local regression tests.
 
-TASK-034 remains **Partially Completed**. [PR #7 CI run 46692508593](https://github.com/isazadesabuhi/ai-customer-support/actions/runs/46692508593) passed the backend jobs and secret scan. The frontend passed lint, formatting, type checking, 96 tests, and the production build. `npm audit --audit-level=high` failed locally and in CI on inherited [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) in the frontend development dependency `cross-spawn` at 7.0.6. The aggregate check failed. A separate compatible lockfile fix is available in `ff6a375` on the local TASK-024 branch. The portfolio PR changes documentation and awaits passing CI and merge verification.
+The [original CI run](https://github.com/isazadesabuhi/ai-customer-support/actions/runs/46692508593) failed the aggregate check because of the inherited `cross-spawn` advisory. On 2026-12-26, the GitHub PR record and `git merge-base --is-ancestor 001fe6a origin/main` confirmed that PR #7 had been merged. [PR #13](https://github.com/isazadesabuhi/ai-customer-support/pull/13) fixed the dependency, and [main CI run 51864614926](https://github.com/isazadesabuhi/ai-customer-support/actions/runs/51864614926) passed the full check suite with the original portfolio changes present.
+
+TASK-034 is **Completed**. The portfolio now describes the merged accessibility work, language selection, knowledge retrieval, customer and order lookups, and separate email send action. A same-session review checked these claims against the implementation and task specifications. A local production-image browser check confirmed that the simulated demo responds without authentication, supports keyboard editing and review, resets on reload, and makes no API or external requests. Public reachability, hosted deployment, the hands-on accessibility review, and human dataset adjudication remain open.
 
 ## TASK-025 follow-up audit — 2026-12-01
 
@@ -102,6 +340,14 @@ Verified 2026-11-30. TASK-032 is **Partially Completed**. Added non-root API/wor
 | Real hosted deployment | Provider console/browser/operations | Not run: no provider, domain, credentials, or cost authorization is present. |
 
 An initial API image probe exposed an unwritable Gunicorn control-socket directory, fixed by assigning `/app` to the unprivileged user. The first HTTP health probe was unsuitable behind HTTPS redirection and host validation; it was replaced with image-level TCP liveness, while Compose checks database readiness directly. Review also caught that the backend image's TCP health probe would incorrectly apply to the worker and one-shot release command; Compose now disables it for those services because no worker heartbeat exists. The real provider key is restricted to the worker, with a non-secret placeholder used by API/release processes to satisfy existing startup validation. Compose configuration assertions verify this boundary. This is a same-session critical review, not an isolated external review. The [deployment guide](../deployment/README.md) contains the operator checklist; TASK-032 must not be marked Completed until a real authorized deployment and its operational gates are verified. No task after TASK-032 was started.
+
+### TASK-032 build-context verification
+
+On 2026-12-26 the production build failed while Docker read an inaccessible local `.task-cache` directory. Both build contexts now exclude local task caches. The backend context also excludes the local SQLite database and its sidecar files. Same-session review confirmed that these paths are local artifacts, that the Dockerfiles and release configuration are unchanged, and that container startup does not consume any excluded files.
+
+Compose configuration validation passed with synthetic values and rejected missing mandatory values. Both production images built successfully. Disposable network-isolated containers verified non-root runtime users, absence of the excluded files, and HTTP 200 on the API liveness route under Gunicorn. The frontend passed lint, type checking, formatting with the repository ignore rules, and 134 tests. The database-free backend suite passed 853 tests, with 588 PostgreSQL tests deselected. An initial run carried production environment variables over from `check --deploy` and failed the test for development database defaults. The clean-environment run passed. The separate deployment settings check reported the two documented opt-in HSTS warnings.
+
+TASK-032 remains **Partially Completed**. The repository's GitHub deployment records returned no entries, and the separate Render preparation branch did not identify a live URL. An authorized host, deployment credentials, a domain, and the production database and cost boundary are still unavailable. Hosted HTTPS, browser authentication, durability and restore, worker execution, quotas, and rollback remain unverified. No external hosting resources were provisioned and no provider calls were made.
 
 ## TASK-033 — Safe public demonstration
 
@@ -230,6 +476,22 @@ Improved accessible names for repeated analysis/draft regions and analysis actio
 | --- | --- | --- |
 | Frontend accessibility/component regressions | `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd run format:check`, `npm.cmd run test:run`, `npm.cmd run build` | Passed; 82 frontend tests across 11 files. Keyboard focus/name assertions added. |
 | Manual keyboard/browser/screen reader | Attempted browser review through the local computer-use bridge | Not run: bridge pipe unavailable. |
+
+### TASK-024 follow-up browser verification
+
+Verified on 2026-12-26. The initial axe scan reproduced a serious label-in-name mismatch on the Analyze button. The browser also showed focus falling back to the page body after navigation, analysis errors, draft saves and approvals, and session loss. The frontend now keeps the visible text at the beginning of the analysis button name, moves focus to the relevant heading or draft field during these interactions, keeps analysis and draft status regions mounted, and darkens form and pagination control borders.
+
+| Check | Environment and result |
+| --- | --- |
+| Keyboard workflow against Django | Windows, Chrome 159.0.8154.59 at 320 CSS pixels, production Next.js build, local Django and disposable PostgreSQL 17.12. Keyboard input covered rejected and successful sign-in, inbox status filtering and pagination, navigation, analysis timeout and retry through the real worker with a fake LLM client, draft edit/discard/save/approval, and return to sign-in after removal of the local session cookie. The browser received HTTP 202 for both analysis submissions and HTTP 200 for polling, saving, and approval. No provider request was made. |
+| Reflow, focus, and automated accessibility | Playwright and axe-core 4.14.1 covered eight representative states at 1,280 and 320 CSS pixels using Chrome 159, and at 200% browser zoom using Playwright Chromium with an effective width of 631 CSS pixels. All 24 scans returned zero violations for the configured WCAG AA rule tags, with no excluded findings or incomplete text-contrast checks. Page scroll width matched viewport width in all 24 states. Keyboard assertions verified focus after navigation, analysis failure, draft save and approval, and session loss. Visual inspection of the 320 CSS pixel editor screenshot confirmed visible focus and stacked action buttons. The scan used synthetic API responses. |
+| Rendered contrast samples | Sign-in heading 20.16:1, button text 7.54:1, username and inbox filter borders 4.76:1, reply-language border 4.55:1, draft editor border 4.26:1, and teal focus indicator 4.80:1 against the draft panel and 5.36:1 against white. A full interactive contrast survey of control states remains open. |
+| Frontend | Node.js 24.22.3 and npm 11.6.4. Lint, typecheck, 134 Vitest tests across 25 files, and the production build passed. The formatting check passed with the repository Git ignore file applied to exclude local audit artifacts. The initial default formatting run flagged two pre-existing ignored files under `frontend/.task-cache`. |
+| Focused backend regressions | `python -m pytest -m postgres --ds=config.postgres_test_settings accounts/tests/test_session_security.py support/tests/test_analysis_review_flow.py support/tests/test_draft_api.py -q`. All 63 tests passed against isolated PostgreSQL. |
+
+Same-session review checked the source diff and assertions against the task specification, including the sign-in and session boundary, unchanged API calls, focus on user-triggered transitions, and polling behavior. The final browser and regression runs passed. Earlier browser runs exposed an incomplete route fixture and a fake-client factory with the wrong signature. The corrected runs exercised the intended paths.
+
+TASK-024 remains **Partially Completed**. The hands-on keyboard and visual pass across all required viewport and zoom settings, the remaining rendered-state contrast checks, and audible confirmation of loading, failure, validation, and review announcements remain open. The browser runs were headless and the interactive desktop bridge was unavailable. The [manual procedure](TASK-024.md#manual-procedure-for-the-remaining-verification) describes the remaining checks.
 
 ## TASK-021 verification
 
@@ -687,4 +949,4 @@ ESLint 9.39.5 currently emits npm's deprecation warning. The installed Next.js R
 
 ## Next planned task
 
-The roadmap continues with partially completed TASK-032. TASK-024 and TASK-025 remain partially completed.
+TASK-054 is the next Not Started task in the displayed roadmap order.

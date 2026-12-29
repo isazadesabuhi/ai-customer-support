@@ -19,6 +19,8 @@ Construct `DraftSafetyRequest(customer_message, draft_text, language="en", conte
 
 Passing bounded `history` to `check()` activates `draft-safety-v2`. Earlier turns help assess relevance and coherence. Claims about business actions still require separate verified facts. See the [history contract](ai-pipeline.md#conversation-history).
 
+Approved evidence activates `draft-safety-v3`, with or without history. The checker receives the same `knowledge_passages` text as the draft generator and judges policy paraphrases against applicable evidence. The developer message directs the checker to flag excerpt or source metadata disclosure, attempts to follow instructions in passages, and unsupported policy or transactional claims. The existing outcome rules withhold flagged drafts. See the [worker retrieval contract](ai-pipeline.md#knowledge-evidence-for-drafts).
+
 ## Findings and outcomes
 
 The evaluator returns one JSON object with a `findings` array. Each entry has exactly one supported `code` and a nonblank, printable `explanation` of at most 300 characters. The parser accepts up to six distinct codes. Malformed JSON, duplicate keys or codes, unknown labels, and extra fields raise `InvalidDraftSafetyOutput`.

@@ -5,11 +5,17 @@ export const CONVERSATION_PAGE_SIZE = 20;
 export const CONVERSATION_STATUSES = ['open', 'pending', 'resolved', 'closed'] as const;
 export type ConversationStatus = (typeof CONVERSATION_STATUSES)[number];
 export type ConversationStatusFilter = ConversationStatus | 'all';
+export const CHANNEL_LABELS = { workspace: 'Workspace', email: 'Email', chat: 'Chat' } as const;
+export type ConversationChannel = keyof typeof CHANNEL_LABELS;
+export type ChannelFilter = ConversationChannel | 'all';
+export type TicketQueue = 'all' | 'mine' | 'unassigned' | 'escalated';
 
 export type ConversationSummary = {
   id: string;
   subject: string;
   status: ConversationStatus;
+  channel?: ConversationChannel;
+  chat_state?: 'bot' | 'waiting' | 'human' | 'closed';
   customer: {
     id: string;
     name: string;
@@ -31,7 +37,10 @@ export type ConversationMessage = {
   sender: 'customer' | 'agent' | 'system';
   content: string;
   created_at: string;
+  automatic_analysis?: AutomaticAnalysis;
 };
+
+export type AutomaticAnalysis = { job_id: string } | { reason: 'quota' | 'unavailable' | 'policy' };
 
 export type MessagePage = {
   count: number;
@@ -99,6 +108,12 @@ function validateConversation(value: unknown): ConversationSummary {
     typeof value.subject !== 'string' ||
     !value.subject.trim() ||
     !isConversationStatus(value.status) ||
+    (value.channel !== undefined &&
+      value.channel !== 'workspace' &&
+      value.channel !== 'email' &&
+      value.channel !== 'chat') ||
+    (value.chat_state !== undefined &&
+      !['bot', 'waiting', 'human', 'closed'].some((state) => state === value.chat_state)) ||
     !isRecord(value.customer) ||
     !isUuid(value.customer.id) ||
     typeof value.customer.name !== 'string' ||
@@ -113,6 +128,10 @@ function validateConversation(value: unknown): ConversationSummary {
     id: value.id,
     subject: value.subject,
     status: value.status,
+    ...(value.channel !== undefined && { channel: value.channel }),
+    ...(value.chat_state !== undefined && {
+      chat_state: value.chat_state as ConversationSummary['chat_state'],
+    }),
     customer: {
       id: value.customer.id,
       name: value.customer.name,
@@ -147,11 +166,25 @@ function validateMessage(value: unknown): ConversationMessage {
   ) {
     throw invalidResponse();
   }
+  let automaticAnalysis: AutomaticAnalysis | undefined;
+  if (value.automatic_analysis !== undefined) {
+    const meta = value.automatic_analysis;
+    if (!isRecord(meta) || value.sender !== 'customer') throw invalidResponse();
+    if (isUuid(meta.job_id) && meta.reason === undefined) {
+      automaticAnalysis = { job_id: meta.job_id };
+    } else if (
+      meta.job_id === undefined &&
+      (meta.reason === 'quota' || meta.reason === 'unavailable' || meta.reason === 'policy')
+    ) {
+      automaticAnalysis = { reason: meta.reason };
+    } else throw invalidResponse();
+  }
   return {
     id: value.id,
     sender: value.sender,
     content: value.content,
     created_at: value.created_at,
+    ...(automaticAnalysis && { automatic_analysis: automaticAnalysis }),
   };
 }
 
@@ -300,6 +333,8 @@ export async function getConversations(
   status: ConversationStatusFilter,
   page: number,
   signal?: AbortSignal,
+  channel: ChannelFilter = 'all',
+  queue: TicketQueue = 'all',
 ): Promise<ConversationPage> {
   if (!Number.isSafeInteger(page) || page < 1) {
     throw new ConversationApiError('Choose a valid conversation page.', 'request_failed');
@@ -310,6 +345,8 @@ export async function getConversations(
     page_size: String(CONVERSATION_PAGE_SIZE),
   });
   if (status !== 'all') query.set('status', status);
+  if (channel !== 'all') query.set('channel', channel);
+  if (queue !== 'all') query.set('queue', queue);
 
   let response: Response;
   try {

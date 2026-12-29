@@ -1,5 +1,7 @@
 from accounts.permissions import HasSupportRole
 
+MANAGER_ROLES = frozenset({"support_manager", "superuser"})
+
 
 class HasSupportPermissions(HasSupportRole):
     message = "Support permission is required for this operation."
@@ -22,4 +24,12 @@ class HasSupportPermissions(HasSupportRole):
     def has_object_permission(self, request, view, obj):
         return request.support_role is not None and self.has_required_permissions(
             request, view
+        )
+
+
+class HasSupportManagerPermissions(HasSupportPermissions):
+    def has_permission(self, request, view):
+        return (
+            super().has_permission(request, view)
+            and request.support_role in MANAGER_ROLES
         )

@@ -41,6 +41,23 @@ def test_postgres_configuration_parses_environment_and_defaults():
     }
 
 
+def test_workspace_tls_settings_do_not_inherit_the_standalone_profile(monkeypatch):
+    monkeypatch.setenv("DB_CONNECTION_PROFILE", "render-internal")
+    monkeypatch.setenv("DB_SSLMODE", "require")
+    workspace = {
+        "DJANGO_ENV": "production",
+        "POSTGRES_DB": "workspace_alpha",
+        "POSTGRES_USER": "workspace_user",
+        "POSTGRES_PASSWORD": "synthetic",
+        "DB_SSLROOTCERT": "/certs/alpha.pem",
+    }
+    assert postgres_database(workspace)["OPTIONS"] == {
+        "connect_timeout": 5,
+        "sslmode": "verify-full",
+        "sslrootcert": "/certs/alpha.pem",
+    }
+
+
 def test_runtime_uses_postgres_with_a_custom_port(monkeypatch):
     monkeypatch.setenv("DJANGO_ENV", "development")
     monkeypatch.setenv("DJANGO_DEBUG", "false")

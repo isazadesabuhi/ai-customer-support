@@ -8,6 +8,7 @@ from ..draft_generation.schemas import (
     DraftGenerationRequest,
     DraftLanguage,
 )
+from ..knowledge_evidence import KnowledgeEvidence
 from ..schemas import LLMUsage
 from ..structured_output.errors import InvalidOutputField, StructuredOutputError
 from ..structured_output.json_parser import parse_json_object
@@ -56,6 +57,7 @@ class DraftSafetyRequest:
     draft_text: str = field(repr=False)
     language: DraftLanguage = "en"
     context: str | None = field(default=None, repr=False)
+    evidence: KnowledgeEvidence = field(default=(), repr=False, kw_only=True)
 
     def __post_init__(self):
         try:

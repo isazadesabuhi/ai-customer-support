@@ -12,6 +12,9 @@ x-backend-environment: &backend-environment
   DJANGO_HSTS_PRELOAD: ${DJANGO_HSTS_PRELOAD:-false}
   DJANGO_TRUST_X_FORWARDED_PROTO: ${DJANGO_TRUST_X_FORWARDED_PROTO:-false}
   APP_LOG_LEVEL: ${APP_LOG_LEVEL:-INFO}
+  CHAT_PILOT_ENABLED: ${CHAT_PILOT_ENABLED:-false}
+  CHAT_PUBLIC_RELEASE_APPROVED: ${CHAT_PUBLIC_RELEASE_APPROVED:-false}
+  CHAT_TRUSTED_PROXIES: ${CHAT_TRUSTED_PROXIES:-}
   POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB}
   POSTGRES_USER: ${POSTGRES_USER:?Set the least-privilege application role}
   POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Inject POSTGRES_PASSWORD through a secret manager}
@@ -40,6 +43,13 @@ services:
       <<: *backend-environment
       # Production settings currently validate a key in every Django process,
       # but API requests and release commands do not call the provider.
+      SUPPORT_ONBOARDING_MAIL_HOST: ${SUPPORT_ONBOARDING_MAIL_HOST:-}
+      STRIPE_TEST_SECRET_KEY: ${STRIPE_TEST_SECRET_KEY:-}
+      STRIPE_TEST_TEAM_PRICE: ${STRIPE_TEST_TEAM_PRICE:-}
+      STRIPE_TEST_WEBHOOK_SECRET: ${STRIPE_TEST_WEBHOOK_SECRET:-}
+      SUPPORT_ONBOARDING_FROM_EMAIL: ${SUPPORT_ONBOARDING_FROM_EMAIL:-}
+      SUPPORT_ONBOARDING_MAIL_USER: ${SUPPORT_ONBOARDING_MAIL_USER:-}
+      SUPPORT_ONBOARDING_MAIL_PASSWORD: ${SUPPORT_ONBOARDING_MAIL_PASSWORD:-}
       OPENAI_API_KEY: startup-validation-only-no-provider-access
     ports:
       - "127.0.0.1:${DEPLOY_API_PORT:-8000}:8000"
@@ -82,6 +92,10 @@ services:
     environment:
       <<: *backend-environment
       OPENAI_API_KEY: ${OPENAI_API_KEY:?Inject OPENAI_API_KEY through a secret manager}
+      POSTMARK_SERVER_TOKEN: ${POSTMARK_SERVER_TOKEN:-}
+      AI_DRAFT_KNOWLEDGE_DOCUMENT_IDS: ${AI_DRAFT_KNOWLEDGE_DOCUMENT_IDS:-}
+      AI_DRAFT_SEMANTIC_SEARCH: ${AI_DRAFT_SEMANTIC_SEARCH:-false}
+      AI_DRAFT_DEFAULT_LANGUAGE: ${AI_DRAFT_DEFAULT_LANGUAGE-en}
     command: ["python", "manage.py", "run_analysis_worker"]
     restart: unless-stopped
     # The API image's TCP health probe is not meaningful for a worker process.

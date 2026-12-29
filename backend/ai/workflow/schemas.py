@@ -35,10 +35,10 @@ class DraftStageMetadata:
 class AIWorkflowResult:
     classification: ClassificationResult
     sentiment_urgency: SentimentUrgencyResult
-    draft_metadata: DraftStageMetadata
-    safety: DraftSafetyResult
+    draft_metadata: DraftStageMetadata | None
+    safety: DraftSafetyResult | None
     draft: DraftGenerationResult | None
 
     @property
-    def outcome(self) -> DraftSafetyOutcome:
-        return self.safety.outcome
+    def outcome(self) -> DraftSafetyOutcome | None:
+        return self.safety.outcome if self.safety is not None else None

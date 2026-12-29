@@ -1,14 +1,18 @@
 'use client';
+import { Avatar } from '@/components/identity';
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AuthenticationError, getCurrentUser } from '@/lib/auth-api';
 import {
+  CHANNEL_LABELS,
   CONVERSATION_STATUSES,
   CONVERSATION_PAGE_SIZE,
   ConversationApiError,
   ConversationPage,
   ConversationStatusFilter,
+  TicketQueue,
+  ChannelFilter,
   getConversations,
 } from '@/lib/conversations-api';
 
@@ -33,6 +37,8 @@ function formatCreatedAt(value: string): string {
 
 export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps) {
   const [status, setStatus] = useState<ConversationStatusFilter>('all');
+  const [channel, setChannel] = useState<ChannelFilter>('all');
+  const [queue, setQueue] = useState<TicketQueue>('all');
   const [page, setPage] = useState(1);
   const [retry, setRetry] = useState(0);
   const [data, setData] = useState<ConversationPage | null>(null);
@@ -44,6 +50,20 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+
+    async function refreshChatQueue() {
+      if (!active) return;
+      if (!document.hidden) {
+        try {
+          const result = await getConversations(status, page, controller.signal, channel, queue);
+          if (active) setData(result);
+        } catch {
+          // Keep the last confirmed page during a temporary interruption.
+        }
+      }
+      if (active) timer = setTimeout(refreshChatQueue, 5000);
+    }
 
     async function load() {
       setLoading(true);
@@ -52,7 +72,7 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
       setAccessDenied(false);
       setStalePage(false);
       try {
-        const result = await getConversations(status, page, controller.signal);
+        const result = await getConversations(status, page, controller.signal, channel, queue);
         if (active) setData(result);
       } catch (error) {
         if (!active) return;
@@ -81,12 +101,15 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
       }
     }
 
-    void load();
+    void load().then(() => {
+      if (active && channel === 'chat') timer = setTimeout(refreshChatQueue, 5000);
+    });
     return () => {
       active = false;
+      clearTimeout(timer);
       controller.abort();
     };
-  }, [onSessionExpired, page, retry, status]);
+  }, [onSessionExpired, page, retry, status, channel, queue]);
 
   function changeStatus(value: ConversationStatusFilter) {
     setStatus(value);
@@ -100,11 +123,8 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
     : 0;
 
   return (
-    <section
-      aria-labelledby="conversations-heading"
-      className="mt-6 w-full rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-8"
-    >
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <section aria-labelledby="conversations-heading" className="inbox">
+      <div className="inbox-toolbar">
         <div>
           <h2 id="conversations-heading" className="text-2xl font-semibold tracking-tight">
             Conversations
@@ -116,7 +136,7 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
         <label className="flex flex-col gap-1 text-sm font-medium text-slate-800 sm:min-w-48">
           Filter by status
           <select
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            className="rounded-lg border border-slate-500 bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
             onChange={(event) => changeStatus(event.target.value as ConversationStatusFilter)}
             value={status}
           >
@@ -126,6 +146,40 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
                 {STATUS_LABELS[value]}
               </option>
             ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-medium text-slate-800 sm:min-w-48">
+          Filter by channel
+          <select
+            className="rounded-lg border border-slate-500 bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            value={channel}
+            onChange={(event) => {
+              setChannel(event.target.value as ChannelFilter);
+              setPage(1);
+            }}
+          >
+            <option value="all">All channels</option>
+            {Object.entries(CHANNEL_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-medium text-slate-800">
+          Ticket queue
+          <select
+            className="rounded-lg border border-slate-500 bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            value={queue}
+            onChange={(event) => {
+              setQueue(event.target.value as TicketQueue);
+              setPage(1);
+            }}
+          >
+            <option value="all">All tickets</option>
+            <option value="mine">Assigned to me</option>
+            <option value="unassigned">Unassigned</option>
+            <option value="escalated">Escalated</option>
           </select>
         </label>
       </div>
@@ -183,8 +237,9 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
         <>
           <ul aria-label="Customer conversations" className="mt-6 divide-y divide-slate-200">
             {data.results.map((conversation) => (
-              <li key={conversation.id} className="py-4 first:pt-0 last:pb-0">
-                <article className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+              <li key={conversation.id}>
+                <article className="ticket">
+                  <Avatar name={conversation.customer.name} />
                   <div className="min-w-0">
                     <h3 className="break-words font-semibold text-slate-950">
                       <Link
@@ -197,15 +252,17 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
                     <p className="mt-1 break-words text-sm text-slate-700">
                       {conversation.customer.name} · {conversation.customer.email}
                     </p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      Created{' '}
-                      <time dateTime={conversation.created_at}>
-                        {formatCreatedAt(conversation.created_at)}
-                      </time>
-                    </p>
                   </div>
-                  <span className="w-fit rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-800">
+                  <p className="timestamp">
+                    Created{' '}
+                    <time dateTime={conversation.created_at}>
+                      {formatCreatedAt(conversation.created_at)}
+                    </time>
+                  </p>
+                  <span className="ticket-state" data-status={conversation.status}>
                     {STATUS_LABELS[conversation.status]}
+                    {conversation.channel && ' · ' + CHANNEL_LABELS[conversation.channel]}
+                    {conversation.chat_state === 'waiting' && ' · Waiting for an agent'}
                   </span>
                 </article>
               </li>
@@ -222,7 +279,7 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
             <div className="flex gap-2">
               <button
                 aria-label="Previous page"
-                className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-md border border-slate-500 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={loading || !data.previous}
                 onClick={() => setPage((value) => Math.max(1, value - 1))}
                 type="button"
@@ -234,7 +291,7 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
               </span>
               <button
                 aria-label="Next page"
-                className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-md border border-slate-500 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={loading || !data.next}
                 onClick={() => setPage((value) => value + 1)}
                 type="button"

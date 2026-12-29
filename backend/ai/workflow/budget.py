@@ -1,11 +1,13 @@
-"""Conservative output-token reservation for one four-stage analysis."""
+"""Conservative output-token reservation for one queued analysis."""
 
 from ..classification.service import CLASSIFICATION_OUTPUT_TOKENS
 from ..draft_generation.service import DRAFT_OUTPUT_TOKENS
 from ..draft_safety.service import SAFETY_OUTPUT_TOKENS
+from ..language_detection import DETECTION_OUTPUT_TOKENS
 from ..sentiment_urgency.service import ANALYSIS_OUTPUT_TOKENS
 
 STAGE_OUTPUT_TOKEN_CAPS = (
+    DETECTION_OUTPUT_TOKENS,
     CLASSIFICATION_OUTPUT_TOKENS,
     ANALYSIS_OUTPUT_TOKENS,
     DRAFT_OUTPUT_TOKENS,

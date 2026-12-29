@@ -1,14 +1,14 @@
 from django.contrib.auth.models import Group, Permission
 from django.core.management.base import BaseCommand, CommandError
-from django.db import transaction
 
 from accounts.roles import SUPPORT_GROUP_PERMISSIONS, SUPPORT_MANAGER_PERMISSIONS
+from config.workspace import workspace_atomic
 
 
 class Command(BaseCommand):
     help = "Create or synchronize the two support groups and their model permissions."
 
-    @transaction.atomic
+    @workspace_atomic
     def handle(self, *args, **options):
         codenames = [
             permission.split(".")[1] for permission in SUPPORT_MANAGER_PERMISSIONS

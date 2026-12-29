@@ -68,6 +68,18 @@ def test_cors_is_limited_to_api_paths():
     assert "Access-Control-Allow-Origin" not in response.headers
 
 
+def test_knowledge_upload_preflight_allows_content_disposition_from_trusted_origin():
+    response = APIClient().options(
+        reverse("support:knowledge-document-list"),
+        HTTP_ORIGIN="http://localhost:3000",
+        HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST",
+        HTTP_ACCESS_CONTROL_REQUEST_HEADERS="content-disposition,content-type,x-csrftoken",
+    )
+    assert response.status_code == 200
+    assert response.headers["Access-Control-Allow-Origin"] == "http://localhost:3000"
+    assert "content-disposition" in response.headers["Access-Control-Allow-Headers"]
+
+
 @pytest.fixture
 def runtime_environment(monkeypatch):
     for name in (

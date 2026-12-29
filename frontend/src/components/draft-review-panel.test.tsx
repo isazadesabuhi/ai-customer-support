@@ -23,13 +23,41 @@ const props = {
 };
 afterEach(() => vi.restoreAllMocks());
 
+test('requires a separate send action and refreshes the delivery status', async () => {
+  vi.spyOn(draftsApi, 'getMessageDrafts').mockResolvedValue([
+    {
+      ...draft,
+      status: 'approved',
+      reviewed_by_id: 3,
+      reviewed_at: draft.updated_at,
+      requires_human_review: false,
+    },
+  ]);
+  const delivery = vi
+    .spyOn(draftsApi, 'draftDelivery')
+    .mockResolvedValueOnce({ status: null, available: true })
+    .mockResolvedValueOnce({ status: 'queued', available: false })
+    .mockResolvedValueOnce({ status: 'delivered', available: false });
+  render(<DraftReviewPanel {...props} email permissions={['support.add_message']} />);
+  const send = await screen.findByRole('button', { name: 'Send email reply' });
+  expect(delivery).toHaveBeenCalledTimes(1);
+  expect(delivery).toHaveBeenLastCalledWith(props.conversationId, messageId, draft.id, false);
+  fireEvent.click(send);
+  expect(await screen.findByText('Email delivery · Queued')).toBeInTheDocument();
+  expect(delivery).toHaveBeenLastCalledWith(props.conversationId, messageId, draft.id, true);
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh delivery status' }));
+  expect(await screen.findByText('Email delivery · Delivered')).toBeInTheDocument();
+});
+
 test('allows authorized edits and submits the observed server revision', async () => {
-  vi.spyOn(draftsApi, 'getMessageDrafts').mockResolvedValue([draft]);
+  const frenchDraft = { ...draft, language: 'fr' as const };
+  vi.spyOn(draftsApi, 'getMessageDrafts').mockResolvedValue([frenchDraft]);
   const update = vi
     .spyOn(draftsApi, 'updateDraft')
-    .mockResolvedValue({ ...draft, text: 'Updated draft' });
+    .mockResolvedValue({ ...frenchDraft, text: 'Updated draft' });
   render(<DraftReviewPanel {...props} permissions={['support.change_draftresponse']} />);
   const field = await screen.findByRole('textbox', { name: 'Draft text' });
+  expect(screen.getByText('Draft language: French')).toBeInTheDocument();
   fireEvent.change(field, { target: { value: 'Updated draft' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
   await waitFor(() =>
@@ -42,6 +70,7 @@ test('allows authorized edits and submits the observed server revision', async (
     ),
   );
   expect(await screen.findByText('Draft saved.')).toBeInTheDocument();
+  expect(screen.getByText('Draft language: French')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Approve draft' })).not.toBeInTheDocument();
 });
 
@@ -87,9 +116,11 @@ test('blocks review while edits are unsaved and permits explicit discard', async
   expect(screen.getByRole('status')).toHaveTextContent('Save or discard your unsaved edits');
   fireEvent.click(screen.getByRole('button', { name: 'Discard edits' }));
   expect(field).toHaveValue(draft.text);
+  expect(field).toHaveFocus();
   expect(screen.getByRole('button', { name: 'Approve draft' })).toBeEnabled();
   fireEvent.click(screen.getByRole('button', { name: 'Approve draft' }));
   await waitFor(() => expect(review).toHaveBeenCalledOnce());
+  expect(screen.getByRole('heading', { name: 'Suggested response' })).toHaveFocus();
 });
 
 test('saving an edit is required before a reviewer can decide that revision', async () => {

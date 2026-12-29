@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { AuthPanel } from '@/components/auth-panel';
 
@@ -56,6 +56,9 @@ test('returns an authenticated workspace to sign-in when the list and session ch
 
   expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument();
   expect(screen.getByRole('alert')).toHaveTextContent('Your session expired. Sign in again.');
+  expect(
+    screen.getByRole('heading', { name: 'Customer support workspace', level: 1 }),
+  ).toHaveFocus();
   expect(screen.queryByText(/private permission detail|anonymous/)).not.toBeInTheDocument();
 });
 
@@ -79,4 +82,24 @@ test('keeps direct conversation routes behind the existing session check', async
     `http://localhost:8000/api/conversations/${conversation.id}/`,
     expect.objectContaining({ credentials: 'include', cache: 'no-store' }),
   );
+});
+
+test('keeps the active inbox accessible while restricting manager navigation', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(json(user))
+      .mockResolvedValueOnce(json({ count: 0, next: null, previous: null, results: [] })),
+  );
+  render(<AuthPanel />);
+  const toggle = await screen.findByRole('button', { name: 'Menu' });
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(screen.getByRole('link', { name: 'Inbox' })).toHaveAttribute('aria-current', 'page');
+  expect(screen.queryByRole('link', { name: 'Automation settings' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Customers' })).not.toBeInTheDocument();
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
 });

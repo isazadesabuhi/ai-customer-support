@@ -1,6 +1,6 @@
 # AI Customer Support Assistant
 
-AI Customer Support Assistant helps support teams triage customer messages and prepare replies for review. Agents use a Next.js workspace to browse conversations, identify urgent issues, and edit AI-generated drafts. Model drafts can contain unsupported claims, so an authorized reviewer makes the final decision. Approval records that decision in the workspace. Customer delivery is outside this workflow.
+AI Customer Support Assistant helps support teams triage customer messages and prepare replies for review. Agents use a Next.js workspace to browse conversations, identify urgent issues, and edit AI-generated drafts. An authorized reviewer approves or rejects the draft. For configured email conversations, an authorized staff member can then send an approved reply through a separate action. [Outbound email](docs/tasks/TASK-044.md)
 
 **Try the local demo** with fictional conversations and simulated results. [Quick start](#quick-start) · [Engineering overview](docs/portfolio/README.md)
 
@@ -8,7 +8,7 @@ AI Customer Support Assistant helps support teams triage customer messages and p
 
 - Uses Django sessions, CSRF protection, and role permissions to protect conversations, analysis, and draft review.
 - Shows a paginated, filterable inbox and conversation history. The [seed command](docs/development/sample-data.md) creates fictional local records for exploration.
-- Queues analysis in PostgreSQL. A separate worker classifies the request, assesses sentiment and urgency, generates a candidate reply, and checks it for issues such as unsupported claims.
+- Queues analysis in PostgreSQL. A separate worker detects the message language, classifies the request, assesses sentiment and urgency, generates a candidate reply, and checks it for issues such as unsupported claims.
 - Publishes a pending draft only when automated checks pass. Authorized users can edit, approve, or reject it. Revision checks and row locks protect against stale and conflicting updates.
 - Applies shared request quotas and output-token reservations to new analysis jobs. Structured logs, request and job IDs, health endpoints, and an operator command help diagnose failures.
 
@@ -55,10 +55,10 @@ Run the [testing guide](docs/development/testing.md) commands from the relevant 
 
 ## Current status
 
-- **Deployment and demo hosting.** Production configuration and container examples are available. A hosted application and public demo URL remain unverified. Hosted HTTPS, session behavior, worker recovery, and database backup and restore checks are open. [Deployment guide](docs/deployment/README.md)
-- **Accessibility.** Component checks are in `main`. [PR #10](https://github.com/isazadesabuhi/ai-customer-support/pull/10) contains additional Chromium keyboard and axe coverage. Manual assistive-technology verification remains open. [TASK-024](docs/tasks/TASK-024.md)
+- **Deployment and demo hosting.** The production images build and the simulated demo works locally. Hosted HTTPS, session behavior, worker recovery, database backup and restore, and public demo reachability remain unverified. [Deployment verification](docs/tasks/progress.md#task-032-build-context-verification)
+- **Accessibility.** The Chromium keyboard workflow and axe scans passed for the audited states. The hands-on accessibility review and screen-reader checks remain open. [TASK-024 verification](docs/tasks/progress.md#task-024-follow-up-browser-verification)
 - **AI evaluation.** Dataset `1.2.0` includes 38 synthetic cases. The reference annotations still need independent human adjudication. Live-model accuracy and resilience to prompt injection remain unverified. [Dataset and review process](docs/architecture/ai-evaluation-dataset.md)
 
-The [roadmap](docs/tasks/roadmap.md) tracks document ingestion, vector search, retrieval-augmented generation, authorized customer and order lookups, an AI quality dashboard, and multi-company support as future work.
+The repository includes knowledge ingestion and retrieval, authorized customer and order lookups, support and chatbot analytics, and hostname-based workspace isolation. [Roadmap](docs/tasks/roadmap.md) · [Workspace architecture](docs/architecture/workspaces.md)
 
 [Documentation index](docs/README.md) · [Engineering overview](docs/portfolio/README.md) · [Setup](docs/development/setup.md) · [Progress tracker](docs/tasks/progress.md)

@@ -41,6 +41,18 @@ AI_ANALYSIS_MAX_OUTPUT_TOKENS_PER_DAY = _positive_limit(
     "AI_ANALYSIS_MAX_OUTPUT_TOKENS_PER_DAY", 500_000, 1_000_000_000
 )
 APP_LOG_LEVEL = _log_level(os.getenv("APP_LOG_LEVEL"))
+STRIPE_TEST_SECRET_KEY = os.getenv("STRIPE_TEST_SECRET_KEY", "")
+STRIPE_TEST_TEAM_PRICE = os.getenv("STRIPE_TEST_TEAM_PRICE", "")
+STRIPE_TEST_WEBHOOK_SECRET = os.getenv("STRIPE_TEST_WEBHOOK_SECRET", "")
+STRIPE_WORKSPACE_WEBHOOK_SECRETS = {
+    name.removeprefix("STRIPE_TEST_WEBHOOK_SECRET_").lower(): value
+    for name, value in os.environ.items()
+    if name.startswith("STRIPE_TEST_WEBHOOK_SECRET_")
+}
+SUPPORT_ONBOARDING_MAIL_HOST = os.getenv("SUPPORT_ONBOARDING_MAIL_HOST", "")
+SUPPORT_ONBOARDING_MAIL_USER = os.getenv("SUPPORT_ONBOARDING_MAIL_USER", "")
+SUPPORT_ONBOARDING_MAIL_PASSWORD = os.getenv("SUPPORT_ONBOARDING_MAIL_PASSWORD", "")
+SUPPORT_ONBOARDING_FROM_EMAIL = os.getenv("SUPPORT_ONBOARDING_FROM_EMAIL", "")
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -59,6 +71,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "config.middleware.RequestMonitoringMiddleware",
+    "config.workspace.WorkspaceMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -84,9 +97,12 @@ CSRF_FAILURE_VIEW = "accounts.views.csrf_failure"
 
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_ALL_ORIGINS = False
-CORS_URLS_REGEX = r"^/api/"
+CORS_URLS_REGEX = r"^/api/(?!chat/)"
+CHAT_PILOT_ENABLED = False
+CHAT_PUBLIC_RELEASE_APPROVED = False
+CHAT_TRUSTED_PROXIES = frozenset()
 CORS_ALLOW_METHODS = ("GET", "HEAD", "POST", "PATCH", "OPTIONS")
-CORS_ALLOW_HEADERS = ("content-type", "x-csrftoken")
+CORS_ALLOW_HEADERS = ("content-type", "content-disposition", "x-csrftoken")
 CORS_EXPOSE_HEADERS = ("location", "retry-after", "x-request-id")
 
 LOGGING = {

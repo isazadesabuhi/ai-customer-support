@@ -78,11 +78,11 @@ def test_runner_uses_fake_client_and_emits_metrics_without_raw_text():
     client = ScriptedClient(scripted_responses(cases))
     report = run_evaluation(cases, client, provider="fake", model="test-model")
     assert len(client.calls) == len(cases)
-    assert report["dataset_version"] == "1.1.0"
-    assert report["selected_case_count"] == 35
-    assert report["logical_request_budget"] == 35
+    assert report["dataset_version"] == "1.2.0"
+    assert report["selected_case_count"] == 38
+    assert report["logical_request_budget"] == 38
     assert report["execution_summary"] == {
-        "completed": 35,
+        "completed": 38,
         "failed": 0,
         "skipped": 0,
         "incomplete": 0,
@@ -172,8 +172,8 @@ def test_default_management_command_validates_without_constructing_client(monkey
     call_command("evaluate_ai", stdout=output)
     report = json.loads(output.getvalue())
     assert report["mode"] == "offline_validation"
-    assert report["dataset_version"] == "1.1.0"
-    assert report["case_count"] == 35
+    assert report["dataset_version"] == "1.2.0"
+    assert report["case_count"] == 38
     assert report["configuration"]["credentials_present"] is False
     assert report["configuration"]["live_request_sent"] is False
 

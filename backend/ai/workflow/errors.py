@@ -4,6 +4,7 @@ from enum import StrEnum
 class WorkflowStage(StrEnum):
     REQUEST = "request"
     CONFIGURATION = "configuration"
+    LANGUAGE_DETECTION = "language_detection"
     CLASSIFICATION = "classification"
     SENTIMENT_URGENCY = "sentiment_urgency"
     DRAFT_GENERATION = "draft_generation"

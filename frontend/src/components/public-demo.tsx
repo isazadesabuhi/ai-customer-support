@@ -1,4 +1,5 @@
 'use client';
+import { Brand } from '@/components/identity';
 
 import { useState } from 'react';
 
@@ -121,9 +122,9 @@ export function PublicDemo() {
   }
 
   return (
-    <main className="mx-auto min-h-screen max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <main className="demo mx-auto min-h-screen max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <header className="max-w-3xl">
-        <p className="text-sm font-semibold tracking-wide text-teal-800">TERNWICK CIRCUIT SUPPLY</p>
+        <Brand />
         <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
           Support workflow demo
         </h1>

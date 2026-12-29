@@ -49,9 +49,7 @@ The same frontend suite covers the message analysis API client and panel: CSRF b
 
 Draft UI tests validate scoped list responses, exact fractional-second revision round-tripping, CSRF-protected PATCH/review requests, explicit permission-gated buttons, server-confirmed terminal state, conflict reload, and no-send messaging. Backend regression covers the existing concurrency and review contracts with PostgreSQL: `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_draft_api.py support/tests/test_analysis_review_flow.py`.
 
-Accessibility regressions include React Testing Library assertions and a Playwright/axe browser suite. From the frontend directory, run npm run build followed by npm run test:browser; Playwright starts the built standalone Next.js server and uses Chromium. Browser tests scan sign-in, inbox, detail, analysis/draft review, error, and simulated demo states; exercise a synthetic keyboard workflow; and check reflow at 320, 375, 768, and 1280 CSS pixels. A rendered-color test measures control borders and the focused textarea outline. These browser tests mock the API and do not authenticate against Django or call an LLM.
-
-The recorded browser run used Node.js 24.22.3/npm 11.19.1 and Playwright 1.65.1. Native Chrome 158.0.8127.37 was separately set to 200% zoom for a visual check of /demo; the authenticated flow was not checked at true browser zoom. A screen-reader test remains outstanding; the browser accessibility tree is not a substitute. See TASK-024 and its progress entry. These checks are engineering evidence and do not claim WCAG conformance.
+Accessibility regression uses React Testing Library accessible-role/name queries and checks keyboard focus on interactive analysis controls, associated draft-editor help text, busy/announcement states, and review permission gating. The development environment did not expose the Windows Computer Use browser pipe, so browser-only keyboard, viewport/200% zoom, and screen-reader checks were not verified in this run. The project has no configured axe/Playwright accessibility scan; the automated checks are focused component assertions, not a WCAG conformance claim.
 
 The versioned synthetic evaluation corpus is validated without PostgreSQL or provider credentials by `python -m pytest ai/tests/test_evaluation_dataset.py -q` from `backend/`. The tests check task/label coverage, uniqueness, schema-version rejection, sanitized validation failures, and separation of reference annotations from service prompt inputs. See the [evaluation dataset reference](../architecture/ai-evaluation-dataset.md). This validates dataset structure, not model accuracy.
 
@@ -142,7 +140,7 @@ Command tests exercise offline validation and the live path with a fake. Mocked 
 
 ## Draft safety tests
 
-From `backend/`, run `python -m pytest ai/tests/test_draft_safety.py ai/tests/test_evaluation_dataset.py ai/tests/test_evaluation_runner.py -q` with the project virtual environment active. Tests use fake provider results to check local validation, prompt-role boundaries, strict finding schemas, advisory outcomes, provider failures, and malformed output accounting. The 1.1.0 corpus adds synthetic instruction-like inputs and unsupported refund/product claims; tests prove the content stays in user data and expected references stay out of prompts. The annotations remain provisional pending independent review. Mocked tests do not establish semantic accuracy or live prompt-injection resistance. An optional bounded provider evaluation uses `python manage.py evaluate_ai --live --task draft_safety --limit N`; it can incur charges and was not run as part of routine tests. See [draft safety architecture](../architecture/draft-safety.md), [evaluation architecture](../architecture/ai-evaluation.md), and [TASK-027](../tasks/TASK-027.md).
+From `backend/`, run `python -m pytest ai/tests/test_draft_safety.py ai/tests/test_evaluation_dataset.py ai/tests/test_evaluation_runner.py -q` with the project virtual environment active. Tests use fake provider results to check local validation, prompt-role boundaries, strict finding schemas, advisory outcomes, provider failures, and malformed output accounting. Dataset version 1.2.0 contains the 1.1.0 synthetic injection and unsupported-claim probes, adds primary-intent and neutral-event boundary cases, and corrects one safety reference. Tests verify content stays in user data and references/rationales stay out of prompts. References remain provisional pending human adjudication; mocked tests do not establish semantic accuracy or live prompt-injection resistance. An optional bounded provider evaluation uses `python manage.py evaluate_ai --live --task draft_safety --limit N`; it can incur charges and was not run as part of routine tests. See [draft safety architecture](../architecture/draft-safety.md), [evaluation architecture](../architecture/ai-evaluation.md), and [TASK-027](../tasks/TASK-027.md).
 
 ## AI workflow tests
 
@@ -191,12 +189,30 @@ From `backend/`, run the observability tests and the PostgreSQL snapshot aggrega
 
 These tests cover JSON event allowlisting, request ID generation and propagation, safe health responses, the operator snapshot, and provider retry/failure events. The PostgreSQL test verifies aggregate job/stage/quota values and that token usage reported as zero is distinct from missing usage. Tests make no provider calls. The `monitoring_snapshot` command itself requires an available database.
 
+## Support dashboard tests
+
+Run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_dashboard.py` from `backend/` to verify the UTC window, PostgreSQL duration aggregates, record privacy, permissions, and sanitized failures. From `frontend/`, run `npm run test:run -- src/components/support-dashboard.test.tsx` to exercise the staff session gate, missing data, retries, and validation of dashboard responses.
+
+## Knowledge document ingestion
+
+From `backend/`, run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_knowledge_documents.py` against isolated PostgreSQL. The tests cover real sessions and CSRF, Manager permissions and revocation, validation and size limits, metadata pagination, retries, competing inserts, and rollback. The database-free ingestion and browser-security suites check bounded reads, truncated uploads, and trusted-origin preflight. Use synthetic documents for local verification.
+
+## Verified customer and order lookups
+
+From `backend/`, run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_customer_lookup.py` against isolated PostgreSQL. The tests use Django-authenticated sessions with synthetic accounts and orders. They cover ownership, overlapping references, unavailable and malformed adapter results, database constraints, expired and revoked sessions, and access that changes during an order lookup. The focused suite uses the PostgreSQL source and injected fake order sources.
+
+## Company workspace isolation
+
+From `backend/`, run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_workspace_isolation.py` against isolated PostgreSQL. Django creates both test databases. The suite exercises overlapping accounts and customer facts, cross-host session replay, scoped writes and rollbacks, job and knowledge isolation, quotas, dashboard counts and readiness. From `frontend/`, run `npm run test:run -- src/lib/workspace-api.test.ts` to verify that the same-origin frontend configuration sends authenticated API requests to the current workspace.
+
 ## Analysis-to-review integration
 
 Run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_analysis_review_flow.py` from `backend/`. The integration test uses authenticated API requests and the real worker with a fake LLM client. It covers queued submission, stage failure, safety withholding, rollback on a stage-recording failure, and a passing draft that an agent edits and a reviewer finalizes after refreshing a stale revision. Related API tests exercise late workers with and without an expiry sweep and prove that an expired stage records no usage or additional calls.
 
 Add Playwright for end-to-end flows once the frontend and API communicate.
 
+The production-build Playwright suite (`npm run test:browser` in `frontend/` after `npm run build` and `npx playwright install chromium`) covers keyboard navigation, axe, contrast and reflow with synthetic API responses. See the [earlier browser verification](../tasks/progress.md#task-024-follow-up-accessibility-verification-2026-12-01).
+
 ### Remaining manual accessibility checks
 
-TASK-024 remains partially completed pending screen-reader verification. Use NVDA with Chrome or Firefox to check labels, validation errors, session expiry, loading and analysis announcements, and draft save/review feedback. Record exact versions and findings in docs/tasks/progress.md. Automated axe scans, keyboard automation, and the 200% Chrome zoom check are recorded in TASK-024; none of these alone establishes WCAG conformance.
+The [TASK-024 verification tracker](../tasks/progress.md#task-024-follow-up-browser-verification) records keyboard-driven Chromium tests, axe scans, sampled contrast, and a visual focus check. Complete the [interactive verification procedure](../tasks/TASK-024.md#manual-procedure-for-the-remaining-verification) against the local frontend and backend with synthetic data and a fake worker. Verify asynchronous announcements with NVDA or Narrator and a supported browser, and record the actual environment and findings in the tracker.

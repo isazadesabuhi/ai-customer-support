@@ -46,6 +46,19 @@ Run `python manage.py monitoring_snapshot` from `backend/`. It aggregates fixed 
 
 The command requires the database and is intended for an operator shell. It is a point-in-time view, not a time-series metrics store. Queue age and stale-job counts help identify stalled work, but without a worker heartbeat they cannot identify process health conclusively.
 
+## Support dashboard
+
+The manager dashboard reports a fixed 30-day UTC period. Event counts include the start and exclude the end. Current conversation statuses apply to the whole workspace. The created count uses each conversation's creation time within the period.
+
+| Metric | Recorded events |
+| --- | --- |
+| Analysis jobs | Count successful and failed jobs whose `finished_at` is in the period. Withheld drafts are failures with `draft_withheld` and are a subset of failed jobs. Distinct finished retries count as separate jobs. |
+| Average processing time | Mean of `finished_at - started_at` among those jobs with nonnegative durations, excluding worker timeouts. |
+| Draft decisions | Count approved and rejected drafts whose `reviewed_at` is in the period. |
+| Average time to review | Mean of `reviewed_at - created_at` among those decisions with nonnegative durations. |
+
+Both averages are in seconds, rounded to milliseconds, and include their sample counts. An average without samples is unknown. A measured zero is reported as zero. Each metric comes from aggregate database queries over retained records. Only a permitted staff session can access the [dashboard API](../api/endpoints.md#read-the-support-dashboard). Draft and workflow outcomes describe what the system and reviewers recorded. Customer response time, delivery and satisfaction require their own events.
+
 ## Operational limitations
 
 Logs can be aggregated by a deployment's existing log collector. This implementation does not provide retention, alerting, trace sampling, external dashboards, or distributed metrics aggregation. Per-process counters are intentionally avoided because they are inconsistent across workers and reset on restart. Database aggregation reports current persisted state; it does not reconstruct events that were never committed.

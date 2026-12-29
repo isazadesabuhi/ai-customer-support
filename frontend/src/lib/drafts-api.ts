@@ -1,6 +1,7 @@
 import { getCsrfToken, AuthenticationError } from '@/lib/auth-api';
 import { API_BASE_URL } from '@/lib/api-config';
 import { isConversationId } from '@/lib/conversations-api';
+import { DraftLanguage, isDraftLanguage } from '@/lib/support-languages';
 
 export type DraftStatus = 'pending' | 'approved' | 'rejected';
 export type SupportDraft = {
@@ -9,6 +10,7 @@ export type SupportDraft = {
   text: string;
   status: DraftStatus;
   requires_human_review: boolean;
+  language?: DraftLanguage | null;
   created_at: string;
   updated_at: string;
   reviewed_by_id: number | null;
@@ -54,6 +56,7 @@ export function validateDraft(value: unknown, expectedMessageId: string): Suppor
     typeof value.text !== 'string' ||
     !value.text.trim() ||
     value.text.length > 10000 ||
+    (value.language != null && !isDraftLanguage(value.language)) ||
     (value.status !== 'pending' && value.status !== 'approved' && value.status !== 'rejected') ||
     typeof value.requires_human_review !== 'boolean' ||
     value.requires_human_review !== (value.status === 'pending') ||
@@ -80,6 +83,7 @@ export function validateDraft(value: unknown, expectedMessageId: string): Suppor
     text: value.text,
     status: value.status,
     requires_human_review: value.requires_human_review,
+    ...(value.language !== undefined && { language: value.language }),
     created_at: value.created_at,
     updated_at: value.updated_at,
     reviewed_by_id: value.reviewed_by_id as number | null,
@@ -210,4 +214,46 @@ export function reviewDraft(
     { decision, expected_updated_at: expectedUpdatedAt },
     'POST',
   );
+}
+
+export const emailStatusLabels = {
+  queued: 'Queued',
+  sending: 'Sending',
+  sent: 'Accepted by email provider',
+  delivered: 'Delivered',
+  bounced: 'Bounced',
+  failed: 'Failed',
+  uncertain: 'Awaiting delivery confirmation',
+  approval_required: 'A different support user must send the reply',
+};
+
+export type DraftDelivery = {
+  status: keyof typeof emailStatusLabels | null;
+  available: boolean;
+};
+
+export async function draftDelivery(
+  conversationId: string,
+  messageId: string,
+  draftId: string,
+  send = false,
+): Promise<DraftDelivery> {
+  if (!uuidPattern.test(draftId))
+    throw new DraftApiError('Choose a valid draft.', 'request_failed');
+  const url = `${API_BASE_URL}${path(conversationId, messageId)}${encodeURIComponent(draftId)}/send/`;
+  const result = await fetchJson(
+    url,
+    send ? { method: 'POST', headers: { 'X-CSRFToken': await getCsrfToken() } } : undefined,
+  );
+  if (
+    !record(result) ||
+    typeof result.available !== 'boolean' ||
+    (result.status !== null &&
+      (typeof result.status !== 'string' || !Object.hasOwn(emailStatusLabels, result.status)))
+  )
+    throw invalid();
+  return {
+    status: result.status as DraftDelivery['status'],
+    available: result.available,
+  };
 }

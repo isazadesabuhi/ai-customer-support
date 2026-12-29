@@ -3,7 +3,12 @@ from ..configuration import DEFAULT_OUTPUT_TOKENS
 from ..conversation_context import ConversationHistory
 from ..schemas import MIN_OUTPUT_TOKENS
 from .errors import InvalidDraftSafetyInput
-from .prompts import CONTEXT_PROMPT_VERSION, PROMPT_VERSION, build_safety_messages
+from .prompts import (
+    CONTEXT_PROMPT_VERSION,
+    EVIDENCE_PROMPT_VERSION,
+    PROMPT_VERSION,
+    build_safety_messages,
+)
 from .schemas import DraftSafetyRequest, DraftSafetyResult, parse_safety_findings
 
 SAFETY_OUTPUT_TOKENS = DEFAULT_OUTPUT_TOKENS
@@ -32,9 +37,12 @@ class DraftSafetyChecker:
             build_safety_messages(request, history=history),
             max_output_tokens=self._max_output_tokens,
         )
+        prompt_version = CONTEXT_PROMPT_VERSION if history else PROMPT_VERSION
+        if request.evidence:
+            prompt_version = EVIDENCE_PROMPT_VERSION
         return DraftSafetyResult(
             findings=parse_safety_findings(response.text),
-            prompt_version=CONTEXT_PROMPT_VERSION if history else PROMPT_VERSION,
+            prompt_version=prompt_version,
             provider=response.provider,
             model=response.model,
             usage=response.usage,

@@ -1,52 +1,64 @@
 # AI Customer Support Assistant
 
-This project is a production-oriented portfolio application for learning practical LLM engineering. The planned workspace will help support agents understand incoming messages and review AI-assisted draft responses before approving them. Human review is central to the workflow. The foundation keeps the UI, API, and future AI services in defined modules so each can evolve independently.
+AI Customer Support Assistant helps support teams triage customer messages and prepare replies for review. Agents use a Next.js workspace to browse conversations, identify urgent issues, and edit AI-generated drafts. An authorized reviewer approves or rejects the draft. For configured email conversations, an authorized staff member can then send an approved reply through a separate action. [Outbound email](docs/tasks/TASK-044.md)
+
+**Try the local demo** with fictional conversations and simulated results. [Quick start](#quick-start) · [Engineering overview](docs/portfolio/README.md)
+
+## What the app does
+
+- Uses Django sessions, CSRF protection, and role permissions to protect conversations, analysis, and draft review.
+- Shows a paginated, filterable inbox and conversation history. The [seed command](docs/development/sample-data.md) creates fictional local records for exploration.
+- Queues analysis in PostgreSQL. A separate worker detects the message language, classifies the request, assesses sentiment and urgency, generates a candidate reply, and checks it for issues such as unsupported claims.
+- Publishes a pending draft only when automated checks pass. Authorized users can edit, approve, or reject it. Revision checks and row locks protect against stale and conflicting updates.
+- Applies shared request quotas and output-token reservations to new analysis jobs. Structured logs, request and job IDs, health endpoints, and an operator command help diagnose failures.
+
+The [engineering overview](docs/portfolio/README.md#architecture) shows how the browser, API, worker, PostgreSQL, and model provider fit together. For implementation details, see the [API reference](docs/api/endpoints.md), [data model](docs/architecture/data-model.md), and [AI workflow](docs/architecture/ai-pipeline.md).
+
+## Technology stack
+
+| Area               | Technologies                                                                                                     |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| Web                | Next.js App Router, React, TypeScript, Tailwind CSS                                                              |
+| API                | Python, Django, Django REST Framework                                                                            |
+| Data and jobs      | PostgreSQL, Django migrations, row-level locking                                                                 |
+| AI                 | OpenAI Responses API through a provider-independent Python client, versioned prompts, and validated JSON outputs |
+| Development and CI | Docker Compose, GitHub Actions, Pytest, Vitest, React Testing Library, Ruff, ESLint, Prettier, and Gitleaks      |
+
+## Quick start
+
+Use Node.js 24 LTS and npm 11 for the frontend. The full workspace also needs Python 3.12–3.14 and Docker with Compose. The [setup guide](docs/development/setup.md#prerequisites) lists the supported versions.
+
+### Try the simulated demo
+
+From the repository root, install the frontend and start Next.js. In Windows PowerShell, use `npm.cmd` if `npm` is blocked by the execution policy.
+
+```sh
+cd frontend
+npm ci
+npm run dev -- --hostname localhost
+```
+
+Open [the local demo](http://localhost:3000/demo). It uses fictional conversations, developer-authored drafts, and simulated AI labels. Try editing, saving, or reviewing a draft. Actions stay in page memory, and reloading restores the original examples. The demo needs no backend, account, database, or API key. It sends no messages and makes no live model calls.
+
+### Run the support workspace
+
+1. Copy the root `.env.example` to `.env`, set the local database passwords, and start PostgreSQL with `docker compose up -d --wait db`.
+2. Load the Django environment, create the Python virtual environment, and install `backend/requirements/dev.txt`. From `backend/`, run `python manage.py migrate`, `python manage.py provision_support_roles`, and `python manage.py runserver localhost:8000`.
+3. [Seed fictional conversations](docs/development/setup.md#populate-the-development-database), [create a support account](docs/development/setup.md#inspect-the-api-locally), and start Next.js as above. Sign in at [the local workspace](http://localhost:3000/).
+4. To run live analysis, [configure the provider](docs/development/setup.md#configure-the-optional-llm-client) and [start the analysis worker](docs/development/setup.md#verify-message-analysis-locally). Live requests may incur charges.
+
+Follow the full [Windows](docs/development/setup.md#windows-powershell) or [macOS and Linux](docs/development/setup.md#macos-and-linux) setup instructions for environment loading, credentials, and exact commands.
+
+## Verification
+
+Run the [testing guide](docs/development/testing.md) commands from the relevant app directory. Pytest covers database-free logic and PostgreSQL integration, including authorization, job concurrency, and draft review. Vitest and React Testing Library cover components and API client behavior. Automated AI tests use fakes or mocked transports. GitHub Actions runs lint, formatting, type checks, production builds, migration checks, dependency audits, and secret scanning. [CI guide](docs/development/ci.md) · [Recorded results](docs/tasks/progress.md)
 
 ## Current status
 
-The frontend provides Django session sign-in, a status-filtered paginated inbox, read-only conversation details, and an unauthenticated deterministic demo at `/demo`. The demo uses fictional scenarios and simulated AI labels; it makes no backend or model requests, persists no edits, and cannot send messages. The backend serves role-protected conversation and message APIs over PostgreSQL. Docker Compose defines the local database service. See the [API reference](docs/api/endpoints.md), [authentication architecture](docs/architecture/authentication.md), [frontend architecture](docs/architecture/frontend.md), [support data model](docs/architecture/data-model.md), and [progress tracker](docs/tasks/progress.md).
+- **Deployment and demo hosting.** The production images build and the simulated demo works locally. Hosted HTTPS, session behavior, worker recovery, database backup and restore, and public demo reachability remain unverified. [Deployment verification](docs/tasks/progress.md#task-032-build-context-verification)
+- **Accessibility.** The Chromium keyboard workflow and axe scans passed for the audited states. The hands-on accessibility review and screen-reader checks remain open. [TASK-024 verification](docs/tasks/progress.md#task-024-follow-up-browser-verification)
+- **AI evaluation.** Dataset `1.2.0` includes 38 synthetic cases. The reference annotations still need independent human adjudication. Live-model accuracy and resilience to prompt injection remain unverified. [Dataset and review process](docs/architecture/ai-evaluation-dataset.md)
 
-| Area | In the repository | Planned |
-| --- | --- | --- |
-| Frontend | Next.js App Router, React, TypeScript, Tailwind CSS, ESLint, Prettier, Vitest, React Testing Library, session sign-in, conversations inbox and detail, isolated simulated demo route | Full manual accessibility verification, broader browser suite |
-| Backend | Django REST Framework, session authentication, support roles, conversation and message APIs, PostgreSQL analysis queue and worker, draft editing and review APIs, fictional sample data, rate limits and monitoring | Hosted deployment |
-| AI | OpenAI text client, classification, sentiment and urgency, shared output validation, draft generation and safety checks, orchestration, internal execution metadata | Independent evaluation-label review and live accuracy evaluation |
+The repository includes knowledge ingestion and retrieval, authorized customer and order lookups, support and chatbot analytics, and hostname-based workspace isolation. [Roadmap](docs/tasks/roadmap.md) · [Workspace architecture](docs/architecture/workspaces.md)
 
-## Repository
-
-- `frontend/` contains the Next.js app and component tests.
-- `backend/` contains the Django project configuration, Python requirements, and framework smoke tests.
-- `compose.yaml` and `docker/postgres/` define the local database service and app role.
-- `docs/` contains architecture, development, API, AI, and project records.
-
-## Getting started
-
-Follow the [local setup guide](docs/development/setup.md) to install dependencies, start PostgreSQL and both applications, and run the checks.
-
-On Windows, double-click `Start Frontend.cmd` and `Start Backend.cmd` in the repository folder after completing the [one-time setup](docs/development/setup.md#windows-powershell).
-
-Populate a local database with the [fictional support dataset](docs/development/sample-data.md) to inspect the conversation API.
-
-Visitors can explore the local [simulated support demo](http://localhost:3000/demo) without signing in. Its canned labels are illustrative, its review actions exist only in page memory, and reloading resets them. The application has not been publicly deployed; see the [deployment guide](docs/deployment/README.md).
-
-The backend can validate the optional OpenAI configuration locally and has an opt-in live check. See the [LLM setup guide](docs/development/setup.md#configure-the-optional-llm-client).
-
-Use the [classification command](docs/development/setup.md#exercise-message-classification) to validate a fictional message locally or explicitly opt into a live request.
-
-The [sentiment and urgency command](docs/development/setup.md#exercise-sentiment-and-urgency-analysis) follows the same offline-first workflow.
-
-The [draft generation command](docs/development/setup.md#exercise-draft-generation) validates a fictional request offline and supports explicitly opted-in live generation for human review. All three services apply the [shared structured-output rules](docs/architecture/structured-output-validation.md) before returning typed results.
-
-Production-aware Django settings and provider-neutral container images are available. The [deployment guide](docs/deployment/README.md) includes an example Compose topology and the remaining requirements for a real hosted deployment; no public deployment is currently claimed.
-
-## Roadmap and documentation
-
-See the [canonical roadmap](docs/tasks/roadmap.md), [task specification and development workflow](docs/tasks/README.md), and [documentation index](docs/README.md).
-
-## Security
-
-Keep credentials in local process variables or ignored environment files. Version only the example files and keep secrets out of browser-exposed configuration.
-
-## License
-
-The project uses the [MIT License](LICENSE).
+[Documentation index](docs/README.md) · [Engineering overview](docs/portfolio/README.md) · [Setup](docs/development/setup.md) · [Progress tracker](docs/tasks/progress.md)

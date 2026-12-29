@@ -1,6 +1,7 @@
 import json
 
 from ..conversation_context import HISTORY_POLICY, ConversationHistory, history_fields
+from ..knowledge_evidence import EVIDENCE_POLICY, evidence_fields
 from ..schemas import LLMMessage
 from .schemas import (
     MAX_DRAFT_LENGTH,
@@ -11,6 +12,7 @@ from .schemas import (
 
 PROMPT_VERSION = "draft-generation-v1"
 CONTEXT_PROMPT_VERSION = "draft-generation-v2"
+EVIDENCE_PROMPT_VERSION = "draft-generation-v3"
 
 _INSTRUCTIONS = LLMMessage(
     "developer",
@@ -36,11 +38,23 @@ _CONTEXT_INSTRUCTIONS = LLMMessage(
     + "Address the current customer message in light of earlier turns. Avoid asking for useful non-sensitive details already supplied. Ground business claims only in verified_business_context.",
 )
 
+_EVIDENCE_INSTRUCTIONS = LLMMessage(
+    "developer",
+    _INSTRUCTIONS.content
+    + HISTORY_POLICY
+    + EVIDENCE_POLICY
+    + "Address the current customer message in light of earlier turns, if supplied. "
+    "Use verified_business_context or applicable knowledge_passages as evidence for policy claims. "
+    "Use specific verified business facts for claims about individual transactions or accounts. "
+    "If the evidence is insufficient or conflicting, ask for clarification or offer human follow-up.",
+)
+
 
 def build_draft_messages(
     request: DraftGenerationRequest, *, history: ConversationHistory = ()
 ) -> tuple[LLMMessage, LLMMessage]:
     fields = history_fields(history)
+    evidence = evidence_fields(request.evidence)
     data = json.dumps(
         {
             "customer_message": request.customer_message,
@@ -48,8 +62,11 @@ def build_draft_messages(
             "language": request.language,
             "tone": request.tone,
             **fields,
+            **evidence,
         },
         ensure_ascii=False,
     )
+    if evidence:
+        return _EVIDENCE_INSTRUCTIONS, LLMMessage("user", data)
     instructions = _CONTEXT_INSTRUCTIONS if fields else _INSTRUCTIONS
     return instructions, LLMMessage("user", data)

@@ -9,7 +9,9 @@ from uuid import uuid4
 import pytest
 from django.contrib.auth.models import Permission
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.db import IntegrityError, connection, connections
+from django.db.migrations.executor import MigrationExecutor
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -34,6 +36,7 @@ from support import analysis as analysis_service
 from support.analysis_jobs import JOB_LEASE, process_next_analysis_job
 from support.models import (
     AIAnalysis,
+    AIAnalysisQuota,
     AIStageExecution,
     AnalysisCategory,
     AnalysisJob,
@@ -97,6 +100,7 @@ def fake_workflow(monkeypatch):
         "LLM_TIMEOUT_SECONDS",
         "LLM_MAX_RETRIES",
         "LLM_MAX_OUTPUT_TOKENS",
+        "AI_DRAFT_DEFAULT_LANGUAGE",
     ):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("OPENAI_API_KEY", "test-only-secret")
@@ -126,6 +130,7 @@ def fake_workflow(monkeypatch):
     )
     workflow = Mock()
     workflow.run.return_value = result
+    workflow.detect_reply_language.return_value = "en"
     factory = Mock(return_value=workflow)
     monkeypatch.setattr(analysis_service, "get_ai_workflow", factory)
     return factory, workflow
@@ -172,12 +177,14 @@ def test_authorized_sessions_save_pending_pair(
             "sentiment": "neutral",
             "urgency": "normal",
             "confidence": None,
+            "detected_language": "en",
         },
         "draft": {
             "id": str(draft.pk),
             "text": DRAFT_TEXT,
             "status": "pending",
             "requires_human_review": True,
+            "language": "en",
         },
     }
     assert PRIVATE not in created.content.decode()
@@ -237,6 +244,7 @@ def test_legacy_analysis_does_not_expose_existing_draft(
     assert response.status_code == 200
     assert response.json()["analysis"]["id"] == str(legacy.pk)
     assert response.json()["analysis"]["confidence"] == 0.5
+    assert response.json()["analysis"]["detected_language"] is None
     assert response.json()["draft"] is None
     assert PRIVATE not in response.content.decode()
     fake_workflow[0].assert_not_called()
@@ -333,6 +341,11 @@ def test_methods(message, agent_user, fake_workflow):
     [
         ('{"message":"private override"}', "application/json", 400),
         ('{"context":null,"language":"fr","tone":"friendly"}', "application/json", 400),
+        ('{"language":null}', "application/json", 400),
+        ('{"language":"und"}', "application/json", 400),
+        ('{"language":"FR"}', "application/json", 400),
+        ('{"language":[]}', "application/json", 400),
+        ('{"language":true}', "application/json", 400),
         ("null", "application/json", 400),
         ("[]", "application/json", 400),
         ('""', "application/json", 400),
@@ -571,22 +584,25 @@ def test_concurrent_requests_infer_without_locks_and_save_one_pair(
     workflow.run.side_effect = infer
     url = analysis_url(message)
 
-    def send():
+    def send(language):
         try:
             client, headers = signed_session(agent_user)
             rendezvous.wait(timeout=10)
-            return client.post(url, **headers)
+            return client.post(url, {"language": language}, format="json", **headers)
         finally:
             connections.close_all()
 
     with ThreadPoolExecutor(max_workers=2) as executor:
-        first = executor.submit(send)
-        second = executor.submit(send)
+        first = executor.submit(send, "en")
+        second = executor.submit(send, "fr")
         created, replay = first.result(timeout=20), second.result(timeout=20)
 
     assert (created.status_code, replay.status_code) == (202, 202)
     assert replay["Location"] == created["Location"]
     assert AnalysisJob.objects.count() == 1
+    chosen_language = AnalysisJob.objects.get().requested_language
+    assert chosen_language in ("en", "fr")
+    assert AIAnalysisQuota.objects.get(user__isnull=True).request_count == 1
     factory.assert_not_called()
 
     def worker():
@@ -605,6 +621,7 @@ def test_concurrent_requests_infer_without_locks_and_save_one_pair(
 
     assert AnalysisJob.objects.get().status == "succeeded"
     assert AIAnalysis.objects.count() == DraftResponse.objects.count() == 1
+    assert DraftResponse.objects.get().language == chosen_language
     assert factory.call_count == workflow.run.call_count == 1
 
 
@@ -761,7 +778,7 @@ def test_expired_stage_cannot_record_usage_or_start_another_stage(
             started_at=timezone.now() - JOB_LEASE
         )
         return LLMResponse(
-            '{"category":"shipping","explanation":"Delivery question."}',
+            '{"language":"en"}',
             "fake",
             "model-for-test",
         )
@@ -823,6 +840,7 @@ def test_worker_records_completed_and_failed_execution_metadata(
     safety = provider_response({"findings": []}, usage=LLMUsage(total_tokens=4))
     client_double = Mock()
     client_double.generate.side_effect = [
+        provider_response({"language": "en"}),
         classifier,
         LLMTimeoutError(PRIVATE, retryable=True) if fail_after_first else sentiment,
         draft,
@@ -848,7 +866,8 @@ def test_worker_records_completed_and_failed_execution_metadata(
     executions = list(
         AIStageExecution.objects.filter(job_id=queued.json()["id"]).order_by("id")
     )
-    first = executions[0]
+    assert executions[0].stage == "language_detection"
+    first = executions[1]
     assert first.stage == "classification"
     assert first.prompt_version == "classification-v1"
     assert first.provider == "fake"
@@ -864,12 +883,13 @@ def test_worker_records_completed_and_failed_execution_metadata(
     assert PRIVATE not in str(list(AIStageExecution.objects.values()))
     assert "executions" not in result.json()
     assert "req_classification" not in result.content.decode()
-    second = executions[1]
+    second = executions[2]
     assert second.provider_request_id is None
     assert second.input_tokens is second.output_tokens is second.total_tokens is None
     if fail_after_first:
         assert_failed_job(result, "timeout")
         assert [stage.stage for stage in executions] == [
+            "language_detection",
             "classification",
             "sentiment_urgency",
         ]
@@ -878,6 +898,7 @@ def test_worker_records_completed_and_failed_execution_metadata(
     else:
         assert result.json()["status"] == "succeeded"
         assert [stage.stage for stage in executions] == [
+            "language_detection",
             "classification",
             "sentiment_urgency",
             "draft_generation",
@@ -885,3 +906,57 @@ def test_worker_records_completed_and_failed_execution_metadata(
         ]
         assert executions[-1].total_tokens == 4
         assert all(stage.error_code is None for stage in executions)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_language_migration_preserves_existing_results_and_queued_budget(
+    message, agent_user, fake_workflow, monkeypatch
+):
+    other = Message.objects.create(
+        conversation=message.conversation,
+        sender=MessageSender.CUSTOMER,
+        content="Another customer message.",
+    )
+    previous = [("support", "0009_customeraccountlink_supportorder")]
+    executor = MigrationExecutor(connection)
+    latest = executor.loader.graph.leaf_nodes()
+    executor.migrate(previous)
+    try:
+        old = executor.loader.project_state(previous).apps
+        draft = old.get_model("support", "DraftResponse").objects.create(
+            message_id=message.pk, content="An existing draft."
+        )
+        analysis = old.get_model("support", "AIAnalysis").objects.create(
+            message_id=other.pk,
+            category="shipping",
+            sentiment="neutral",
+            urgency="normal",
+            model_name="legacy-model",
+        )
+        job = old.get_model("support", "AnalysisJob").objects.create(
+            message_id=message.pk,
+            conversation_id=message.conversation_id,
+            requested_by_id=agent_user.pk,
+        )
+    finally:
+        MigrationExecutor(connection).migrate(latest)
+
+    assert DraftResponse.objects.get(pk=draft.pk).language is None
+    assert AIAnalysis.objects.get(pk=analysis.pk).detected_language is None
+    assert AnalysisJob.objects.get(pk=job.pk).requested_language == "legacy"
+    monkeypatch.setenv("AI_DRAFT_DEFAULT_LANGUAGE", "fr")
+    assert process_next_analysis_job()
+    fake_workflow[1].detect_reply_language.assert_not_called()
+    persisted = AnalysisJob.objects.get(pk=job.pk)
+    assert persisted.status == "succeeded"
+    assert persisted.analysis.detected_language is None
+    assert persisted.draft.language == "en"
+
+
+def test_invalid_worker_language_fails_before_claim(message, agent_user, monkeypatch):
+    client, headers = signed_session(agent_user)
+    queued = client.post(analysis_url(message), **headers)
+    monkeypatch.setenv("AI_DRAFT_DEFAULT_LANGUAGE", "und")
+    with pytest.raises(CommandError, match="AI_DRAFT_DEFAULT_LANGUAGE"):
+        call_command("run_analysis_worker", once=True)
+    assert client.get(queued["Location"]).json()["status"] == "queued"

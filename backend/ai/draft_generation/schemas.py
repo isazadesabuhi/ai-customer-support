@@ -3,6 +3,9 @@ from typing import Literal
 
 from support.models import BODY_MAX_LENGTH
 
+from ..knowledge_evidence import KnowledgeEvidence
+from ..languages import LANGUAGES as LANGUAGES
+from ..languages import DraftLanguage as DraftLanguage
 from ..schemas import LLMUsage
 from ..structured_output.errors import StructuredOutputError
 from ..structured_output.json_parser import parse_json_object
@@ -10,9 +13,7 @@ from ..structured_output.validators import require_fields, validate_plain_text_f
 from .errors import InvalidDraftGenerationInput, InvalidDraftGenerationOutput
 
 DraftTone = Literal["professional", "friendly", "empathetic"]
-DraftLanguage = Literal["en", "fr"]
 TONES: tuple[DraftTone, ...] = ("professional", "friendly", "empathetic")
-LANGUAGES: tuple[DraftLanguage, ...] = ("en", "fr")
 
 MAX_CONTEXT_LENGTH = 4_000
 MAX_DRAFT_LENGTH = 3_000
@@ -28,6 +29,7 @@ class DraftGenerationRequest:
     tone: DraftTone = "professional"
     language: DraftLanguage = "en"
     context: str | None = field(default=None, repr=False)
+    evidence: KnowledgeEvidence = field(default=(), repr=False, kw_only=True)
 
     def __post_init__(self):
         _validate_input_text(

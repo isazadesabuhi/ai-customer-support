@@ -20,7 +20,7 @@ Check `node --version`, `npm --version` (`npm.cmd --version` in PowerShell), and
 | --- | --- |
 | Frontend | Next.js 16.4.6, React 19.3.1, Tailwind CSS 4.3.3, TypeScript 5.9.3 |
 | Frontend checks | ESLint 9.39.5, Prettier 3.8.1, Vitest 4.1.12, Vite 8.3.8, React Testing Library 16.3.2, jsdom 29.1.1 |
-| Backend | Django 5.2.19, Django REST Framework 3.18.3, django-cors-headers 4.9.0, Psycopg 3.3.6 with binary wheels |
+| Backend | Django 5.2.20, Django REST Framework 3.18.3, django-cors-headers 4.9.0, Psycopg 3.3.6 with binary wheels |
 | Database | PostgreSQL 17.12 official Docker image |
 | Backend checks | Ruff 0.16.7, Pytest 9.1.1, pytest-django 4.14.0 |
 
@@ -294,7 +294,7 @@ $env:AI_ANALYSIS_MAX_REQUESTS_PER_DAY = '100'
 $env:AI_ANALYSIS_MAX_OUTPUT_TOKENS_PER_DAY = '500000'
 ```
 
-All values must be positive whole numbers within their documented maximum. The output budget reserves the sum of the four configured stage ceilings for every possible SDK attempt (`LLM_MAX_RETRIES + 1`); it is not a billing estimate. Reservations are conservative and are not refunded for failed jobs or missing usage metadata. Consequently, a low daily output budget can reject work before any provider request is made. Limit exhaustion returns `429`; request admission recovers at the next UTC minute/day boundary. Saved-analysis replays, active-job deduplication, and job polling do not use additional quota. Misconfigured LLM retry/output settings fail closed with `503`. These limits protect the asynchronous analysis endpoint; locally invoked, explicitly live developer commands remain separate opt-in operations.
+All values must be positive whole numbers within their documented maximum. The output budget reserves the sum of the five configured stage ceilings for every possible SDK attempt (`LLM_MAX_RETRIES + 1`). Reservations are conservative and are not refunded for failed jobs or missing usage metadata. Consequently, a low daily output budget can reject work before any provider request is made. Limit exhaustion returns `429`; request admission recovers at the next UTC minute/day boundary. Saved-analysis replays, active-job deduplication, and job polling do not use additional quota. Misconfigured LLM retry/output settings fail closed with `503`. These limits protect the asynchronous analysis endpoint; locally invoked, explicitly live developer commands remain separate opt-in operations.
 
 The starting values are development defaults. Operators should set values for their expected volume before deployment and monitor the reserved-token budget alongside actual nullable provider usage. The budget does not count input tokens or estimate monetary cost.
 
@@ -316,6 +316,44 @@ try {
 ```
 
 The default check validates syntax locally and confirms that no request was sent. When you have explicitly opted into a potentially billable request, run `.\.venv\Scripts\python.exe manage.py check_llm --live`. It sends a short fictional prompt with a cap of 64 output tokens and zero retries. Close the terminal or run `Remove-Item Env:OPENAI_API_KEY` when finished. See the [LLM testing guide](testing.md#llm-client-tests).
+
+### Approve knowledge documents for draft replies
+
+After applying support migrations, upload a policy document through the private knowledge API and copy its UUID. Set `AI_DRAFT_KNOWLEDGE_DOCUMENT_IDS` in the analysis worker's environment to the comma-separated UUIDs of approved documents. An empty value disables retrieval. An invalid UUID fails the job with the existing configuration error before any model request.
+
+The staff panel defaults to automatic reply language selection. Set `AI_DRAFT_DEFAULT_LANGUAGE` to `en` or `fr` in each standalone worker's environment to select that workspace's fallback for unknown detection. An unset value defaults to English. Worker startup rejects invalid values. Keep the setting consistent across workers for one workspace. [Reply language policy](../architecture/ai-pipeline.md#reply-language).
+
+### Semantic knowledge index
+
+Semantic draft retrieval is off by default. With the standalone workspace
+environment configured, add eligible document IDs to
+`AI_DRAFT_KNOWLEDGE_DOCUMENT_IDS` and explicitly authorize indexing with:
+
+```text
+python manage.py index_knowledge_embeddings --document <uuid> --live
+```
+
+Only active, allowlisted passages are sent to the configured OpenAI workspace
+using `text-embedding-3-small` and 256 dimensions. Each run processes at most
+512 passages from one document in batches of 16. Repeating the command skips
+unchanged indexed passages and resumes after a failed batch. Use `--rebuild`
+to replace existing vectors explicitly. Staff can inspect the indexed passage
+count in the knowledge workspace. [Embeddings API contract](https://developers.openai.com/api/reference/resources/embeddings/methods/create).
+
+Set `AI_DRAFT_SEMANTIC_SEARCH=true` only in the standalone workspace analysis
+workers that should use the index. Every eligible draft may make one extra
+provider request using the bounded message prefix. Indexing and query embeddings
+are billed separately from draft output tokens. Review which workspace text
+can be sent for embedding before enabling the flag. The API and current
+chatbot-approved preview continue to use lexical search.
+
+Approve a document only if its entire contents may be sent to the configured LLM provider and paraphrased for customers and staff who can view drafts. Exclude confidential instructions, secrets, and customer records. Apply allowlist changes to every worker by replacing or restarting its process with the updated environment. Use the same approval standard for local and deployed workers. See the [worker retrieval contract](../architecture/ai-pipeline.md#knowledge-evidence-for-drafts).
+
+### Provision synthetic customer lookup records
+
+Apply migrations before exercising the [internal lookup service](../architecture/authentication.md#verified-customer-lookup). In an isolated development database, provision a non-staff Django account and a Customer, then use the Django shell with those objects to create an active `CustomerAccountLink(user=account, customer=customer, is_active=True)`. In a real integration, only a trusted operator may activate a link after verifying ownership through an authoritative source. For local order tests, create a `SupportOrder` for that customer with a reference, a supported status, and a timezone-aware source timestamp.
+
+Use the isolated PostgreSQL lookup tests to exercise the server-issued customer session grant, lookup, and revocation. To revoke a link, set `is_active=False` in the trusted data source. See the [backend testing guide](testing.md#verified-customer-and-order-lookups).
 
 ## Exercise message classification
 

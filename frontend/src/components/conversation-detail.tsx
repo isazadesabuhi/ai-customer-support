@@ -1,11 +1,16 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AuthenticationError, getCurrentUser } from '@/lib/auth-api';
 import { AiAnalysisPanel } from '@/components/ai-analysis-panel';
+import { ConversationSummaryPanel } from '@/components/conversation-summary-panel';
+import { TicketWorkflow } from '@/components/ticket-workflow';
 import { DraftReviewPanel } from '@/components/draft-review-panel';
+import { StaffChatPanel } from '@/components/staff-chat';
+import { StaffFeedbackLink } from '@/components/customer-feedback';
 import {
+  CHANNEL_LABELS,
   CONVERSATION_PAGE_SIZE,
   ConversationApiError,
   ConversationMessage,
@@ -46,7 +51,6 @@ export function ConversationDetail({
   onSessionExpired,
   permissions = [],
 }: ConversationDetailProps) {
-  const headingRef = useRef<HTMLHeadingElement>(null);
   const [conversation, setConversation] = useState<ConversationSummary | null>(null);
   const [messages, setMessages] = useState<MessagePage | null>(null);
   const [page, setPage] = useState(1);
@@ -56,10 +60,6 @@ export function ConversationDetail({
   const [notFound, setNotFound] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
   const [stalePage, setStalePage] = useState(false);
-
-  useEffect(() => {
-    if (conversation) headingRef.current?.focus();
-  }, [conversation]);
   const [draftRefreshTokens, setDraftRefreshTokens] = useState<Record<string, number>>({});
   const refreshDraft = useCallback((messageId: string) => {
     setDraftRefreshTokens((previous) => ({
@@ -133,7 +133,7 @@ export function ConversationDetail({
     : 0;
 
   return (
-    <div className="mt-6 w-full">
+    <div className="case-view">
       {!isConversationId(conversationId) || notFound ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-6" role="alert">
           <h2 className="font-semibold text-amber-950">Conversation not found</h2>
@@ -211,21 +211,30 @@ export function ConversationDetail({
             aria-labelledby="conversation-detail-heading"
           >
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div className="min-w-0">
+              <div className="min-w-0 max-w-full">
                 <h2
-                  ref={headingRef}
                   id="conversation-detail-heading"
-                  className="break-words rounded-sm text-2xl font-semibold tracking-tight focus:outline-2 focus:outline-offset-2 focus:outline-teal-700"
-                  tabIndex={-1}
+                  className="break-words text-2xl font-semibold tracking-tight"
                 >
                   {conversation.subject}
                 </h2>
                 <p className="mt-2 break-words text-sm text-slate-700">
-                  {conversation.customer.name} · {conversation.customer.email}
+                  {permissions.includes('support.view_customer') ? (
+                    <Link
+                      className="text-teal-900 underline"
+                      href={`/customers/${conversation.customer.id}`}
+                    >
+                      {conversation.customer.name}
+                    </Link>
+                  ) : (
+                    conversation.customer.name
+                  )}{' '}
+                  · {conversation.customer.email}
                 </p>
               </div>
-              <span className="w-fit rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-800">
+              <span className="ticket-state" data-status={conversation.status}>
                 {STATUS_LABELS[conversation.status]}
+                {conversation.channel && ' · ' + CHANNEL_LABELS[conversation.channel]}
               </span>
             </div>
             <Link
@@ -234,6 +243,9 @@ export function ConversationDetail({
             >
               Return to conversations
             </Link>
+            <a className="jump" href="#message-history-heading">
+              Jump to messages ↓
+            </a>
             <dl className="mt-5 grid gap-3 border-t border-slate-200 pt-4 text-sm sm:grid-cols-2">
               <div>
                 <dt className="font-medium text-slate-600">Created</dt>
@@ -252,13 +264,46 @@ export function ConversationDetail({
                 </dd>
               </div>
             </dl>
+            {conversation.chat_state && (
+              <StaffChatPanel
+                key={conversationId}
+                conversationId={conversationId}
+                canWrite={
+                  permissions.includes('support.change_conversation') &&
+                  permissions.includes('support.add_message')
+                }
+              />
+            )}
+            {permissions.includes('support.view_conversation') && (
+              <TicketWorkflow
+                id={conversationId}
+                canChange={permissions.includes('support.change_conversation')}
+                onChanged={(status) =>
+                  setConversation((current) => current && { ...current, status })
+                }
+              />
+            )}
+            {conversation.channel === 'email' &&
+              (conversation.status === 'resolved' || conversation.status === 'closed') &&
+              permissions.includes('support.add_message') &&
+              permissions.includes('support.view_message') && (
+                <StaffFeedbackLink key={conversationId} conversationId={conversationId} />
+              )}
+            {permissions.includes('support.view_conversationsummary') && (
+              <ConversationSummaryPanel
+                key={conversationId}
+                conversationId={conversationId}
+                canGenerate={permissions.includes('support.change_conversationsummary')}
+                onSessionExpired={onSessionExpired}
+              />
+            )}
           </section>
 
           <section
             className="mt-6 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-8"
             aria-labelledby="message-history-heading"
           >
-            <h2 id="message-history-heading" className="text-xl font-semibold">
+            <h2 id="message-history-heading" tabIndex={-1} className="text-xl font-semibold">
               Message history
             </h2>
             {messages.results.length === 0 ? (
@@ -269,7 +314,10 @@ export function ConversationDetail({
               <ol aria-label="Conversation messages" className="mt-5 space-y-4">
                 {messages.results.map((message, messageIndex) => (
                   <li key={message.id}>
-                    <article className="rounded-xl border border-slate-200 p-4">
+                    <article
+                      data-sender={message.sender}
+                      className="rounded-xl border border-slate-200 p-4"
+                    >
                       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                         <h3 className="text-sm font-semibold">{SENDER_LABELS[message.sender]}</h3>
                         <time className="text-xs text-slate-500" dateTime={message.created_at}>
@@ -286,11 +334,13 @@ export function ConversationDetail({
                             conversationId={conversationId}
                             messageId={message.id}
                             messageOrdinal={messageIndex + 1}
+                            automatic={message.automatic_analysis}
                             onSessionExpired={onSessionExpired}
                             onAnalysisReady={() => refreshDraft(message.id)}
                           />
                           {permissions.includes('support.view_draftresponse') && (
                             <DraftReviewPanel
+                              email={conversation.channel === 'email'}
                               conversationId={conversationId}
                               messageId={message.id}
                               messageOrdinal={messageIndex + 1}

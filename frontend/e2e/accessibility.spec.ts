@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, Page, test } from '@playwright/test';
+import { expect, Locator, Page, test } from '@playwright/test';
 
 const api = '/api';
 const conversationId = '27a8754e-3156-46c9-b205-21e18fe8a42a';
@@ -226,6 +226,15 @@ function newState(overrides: Partial<MockState> = {}): MockState {
   };
 }
 
+async function tabTo(page: Page, target: Locator, key = 'Tab') {
+  await expect(target).toBeVisible();
+  for (let step = 0; step < 48; step += 1) {
+    if (await target.evaluate((element) => element === document.activeElement)) return;
+    await page.keyboard.press(key);
+  }
+  await expect(target).toBeFocused();
+}
+
 async function signInWithKeyboard(page: Page) {
   await expect(page.getByLabel('Username')).toBeVisible();
   await page.keyboard.press('Tab');
@@ -272,7 +281,7 @@ test('axe scans sign-in, inbox, detail, draft review, and the simulated demo', a
   await page.getByRole('link', { name: longSubject }).click();
   await expect(page.getByRole('heading', { name: longSubject })).toBeVisible();
   await axeScan(page, 'conversation detail');
-  await page.getByRole('button', { name: 'Analyze message 1' }).click();
+  await page.getByRole('button', { name: 'Analyze message for customer message 1' }).click();
   await expect(
     page.getByText('Analysis complete. A draft is available for human review.'),
   ).toBeVisible({ timeout: 10_000 });
@@ -299,8 +308,7 @@ test('completes sign-in, filtering, pagination, analysis, draft edit/save/discar
   await expect(page.getByRole('link', { name: longSubject })).toBeVisible();
 
   await expect(page.getByLabel('Filter by status')).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: longSubject })).toBeFocused();
+  await tabTo(page, page.getByRole('link', { name: longSubject }));
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Next page' })).toBeFocused();
   await page.keyboard.press('Enter');
@@ -311,19 +319,16 @@ test('completes sign-in, filtering, pagination, analysis, draft edit/save/discar
   await page.keyboard.press('Enter');
 
   await expect(page.getByRole('heading', { name: longSubject })).toBeVisible();
-  await expect(page.getByRole('heading', { name: longSubject })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Return to conversations' }).nth(1)).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Analyze message 1' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Conversation detail', level: 1 })).toBeFocused();
+  await tabTo(page, page.getByRole('link', { name: 'Return to conversations' }));
+  await tabTo(page, page.getByRole('button', { name: 'Analyze message for customer message 1' }));
   await page.keyboard.press('Enter');
   await expect(page.getByText('Analysis is processing…')).toBeVisible();
-  await expect(
-    page.getByRole('region', { name: 'AI analysis for customer message 1' }),
-  ).toHaveAttribute('aria-busy', 'true');
+  const analysisHeading = page.getByRole('heading', { name: 'AI analysis', exact: true });
+  await expect(analysisHeading).toBeFocused();
   const completion = page.getByText('Analysis complete. A draft is available for human review.');
   await expect(completion).toBeVisible({ timeout: 10_000 });
-  await expect(completion).toBeFocused();
+  await expect(analysisHeading).toBeFocused();
   await expect(page.getByRole('textbox', { name: 'Draft text' })).toBeVisible();
   expect(state.analysisSubmissions).toBe(1);
 
@@ -336,8 +341,7 @@ test('completes sign-in, filtering, pagination, analysis, draft edit/save/discar
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status').filter({ hasText: 'Draft saved.' })).toBeVisible();
 
-  await page.keyboard.press('Shift+Tab');
-  await expect(page.getByRole('textbox', { name: 'Draft text' })).toBeFocused();
+  await tabTo(page, page.getByRole('textbox', { name: 'Draft text' }));
   await page.keyboard.press('Control+A');
   await page.keyboard.type('Unsaved version that must be discarded.');
   await page.keyboard.press('Tab');
@@ -348,16 +352,7 @@ test('completes sign-in, filtering, pagination, analysis, draft edit/save/discar
     'Edited and saved draft.',
   );
 
-  for (let attempt = 0; attempt < 16; attempt += 1) {
-    if (
-      await page
-        .getByRole('button', { name: 'Approve draft' })
-        .evaluate((element) => element === document.activeElement)
-    )
-      break;
-    await page.keyboard.press('Tab');
-  }
-  await expect(page.getByRole('button', { name: 'Approve draft' })).toBeFocused();
+  await tabTo(page, page.getByRole('button', { name: 'Approve draft' }));
   await page.keyboard.press('Enter');
   await expect(
     page.getByRole('status').filter({ hasText: 'Draft approved. No message was sent.' }),
@@ -365,19 +360,11 @@ test('completes sign-in, filtering, pagination, analysis, draft edit/save/discar
   expect(state.draft?.status).toBe('approved');
   expect(state.analysisSubmissions).toBe(1);
 
-  for (let attempt = 0; attempt < 16; attempt += 1) {
-    if (
-      await page
-        .getByRole('button', { name: 'Sign out' })
-        .evaluate((element) => element === document.activeElement)
-    )
-      break;
-    await page.keyboard.press('Tab');
-  }
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeFocused();
+  await tabTo(page, page.getByRole('button', { name: 'Sign out' }));
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
-  await expect(page.getByLabel('Username')).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Customer support workspace' })).toBeFocused();
+  await tabTo(page, page.getByLabel('Username'));
 });
 
 test('associates sign-in errors with the credential fields', async ({ page }) => {

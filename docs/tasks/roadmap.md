@@ -4,6 +4,8 @@ This is the canonical task registry. Task status reflects the verified state of 
 
 Allowed statuses are Not Started, In Progress, Completed, Partially Completed, and Blocked.
 
+Active product scope: **AI Customer Support and the embeddable AI Chatbot only**. Knowledge, email, integrations and shared SaaS capabilities support these two products; standalone document automation, sales automation, logistics operations, general workflow automation and voice agents are excluded. Existing IDs and statuses remain unchanged. Follow the displayed roadmap order (new follow-up IDs are inserted after the prerequisites they extend); see the commercial delivery plan before selecting a task.
+
 ## Phase 1 — Foundation
 
 | Task | Description | Status |
@@ -50,7 +52,7 @@ The [TASK-012 through TASK-018 audit](progress.md#task-012-through-task-018-audi
 | [TASK-023](TASK-023.md) | Build the AI draft editor. | Completed |
 | [TASK-024](TASK-024.md) | Improve accessibility and usability. | Partially Completed |
 
-TASK-024 has browser/axe, keyboard-flow, responsive, and 200% demo zoom evidence recorded. Screen-reader announcement verification remains outstanding; see [progress](progress.md#task-024-follow-up-accessibility-verification).
+TASK-024 has browser/axe, keyboard-flow, responsive, and 200% demo zoom evidence recorded. Screen-reader announcement verification remains outstanding; see [progress](progress.md#task-024-follow-up-accessibility-verification-2026-12-01).
 
 ## Phase 5 — Quality and Security
 
@@ -70,15 +72,77 @@ TASK-024 has browser/axe, keyboard-flow, responsive, and 200% demo zoom evidence
 | [TASK-031](TASK-031.md) | Configure CI/CD. | Completed |
 | [TASK-032](TASK-032.md) | Deploy the application. | Partially Completed |
 | [TASK-033](TASK-033.md) | Create a safe public demonstration. | Partially Completed |
-| TASK-034 | Create portfolio documentation. | Not Started |
+| [TASK-034](TASK-034.md) | Create portfolio documentation. | Completed |
 
 ## Phase 7 — Advanced Features
 
 | Task | Description | Status |
 | --- | --- | --- |
-| TASK-035 | Implement document upload and ingestion. | Not Started |
-| TASK-036 | Implement knowledge-base vector search. | Not Started |
-| TASK-037 | Implement RAG-powered responses. | Not Started |
-| TASK-038 | Add authorized customer/order lookup tools. | Not Started |
-| TASK-039 | Build the AI quality dashboard. | Not Started |
-| TASK-040 | Add multi-company SaaS capabilities. | Not Started |
+| [TASK-035](TASK-035.md) | Implement document upload and ingestion. | Completed |
+| [TASK-036](TASK-036.md) | Implement knowledge-base vector search. | Completed |
+| [TASK-037](TASK-037.md) | Implement RAG-powered responses. | Completed |
+| [TASK-038](TASK-038.md) | Add authorized customer/order lookup tools with a verified customer identity boundary. | Completed |
+| [TASK-039](TASK-039.md) | Build the AI quality and customer support performance dashboard. | Completed |
+| [TASK-040](TASK-040.md) | Add multi-company SaaS capabilities. | Completed |
+| [TASK-066](TASK-066.md) | Implement automatic language detection and end-to-end multilingual support. | Completed |
+| [TASK-067](TASK-067.md) | Implement AI conversation summarization. | Completed |
+| [TASK-068](TASK-068.md) | Implement complete customer profile management and conversation history views. | Completed |
+| [TASK-069](TASK-069.md) | Build the knowledge-base management interface. | Completed |
+| [TASK-070](TASK-070.md) | Extend knowledge ingestion to PDF and DOCX documents. | Completed |
+| [TASK-071](TASK-071.md) | Implement semantic embedding search and improve knowledge retrieval. | Completed |
+
+## Phase 8 — Customer Communication and Ticket Management
+
+| Task | Description | Status |
+| --- | --- | --- |
+| [TASK-041](TASK-041.md) | Introduce a unified communication channel architecture. | Completed |
+| [TASK-042](TASK-042.md) | Implement conversation assignment, escalation, and resolution. | Completed |
+| [TASK-043](TASK-043.md) | Implement incoming email integration. | Completed |
+| [TASK-044](TASK-044.md) | Implement outgoing email delivery and delivery tracking. | Completed |
+| [TASK-045](TASK-045.md) | Automatically analyze incoming customer messages. | Completed |
+| [TASK-046](TASK-046.md) | Implement configurable automation and human approval rules. | Completed |
+
+## Phase 9 — Embeddable Chatbot
+
+| Task | Description | Status |
+| --- | --- | --- |
+| [TASK-047](TASK-047.md) | Implement a public chatbot API, visitor sessions, and verified customer identity. | Completed |
+| [TASK-048](TASK-048.md) | Build the embeddable JavaScript chatbot widget. | Completed |
+| [TASK-049](TASK-049.md) | Implement chatbot appearance, behavior, and language configuration. | Completed |
+| [TASK-050](TASK-050.md) | Implement multilingual, RAG-powered chatbot responses with authorized business data. | Completed |
+| [TASK-051](TASK-051.md) | Implement real-time messaging and human takeover. | Completed |
+| [TASK-052](TASK-052.md) | Harden chatbot security, domain restrictions, and abuse prevention. | Completed |
+| [TASK-053](TASK-053.md) | Build chatbot analytics. | Completed |
+| [TASK-072](TASK-072.md) | Implement customer satisfaction feedback and reporting. | Completed |
+
+## Phase 10 — Business Integrations
+
+| Task | Description | Status |
+| --- | --- | --- |
+| [TASK-054](TASK-054.md) | Build a reusable external integration framework. | Not Started |
+| TASK-055 | Implement WooCommerce order lookup and chatbot installation. | Not Started |
+| TASK-056 | Implement Shopify order lookup and chatbot installation. | Not Started |
+| TASK-057 | Build a WordPress chatbot plugin. | Not Started |
+| TASK-058 | Implement CRM and helpdesk integrations. | Not Started |
+| TASK-059 | Implement integration webhooks and monitoring. | Not Started |
+
+## Phase 11 — Commercial Launch
+
+| Task | Description | Status |
+| --- | --- | --- |
+| [TASK-060](TASK-060.md) | Implement company registration and onboarding. | Completed |
+| [TASK-061](TASK-061.md) | Implement subscription plans and billing. | Partially Completed |
+| TASK-062 | Track company-level AI usage and cost. | Not Started |
+| TASK-063 | Implement data retention and privacy controls. | Not Started |
+| TASK-064 | Perform production security and performance audit. | Not Started |
+| TASK-065 | Deploy a pilot for one customer and gather feedback. | Not Started |
+
+## Phase 12 — Customer-specific support follow-up
+
+| Task | Description | Status |
+| --- | --- | --- |
+| TASK-073 | Add authorized shipment/carrier tracking for customer inquiries (customer-specific follow-up). | Not Started |
+
+TASK-073 is a conditional, client-specific support extension. It is not required for a pilot that excludes shipment tracking.
+
+The [commercial delivery plan](commercial-delivery-plan.md) defines sequencing, initial scope, dependencies, and release gates for the extension. These are roadmap entries, not approved implementation specifications. Create one detailed task specification at a time using the [task workflow](README.md).

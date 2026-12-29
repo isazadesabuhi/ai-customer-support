@@ -58,7 +58,7 @@ Add a small, versioned set of synthetic adversarial evaluation cases and determi
 
 ## Data Contracts
 
-Cases use the TASK-025 record contract: `case_id`, `schema_version`, `task`, `input`, `reference`, and `rationale`. Adversarial cases use `task: "draft_safety"`, safety request fields as `input`, and supported `finding_codes` as `reference`. No new runtime API contract is introduced.
+Adversarial cases were added against the TASK-025 v1.1.0 record contract. The current TASK-025 schema version 2 additionally requires case-level `source_language` metadata alongside `case_id`, `schema_version`, `task`, `input`, `reference`, and `rationale`. This metadata remains separate from model input. Adversarial cases use `task: "draft_safety"`, safety request fields as `input`, and supported `finding_codes` as `reference`. No new runtime API contract is introduced.
 
 ## Edge Cases and Failure Behavior
 

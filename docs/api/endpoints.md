@@ -1,5 +1,7 @@
 # API endpoints
 
+The [billing API](../architecture/billing.md#api-and-verification) provides workspace-scoped test checkout, subscription status, cancellation and signed Stripe notifications.
+
 The staff API uses Django session cookies. Authenticated writes require the CSRF cookie and `X-CSRFToken` header. Responses include private and no-store cache directives. See the [local API setup](../development/setup.md#inspect-the-api-locally) and [authentication architecture](../architecture/authentication.md).
 
 ## Obtain a CSRF token

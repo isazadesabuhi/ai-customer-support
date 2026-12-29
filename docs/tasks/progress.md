@@ -12,8 +12,8 @@
 | --- | --- |
 | Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-034 through TASK-053, TASK-060, and TASK-066 through TASK-072 |
 | In progress | None |
-| Not started | TASK-054 through TASK-059, TASK-061 through TASK-065, and TASK-073 |
-| Partially completed | TASK-024, TASK-025, TASK-032, and TASK-033 |
+| Not started | TASK-054 through TASK-059, TASK-062 through TASK-065, and TASK-073 |
+| Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, and TASK-061 |
 | Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary) |
 
 The [commercial delivery plan](commercial-delivery-plan.md) covers customer communication, the embeddable chatbot, business integrations, and commercial launch.
@@ -21,6 +21,15 @@ The [commercial delivery plan](commercial-delivery-plan.md) covers customer comm
 TASK-066 through TASK-071 add multilingual replies, summaries, customer profiles, knowledge-base management, PDF and DOCX ingestion, and semantic draft retrieval. TASK-072 covers customer satisfaction feedback and TASK-073 covers conditional carrier tracking. The commercial delivery plan documents the associated release gates.
 
 Historical task entries reflect their recorded verification dates. The current TASK-001 state and any later resolution are recorded in its latest follow-up section below.
+
+## TASK-061 — Subscription plans and billing
+
+On 2026-12-29 the opt-in Stripe test checkout, entitlement updates on verified billing events, period-end cancellation, and Starter/Team seat limits passed local verification. See [billing setup and recovery](../architecture/billing.md).
+
+- Backend: 857 database-free tests passed. The PostgreSQL account and workspace-isolation regression run passed 68 tests, followed by a final focused run of all seven billing database tests. The suites covered competing seat redemptions, idempotent and concurrent checkout, ambiguous response recovery, failed/recovered payments, cancellation, stale notifications and cross-host signature isolation.
+- Frontend: 141 tests passed in 27 files, including pending checkout, manager denial, explicit cancellation confirmation and failure handling. Lint, formatting, TypeScript and the production build passed. Django checks, migration drift and both Ruff checks passed.
+- Independent review identified endpoint-specific signing secrets, recovery after the idempotency window and cancellation dates for unpaid subscriptions. Corrections were re-reviewed and included in the local coverage.
+- Outstanding gate: complete an actual provider-hosted test checkout and receive its signed notification in a synthetic workspace. The backend environment had no Stripe sandbox key, configured price or endpoint signing secret. All provider traffic in the automated tests was mocked. No live billing was activated.
 
 ## TASK-060 — Company registration and onboarding
 

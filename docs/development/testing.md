@@ -211,6 +211,8 @@ Run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tes
 
 Add Playwright for end-to-end flows once the frontend and API communicate.
 
+The production-build Playwright suite (`npm run test:browser` in `frontend/` after `npm run build` and `npx playwright install chromium`) covers keyboard navigation, axe, contrast and reflow with synthetic API responses. See the [earlier browser verification](../tasks/progress.md#task-024-follow-up-accessibility-verification-2026-12-01).
+
 ### Remaining manual accessibility checks
 
 The [TASK-024 verification tracker](../tasks/progress.md#task-024-follow-up-browser-verification) records keyboard-driven Chromium tests, axe scans, sampled contrast, and a visual focus check. Complete the [interactive verification procedure](../tasks/TASK-024.md#manual-procedure-for-the-remaining-verification) against the local frontend and backend with synthetic data and a fake worker. Verify asynchronous announcements with NVDA or Narrator and a supported browser, and record the actual environment and findings in the tracker.

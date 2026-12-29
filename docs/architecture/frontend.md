@@ -25,6 +25,8 @@ Use `@/` for imports across `src/`. Keep route-specific components near their ro
 
 Use native links, buttons, inputs, and selects with visible labels. Repeated analysis actions keep the visible button text at the beginning of their message-specific accessible names. Keep status regions mounted so their text can update during analysis and draft review. Move focus to a nearby heading before a user action removes or disables its control. Discarding an edit returns focus to the draft field. Routine polling leaves focus in place. Render customer messages and drafts as text. The [TASK-024 verification tracker](../tasks/progress.md#task-024-follow-up-browser-verification) records the browser evidence and outstanding interactive and screen-reader checks.
 
+The production-build Playwright suite (`npm run test:browser` in `frontend/` after `npm run build` and `npx playwright install chromium`) covers keyboard navigation, axe, contrast and reflow with synthetic API responses. See the [earlier browser verification](../tasks/progress.md#task-024-follow-up-accessibility-verification-2026-12-01).
+
 ## Session authentication
 
 The root page checks `GET /api/auth/me/` on load. Django's HttpOnly session cookie is sent by the browser with `credentials: 'include'`. A sign-in first requests the CSRF bootstrap endpoint, then posts credentials with `X-CSRFToken`. After login, the page reads the user and role from `/api/auth/me/`. Logout obtains a fresh token and posts to the CSRF-protected logout endpoint. The CSRF value is kept in module memory only. Passwords are cleared from the form after successful login and are never stored in browser storage.

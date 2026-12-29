@@ -104,6 +104,8 @@ The [verification tracker](progress.md#task-024-follow-up-browser-verification) 
 4. With a supported screen reader/browser pair such as NVDA with Firefox or Chrome, verify labels, field errors, loading/status announcements, analysis completion, save/review results, and session-expiry recovery.
 5. Record browser, operating system, viewport/zoom, scanner/screen-reader versions, findings, and unresolved exceptions in the progress tracker. Do not infer conformance from component tests alone.
 
+The production-build Playwright suite (`npm run test:browser` in `frontend/` after `npm run build` and `npx playwright install chromium`) covers keyboard navigation, axe, contrast and reflow with synthetic API responses. See the [earlier browser verification](progress.md#task-024-follow-up-accessibility-verification-2026-12-01).
+
 ## Documentation
 
 Update the frontend architecture and testing guide with accessibility patterns, automated coverage, manual verification environment, and known limitations. Record defects fixed and residual findings in the progress tracker.

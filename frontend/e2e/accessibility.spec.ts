@@ -1,5 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, Locator, Page, test } from '@playwright/test';
+import { chromium, expect, Locator, Page, test } from '@playwright/test';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const api = '/api';
 const conversationId = '27a8754e-3156-46c9-b205-21e18fe8a42a';
@@ -254,6 +257,20 @@ async function axeScan(page: Page, name: string) {
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
   console.info(`${name}: axe found ${results.violations.length} violations.`);
+  const contrast = results.passes.find((rule) => rule.id === 'color-contrast');
+  const samples = contrast?.nodes.flatMap((node) =>
+    node.any
+      .filter((check) => typeof check.data?.contrastRatio === 'number')
+      .map((check) => ({ target: node.target, ...check.data })),
+  );
+  await writeFile(
+    test.info().outputPath(`${name}-contrast.json`),
+    JSON.stringify({
+      samples,
+      incomplete:
+        results.incomplete.find((rule) => rule.id === 'color-contrast')?.nodes.length ?? 0,
+    }),
+  );
   expect(
     results.violations,
     `${name}: ${JSON.stringify(
@@ -293,9 +310,16 @@ test('axe scans sign-in, inbox, detail, draft review, and the simulated demo', a
   await axeScan(page, 'simulated demo');
 });
 
-test('completes sign-in, filtering, pagination, analysis, draft edit/save/discard/review, and logout by keyboard', async ({
-  page,
-}) => {
+async function checkLayout(page: Page, state: string) {
+  const layout = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    width: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+  }));
+  expect(layout.width, state).toBeLessThanOrEqual(layout.viewport);
+  await page.screenshot({ path: test.info().outputPath(state + '.png') });
+}
+
+async function keyboardWorkflow(page: Page) {
   const state = newState();
   await installApi(page, state);
   await page.goto('/');
@@ -303,6 +327,7 @@ test('completes sign-in, filtering, pagination, analysis, draft edit/save/discar
 
   await page.keyboard.press('Tab');
   await expect(page.getByLabel('Filter by status')).toBeFocused();
+  await checkLayout(page, 'inbox-filter');
   await page.keyboard.press('ArrowDown');
   await expect(page.getByLabel('Filter by status')).toHaveValue('open');
   await expect(page.getByRole('link', { name: longSubject })).toBeVisible();
@@ -334,6 +359,7 @@ test('completes sign-in, filtering, pagination, analysis, draft edit/save/discar
 
   await page.keyboard.press('Tab');
   await expect(page.getByRole('textbox', { name: 'Draft text' })).toBeFocused();
+  await checkLayout(page, 'draft-editor');
   await page.keyboard.press('Control+A');
   await page.keyboard.type('Edited and saved draft.');
   await page.keyboard.press('Tab');
@@ -358,13 +384,63 @@ test('completes sign-in, filtering, pagination, analysis, draft edit/save/discar
     page.getByRole('status').filter({ hasText: 'Draft approved. No message was sent.' }),
   ).toBeVisible();
   expect(state.draft?.status).toBe('approved');
+  await checkLayout(page, 'draft-approved');
   expect(state.analysisSubmissions).toBe(1);
 
+  const menu = page.getByRole('button', { name: 'Menu', exact: true });
+  if (await menu.isVisible()) {
+    await tabTo(page, menu);
+    await page.keyboard.press('Enter');
+    await expect(menu).toHaveAttribute('aria-expanded', 'true');
+  }
   await tabTo(page, page.getByRole('button', { name: 'Sign out' }));
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Customer support workspace' })).toBeFocused();
   await tabTo(page, page.getByLabel('Username'));
+}
+
+test('completes the support workflow by keyboard at desktop width', async ({ page }) => {
+  await keyboardWorkflow(page);
+});
+
+test('completes the support workflow by keyboard at 320 CSS pixels', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await keyboardWorkflow(page);
+});
+
+test('completes the support workflow by keyboard at 200% browser zoom', async ({ baseURL }) => {
+  const profile = await mkdtemp(join(tmpdir(), 'support-zoom-'));
+  try {
+    const directory = join(profile, 'Default');
+    await mkdir(directory);
+    // Chromium stores native zoom levels as powers of 1.2.
+    await writeFile(
+      join(directory, 'Preferences'),
+      JSON.stringify({
+        partition: { default_zoom_level: { x: Math.log(2) / Math.log(1.2) } },
+      }),
+    );
+    const context = await chromium.launchPersistentContext(profile, {
+      baseURL,
+      channel: 'chromium',
+      viewport: null,
+      deviceScaleFactor: undefined,
+      isMobile: undefined,
+      args: ['--window-size=1280,900', '--force-device-scale-factor=1'],
+    });
+    try {
+      const page = await context.newPage();
+      await page.goto('/demo');
+      expect(await page.evaluate(() => devicePixelRatio)).toBe(2);
+      expect(await page.evaluate(() => innerWidth)).toBeLessThanOrEqual(640);
+      await keyboardWorkflow(page);
+    } finally {
+      await context.close();
+    }
+  } finally {
+    await rm(profile, { recursive: true, force: true });
+  }
 });
 
 test('associates sign-in errors with the credential fields', async ({ page }) => {
@@ -440,11 +516,14 @@ test('announces and exposes conversation loading failures with a keyboard retry'
   await expect(page.getByText('Could not load conversation')).toBeVisible();
   await axeScan(page, 'conversation load failure');
   const retry = page.getByRole('button', { name: 'Retry loading conversation' });
-  await retry.focus();
+  await tabTo(page, retry);
   await expect(retry).toBeFocused();
   expect(await retry.evaluate((element) => getComputedStyle(element).outlineStyle)).not.toBe(
     'none',
   );
+  state.conversationFailure = false;
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: longSubject })).toBeVisible();
 });
 
 test('measures rendered control-border and focus-indicator contrast', async ({ page }) => {

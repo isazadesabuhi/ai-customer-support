@@ -49,7 +49,7 @@ The same frontend suite covers the message analysis API client and panel: CSRF b
 
 Draft UI tests validate scoped list responses, exact fractional-second revision round-tripping, CSRF-protected PATCH/review requests, explicit permission-gated buttons, server-confirmed terminal state, conflict reload, and no-send messaging. Backend regression covers the existing concurrency and review contracts with PostgreSQL: `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_draft_api.py support/tests/test_analysis_review_flow.py`.
 
-Accessibility regression uses React Testing Library accessible-role/name queries and checks keyboard focus on interactive analysis controls, associated draft-editor help text, busy/announcement states, and review permission gating. The development environment did not expose the Windows Computer Use browser pipe, so browser-only keyboard, viewport/200% zoom, and screen-reader checks were not verified in this run. The project has no configured axe/Playwright accessibility scan; the automated checks are focused component assertions, not a WCAG conformance claim.
+Accessibility regression uses React Testing Library accessible-role/name queries and checks keyboard focus on interactive analysis controls, associated draft-editor help text, busy/announcement states, and review permission gating. The production-build Playwright suite adds keyboard, native browser zoom, reflow, and axe checks with synthetic API responses. Spoken announcements require an interactive screen-reader check.
 
 The versioned synthetic evaluation corpus is validated without PostgreSQL or provider credentials by `python -m pytest ai/tests/test_evaluation_dataset.py -q` from `backend/`. The tests check task/label coverage, uniqueness, schema-version rejection, sanitized validation failures, and separation of reference annotations from service prompt inputs. See the [evaluation dataset reference](../architecture/ai-evaluation-dataset.md). This validates dataset structure, not model accuracy.
 
@@ -208,8 +208,6 @@ From `backend/`, run `python -m pytest -m postgres --ds=config.postgres_test_set
 ## Analysis-to-review integration
 
 Run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_analysis_review_flow.py` from `backend/`. The integration test uses authenticated API requests and the real worker with a fake LLM client. It covers queued submission, stage failure, safety withholding, rollback on a stage-recording failure, and a passing draft that an agent edits and a reviewer finalizes after refreshing a stale revision. Related API tests exercise late workers with and without an expiry sweep and prove that an expired stage records no usage or additional calls.
-
-Add Playwright for end-to-end flows once the frontend and API communicate.
 
 The production-build Playwright suite (`npm run test:browser` in `frontend/` after `npm run build` and `npx playwright install chromium`) covers keyboard navigation, axe, contrast and reflow with synthetic API responses. See the [earlier browser verification](../tasks/progress.md#task-024-follow-up-accessibility-verification-2026-12-01).
 

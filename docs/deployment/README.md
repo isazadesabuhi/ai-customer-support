@@ -1,5 +1,7 @@
 # Production configuration and deployment boundary
 
+For the API-only Render topology, see the [Render deployment guide](render.md).
+
 TASK-030 establishes production Django settings. TASK-032 adds provider-neutral
 container images and an example single-host Compose topology. No hosting provider
 has been selected and no live deployment has been performed. Real hosting,
@@ -40,8 +42,9 @@ Use [production.env.example](production.env.example) as a variable-name referenc
 not as a file to deploy. Inject secrets through the hosting platform's secret
 manager. Production requires a generated Django signing key with at least 50
 characters and five distinct characters, explicit API hostnames, exact HTTPS frontend origins, PostgreSQL
-credentials, a private database host, and TLS verification (`verify-full`,
-required in production). Do not place secrets in `NEXT_PUBLIC_` variables or
+credentials, a private database host, and TLS verification (`verify-full`
+by default). The API-only Render guide describes a narrowly scoped internal
+PostgreSQL exception. Do not place secrets in `NEXT_PUBLIC_` variables or
 frontend bundles.
 
 `DJANGO_TRUST_X_FORWARDED_PROTO` defaults to false. Enable it only if the trusted

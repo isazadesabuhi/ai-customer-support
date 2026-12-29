@@ -145,7 +145,24 @@ The real deployment gate cannot be replaced by Docker image builds, mocked tests
   backup/restore procedure, deployed worker, or public URL was available to
   verify. The task therefore remains Partially Completed.
 
+### Render API preparation
+
+The [Render guide](../deployment/render.md) documents a backend-only Web Service.
+The default production database policy still selects `verify-full`. The explicit
+Render internal profile requires encrypted PostgreSQL traffic to a guarded private
+hostname format and leaves certificate identity to the confirmed network boundary.
+
+Local verification passed 107 focused tests, 820 database-free tests, and 368
+PostgreSQL tests using an isolated database. Python dependency checks, Ruff,
+Django system checks, and migration consistency passed. The Docker smoke test
+confirmed non-root Gunicorn, HTTP redirection, both health endpoints, and an
+encrypted PostgreSQL connection to a synthetic self-signed fixture. Django's
+deployment check reported the two existing HSTS opt-in warnings. No live Render
+reachability, edge-header normalization, or real database target was verified.
+
 ## Documentation
+
+- The [Render backend guide](../deployment/render.md) documents a backend-only option and the explicitly selected Render internal database TLS profile. Hosting and operational checks remain outstanding.
 
 - Update the [deployment guide](../deployment/README.md), [setup](../development/setup.md), [troubleshooting](../development/troubleshooting.md), and [testing](../development/testing.md) with the actual container and operator workflows.
 - Update the [roadmap](roadmap.md) and [progress tracker](progress.md) with the actual status and evidence.

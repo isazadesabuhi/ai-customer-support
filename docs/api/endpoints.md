@@ -381,3 +381,9 @@ The staff-authenticated `GET/POST /api/conversations/<uuid>/feedback/` routes ch
 Feedback proofs expire after three days. Reissuing a proof replaces the previous one, and reopening the ticket invalidates invitations from its previous resolution. A successfully submitted rating belongs to the conversation and is counted once. Identical retries return success, while attempts to change an accepted rating do not overwrite it. Comments are limited to 1,000 characters and omitted from aggregate reports.
 
 Chatbot analytics also reports chat and email feedback separately. The invitation cohort contains conversations first issued a feedback credential during the reporting period. Response rate divides submitted ratings by issued invitations. CSAT divides ratings of 4 or 5 by submitted ratings. A missing denominator returns a null percentage. These metrics use customer submissions and do not use AI sentiment labels.
+
+## Company enrollment endpoints
+
+Under the existing workspace-scoped `/api/auth/` base, `GET invitations/` returns `{"company": "Example Company"}` to an active manager or superuser. The value is null before activation. `POST invitations/` accepts `email` and `role` (`support_agent` or `support_manager`) and returns 204 after delivery. A conflicting account or workspace state returns 409. A delivery failure returns 503 and the invitation may be reissued.
+
+`POST invitations/redeem/` accepts a 43-character invitation `code`, `username` and `password` (12–128 characters). Success returns 201 and the user signs in normally. Invalid or expired invitations return 400. Both POST endpoints require the existing CSRF bootstrap token and cookie. Secrets and codes belong only in the POST body. See [company registration](../architecture/workspaces.md#register-a-company-and-invite-staff).

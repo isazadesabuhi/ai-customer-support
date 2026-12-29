@@ -43,6 +43,10 @@ services:
       <<: *backend-environment
       # Production settings currently validate a key in every Django process,
       # but API requests and release commands do not call the provider.
+      SUPPORT_ONBOARDING_MAIL_HOST: ${SUPPORT_ONBOARDING_MAIL_HOST:-}
+      SUPPORT_ONBOARDING_FROM_EMAIL: ${SUPPORT_ONBOARDING_FROM_EMAIL:-}
+      SUPPORT_ONBOARDING_MAIL_USER: ${SUPPORT_ONBOARDING_MAIL_USER:-}
+      SUPPORT_ONBOARDING_MAIL_PASSWORD: ${SUPPORT_ONBOARDING_MAIL_PASSWORD:-}
       OPENAI_API_KEY: startup-validation-only-no-provider-access
     ports:
       - "127.0.0.1:${DEPLOY_API_PORT:-8000}:8000"

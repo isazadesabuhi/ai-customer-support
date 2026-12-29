@@ -2,17 +2,17 @@
 
 ## Overview
 
-- Overall progress is 56 of 73 tasks completed.
-- Current phase is Phase 9 — Embeddable Chatbot.
+- Overall progress is 57 of 73 tasks completed.
+- Latest completed commercial task is TASK-060 in Phase 11. Phase 10 integration work remains open.
 - Latest completed portfolio task is TASK-034 — Portfolio documentation.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-034 through TASK-053, and TASK-066 through TASK-072 |
+| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-034 through TASK-053, TASK-060, and TASK-066 through TASK-072 |
 | In progress | None |
-| Not started | TASK-054 through TASK-065 and TASK-073 |
+| Not started | TASK-054 through TASK-059, TASK-061 through TASK-065, and TASK-073 |
 | Partially completed | TASK-024, TASK-025, TASK-032, and TASK-033 |
 | Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary) |
 
@@ -21,6 +21,16 @@ The [commercial delivery plan](commercial-delivery-plan.md) covers customer comm
 TASK-066 through TASK-071 add multilingual replies, summaries, customer profiles, knowledge-base management, PDF and DOCX ingestion, and semantic draft retrieval. TASK-072 covers customer satisfaction feedback and TASK-073 covers conditional carrier tracking. The commercial delivery plan documents the associated release gates.
 
 Historical task entries reflect their recorded verification dates. The current TASK-001 state and any later resolution are recorded in its latest follow-up section below.
+
+## TASK-060 — Company registration and onboarding
+
+Completed locally on 2026-12-29. A verified representative can activate a pre-provisioned workspace from a private mailbox invitation. Managers can enroll agents or managers and access existing workspace settings. The public onboarding page links to the synthetic demo. See the [operator procedure](../architecture/workspaces.md#register-a-company-and-invite-staff).
+
+- Backend verification from `backend/`: `python -m pytest -q -p no:cacheprovider -m "not postgres"` passed 854 tests (593 deselected). `python -m pytest -q -p no:cacheprovider -m postgres --ds=config.postgres_test_settings accounts/tests support/tests/test_workspace_isolation.py` passed 63 tests (one database-free test deselected). These runs covered registration, expiry, replacement, revoked manager authority, role bounds, concurrent redemption, cross-host replay, delivery failure and the outbound email envelope with a fake mail connection.
+- Django system checks passed and `makemigrations --check --dry-run` detected no drift using test settings. Both Ruff checks passed.
+- Frontend verification from `frontend/`: 138 tests passed in 26 files. Lint, Prettier, TypeScript and the Next.js production build passed. Both onboarding routes appeared in the build output.
+- An independent reviewer identified native form fallback, Unicode username expansion, organization lock contention and missing mail transport coverage. The fixes and regression tests were re-reviewed. The operator guide was clarified to keep new workspaces free of pre-created accounts until activation.
+- Verification used synthetic accounts and disposable local PostgreSQL databases. Live SMTP delivery, real organization verification, hosted CI and deployment were not exercised.
 
 ## TASK-072 — Customer satisfaction feedback
 

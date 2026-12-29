@@ -123,7 +123,7 @@ def usage_report(day):
         .distinct("provider", "model_name")
     }
     admissions = (
-        AIUsageAdmission.objects.filter(admitted_at__date=day)
+        AIUsageAdmission.objects.filter(admitted_at__date=day, counts_as_admission=True)
         .order_by()
         .values("operation")
         .annotate(

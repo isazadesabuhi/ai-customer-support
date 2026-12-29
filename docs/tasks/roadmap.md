@@ -133,7 +133,7 @@ TASK-024 has browser/axe, keyboard-flow, responsive, and 200% demo zoom evidence
 | [TASK-060](TASK-060.md) | Implement company registration and onboarding. | Completed |
 | [TASK-061](TASK-061.md) | Implement subscription plans and billing. | Partially Completed |
 | [TASK-062](TASK-062.md) | Track company-level AI usage and cost. | Completed |
-| TASK-063 | Implement data retention and privacy controls. | Not Started |
+| [TASK-063](TASK-063.md) | Implement data retention and privacy controls. | Partially Completed |
 | TASK-064 | Perform production security and performance audit. | Not Started |
 | TASK-065 | Deploy a pilot for one customer and gather feedback. | Not Started |
 

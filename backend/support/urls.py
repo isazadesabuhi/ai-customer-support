@@ -3,6 +3,7 @@ from django.urls import path
 from .chat_views import CHAT_METHODS, chat_api
 from .email_webhooks import postmark_delivery, postmark_inbound
 from .feedback_views import customer_feedback
+from .privacy_views import PrivacyOperationView, SubjectPrivacyView
 from .views import (
     AnalysisJobView,
     AutomationSettingsView,
@@ -36,6 +37,26 @@ app_name = "support"
 
 # DRF validates UUID lookups after permission checks and returns JSON 404s.
 urlpatterns = [
+    path(
+        "privacy/customers/<uuid:pk>/export/",
+        SubjectPrivacyView.as_view(),
+        name="privacy-export",
+    ),
+    path(
+        "privacy/customers/<uuid:pk>/erasure/",
+        SubjectPrivacyView.as_view(action="preview"),
+        name="privacy-customer-erasure",
+    ),
+    path(
+        "privacy/documents/<uuid:pk>/erasure/",
+        SubjectPrivacyView.as_view(action="preview", kind="document"),
+        name="privacy-document-erasure",
+    ),
+    path(
+        "privacy/operations/<uuid:pk>/",
+        PrivacyOperationView.as_view(),
+        name="privacy-operation",
+    ),
     path("customer-feedback/", customer_feedback, name="customer-feedback"),
     path(
         "conversations/<uuid:pk>/feedback/",

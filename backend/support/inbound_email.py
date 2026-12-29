@@ -164,6 +164,12 @@ def receive_inbound_email(mailbox, email):
         ).exists()
     ):
         return "ignored"
+    from .models import ErasedEmailEvent
+
+    if ErasedEmailEvent.objects.filter(
+        pk=ErasedEmailEvent.key(email.recipient, email.event_id)
+    ).exists():
+        return "ignored"
     if not email.content:
         raise ValueError("The email has no plain-text body.")
     events = ChannelMessage.objects.filter(

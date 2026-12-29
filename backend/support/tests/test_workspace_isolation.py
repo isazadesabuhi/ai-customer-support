@@ -100,6 +100,49 @@ def _job_url(conversation, message):
     return reverse("support:message-analysis", args=[conversation.pk, message.pk])
 
 
+def test_privacy_operations_are_bound_to_origin_session_and_workspace(companies):
+    from uuid import uuid4
+
+    from django.contrib.auth.models import Permission, User
+
+    from support.models import PrivacyPolicy
+
+    subject = uuid4()
+    for host, alias in HOSTS.items():
+        with workspace_scope(alias):
+            PrivacyPolicy.objects.create(pk=1, version=1, owner="operator")
+            Customer.objects.create(id=subject, name=host, email="subject@example.test")
+            User.objects.get(pk=21).user_permissions.add(
+                *Permission.objects.filter(
+                    codename__in=("export_customer_data", "erase_privacy_data")
+                )
+            )
+    client, _, _, csrf = companies[ALPHA]
+    body = {"case_id": str(uuid4()), "identity_verified": True}
+    route = reverse("support:privacy-export", args=[subject])
+    assert (
+        client.post(route, body, format="json", **csrf).json()["data"]["profile"][0][
+            "name"
+        ]
+        == ALPHA
+    )
+    plan = client.post(
+        reverse("support:privacy-customer-erasure", args=[subject]),
+        body,
+        format="json",
+        **csrf,
+    ).json()
+    url = reverse("support:privacy-operation", args=[plan["operation_id"]])
+    assert companies[BETA][0].get(url).status_code == 404
+    assert client.post(url, {"confirm": True}, format="json", **csrf).status_code == 200
+    with workspace_scope(HOSTS[BETA]):
+        assert Customer.objects.get(pk=subject).name == BETA
+    assert (
+        client.post(route, body, format="json", HTTP_HOST=BETA, **csrf).status_code
+        == 403
+    )
+
+
 def test_usage_report_is_bound_to_manager_session_and_database(companies):
     from uuid import UUID
 

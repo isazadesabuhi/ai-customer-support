@@ -1000,6 +1000,7 @@ class AIUsagePrice(models.Model):
 
 
 class AIUsageAdmission(models.Model):
+    counts_as_admission = models.BooleanField(default=True)
     id = models.UUIDField(primary_key=True)
     operation = models.CharField(max_length=12)
     admitted_at = models.DateTimeField(db_index=True)
@@ -1016,3 +1017,73 @@ class AIUsageAttempt(models.Model):
     input_tokens = models.PositiveBigIntegerField(null=True)
     output_tokens = models.PositiveBigIntegerField(null=True)
     total_tokens = models.PositiveBigIntegerField(null=True)
+
+
+class PrivacyOperation(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    actor_id = models.PositiveBigIntegerField(null=True)
+    operator_ref = models.CharField(max_length=80, blank=True)
+    case_id = models.UUIDField(null=True)
+    action = models.CharField(max_length=24)
+    status = models.CharField(max_length=16)
+    target_id = models.UUIDField(null=True)
+    scope_digest = models.CharField(max_length=64, blank=True)
+    policy_version = models.PositiveIntegerField()
+    counts = models.JSONField(default=dict)
+    created_at = models.DateTimeField(default=timezone.now)
+    finished_at = models.DateTimeField(null=True)
+
+    class Meta:
+        default_permissions = ()
+        permissions = [
+            ("export_customer_data", "Export customer privacy data"),
+            ("erase_privacy_data", "Preview and execute privacy erasure"),
+        ]
+
+
+class PrivacyPolicy(models.Model):
+    exceptions = models.JSONField(default=dict)
+    workspace_id = models.UUIDField(default=uuid.uuid4, editable=False)
+    version = models.PositiveIntegerField()
+    owner = models.CharField(max_length=80)
+    expired_proof_days = models.PositiveIntegerField(null=True)
+    expired_invitation_days = models.PositiveIntegerField(null=True)
+    operation_days = models.PositiveIntegerField(null=True)
+    recovery_days = models.PositiveIntegerField(null=True)
+    closed_customer_days = models.PositiveIntegerField(null=True)
+    withdrawn_document_days = models.PositiveIntegerField(null=True)
+
+
+class PrivacyPolicyRevision(models.Model):
+    version = models.PositiveIntegerField(primary_key=True)
+    approved_at = models.DateTimeField(default=timezone.now)
+    owner = models.CharField(max_length=80)
+    durations = models.JSONField()
+
+    class Meta:
+        default_permissions = ()
+
+
+class PrivacyRecoveryRecord(models.Model):
+    """Restricted to standalone recovery tooling; excluded from staff API responses."""
+
+    operation_id = models.UUIDField(primary_key=True)
+    target_id = models.UUIDField()
+    kind = models.CharField(max_length=8)
+    erased_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        default_permissions = ()
+
+
+class ErasedEmailEvent(models.Model):
+    fingerprint = models.CharField(max_length=64, primary_key=True)
+
+    @staticmethod
+    def key(mailbox, event_id):
+        from hashlib import sha256
+
+        return sha256(f"{mailbox}\0{event_id}".encode()).hexdigest()
+
+    class Meta:
+        default_permissions = ()

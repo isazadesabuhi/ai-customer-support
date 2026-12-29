@@ -129,7 +129,7 @@ The [TASK-012 through TASK-018 audit](progress.md#task-012-through-task-018-audi
 | Task | Description | Status |
 | --- | --- | --- |
 | [TASK-060](TASK-060.md) | Implement company registration and onboarding. | Completed |
-| TASK-061 | Implement subscription plans and billing. | Not Started |
+| [TASK-061](TASK-061.md) | Implement subscription plans and billing. | Partially Completed |
 | TASK-062 | Track company-level AI usage and cost. | Not Started |
 | TASK-063 | Implement data retention and privacy controls. | Not Started |
 | TASK-064 | Perform production security and performance audit. | Not Started |

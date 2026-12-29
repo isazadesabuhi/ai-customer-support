@@ -21,6 +21,7 @@ from django.utils import timezone
 
 from config.workspace import workspace_atomic
 
+from .entitlements import seats_full
 from .models import MemberInvitation, Organization
 from .roles import SUPPORT_AGENT_GROUP, SUPPORT_MANAGER_GROUP, support_role
 
@@ -126,6 +127,8 @@ def invite_member(issuer, email, role):
             raise EnrollmentError(
                 "An active company and a workspace manager are required."
             )
+        if seats_full(org):
+            raise EnrollmentError("Your workspace has reached its plan's seat limit.")
         code = _issue(email, role, issuer)
     _deliver(email, code)
 
@@ -150,6 +153,8 @@ def redeem(code, username, password):
             raise EnrollmentError(INVALID)
     elif not org.active or support_role(invite.issuer) not in MANAGERS:
         raise EnrollmentError(INVALID)
+    elif seats_full(org):
+        raise EnrollmentError("Your workspace has reached its plan's seat limit.")
     users = get_user_model().objects
     if users.filter(email__iexact=invite.email).exists():
         raise EnrollmentError(INVALID)

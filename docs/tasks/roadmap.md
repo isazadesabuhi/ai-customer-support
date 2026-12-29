@@ -117,7 +117,7 @@ The [TASK-012 through TASK-018 audit](progress.md#task-012-through-task-018-audi
 
 | Task | Description | Status |
 | --- | --- | --- |
-| TASK-054 | Build a reusable external integration framework. | Not Started |
+| [TASK-054](TASK-054.md) | Build a reusable external integration framework. | Not Started |
 | TASK-055 | Implement WooCommerce order lookup and chatbot installation. | Not Started |
 | TASK-056 | Implement Shopify order lookup and chatbot installation. | Not Started |
 | TASK-057 | Build a WordPress chatbot plugin. | Not Started |

@@ -15,8 +15,9 @@ from config.chat_surface import chat_surface_enabled
 from config.workspace import workspace_atomic
 
 from .channels import queue_channel_reply
-from .chat_sessions import verified_chat_customer
+from .chat_sessions import reserve_reply_ai, verified_chat_customer
 from .chat_settings import chat_language, supported_chat_languages
+from .company_usage import meter_job
 from .customer_lookup import PostgresOrderSource
 from .document_search import MAX_SEARCH_CHARACTERS, rank_document_passages
 from .document_vectors_v1 import term_counts
@@ -171,11 +172,13 @@ def _order_reply(session, language, reference):
     return Reply("order", content, customer_id=customer_id)
 
 
-def _answer(session, content):
+def _answer(session, content, *, allow_ai):
     widget = session.widget
     language = chat_language(session, widget)
     if order := ORDER_REQUEST.fullmatch(content):
         return _order_reply(session, language, order[1]), language
+    if not allow_ai:
+        return _fallback(language), language
     try:
         evidence = _public_evidence(content)
         if not evidence:
@@ -238,7 +241,9 @@ def _claim_reply():
     job.status = "running"
     job.claim = uuid4()
     job.started_at = now
-    job.save(update_fields=["status", "claim", "started_at"])
+    if job.ai_budget_reserved is None:
+        job.ai_budget_reserved = not use_fallback and reserve_reply_ai(job.source, now)
+    job.save(update_fields=["status", "claim", "started_at", "ai_budget_reserved"])
     return job, use_fallback
 
 
@@ -312,7 +317,14 @@ def process_next_chat_reply():
     if _can_answer(session, session.widget, timezone.now()):
         if use_fallback:
             reply = _fallback(language)
+        elif job.ai_budget_reserved:
+            with meter_job(job.source.message_id, "chat_reply", job.created_at):
+                reply, language = _answer(
+                    session, job.source.message.content, allow_ai=True
+                )
         else:
-            reply, language = _answer(session, job.source.message.content)
+            reply, language = _answer(
+                session, job.source.message.content, allow_ai=False
+            )
     _finish_reply(job, reply, language)
     return True

@@ -28,6 +28,7 @@ from .analysis_limits import reserve_analysis_quota
 from .analysis_usage import record_stage_execution
 from .automation_actor import automatic_actor_is_current
 from .automation_rules import apply_analysis_rules, current_policy
+from .company_usage import admit_usage, meter_job
 from .draft_knowledge import draft_evidence_still_eligible, retrieve_draft_evidence
 from .models import AIAnalysis, AnalysisJob, AnalysisJobStatus, Message, MessageSender
 
@@ -113,7 +114,8 @@ def enqueue_analysis(
             )
         )
         return job
-    reserve_analysis_quota(requested_by, now=timezone.now())
+    admitted_at = timezone.now()
+    reserve_analysis_quota(requested_by, now=admitted_at)
     job = AnalysisJob.objects.create(
         message=current,
         conversation_id=current.conversation_id,
@@ -121,6 +123,7 @@ def enqueue_analysis(
         requested_language=requested_language,
         automatic=automatic,
     )
+    admit_usage(job.pk, "analysis", admitted_at)
     workspace_on_commit(
         lambda job_id=str(job.pk): emit_event(
             logger, "analysis.job.queued", job_id=job_id
@@ -173,7 +176,8 @@ def process_next_analysis_job() -> bool:
 
     token = set_job_id(job.pk)
     try:
-        return _process_claimed_job(job)
+        with meter_job(job.pk, "analysis", job.created_at):
+            return _process_claimed_job(job)
     finally:
         reset_job_id(token)
 

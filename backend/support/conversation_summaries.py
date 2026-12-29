@@ -25,10 +25,12 @@ from ai.errors import (
     LLMInvalidResponseError,
     LLMTimeoutError,
 )
+from ai.metering import metered_client
 from config.observability import emit_event
 from config.workspace import shared_workspace_mode, workspace_atomic
 
 from .analysis_limits import reserve_analysis_quota
+from .company_usage import admit_usage, meter_job
 from .models import (
     AnalysisJobStatus,
     Conversation,
@@ -131,7 +133,11 @@ def get_conversation_summary(conversation: Conversation) -> dict:
 
 @workspace_atomic
 def enqueue_conversation_summary(conversation: Conversation, *, requested_by) -> dict:
-    conversation = Conversation.objects.select_for_update().get(pk=conversation.pk)
+    # Serialize summary admissions while allowing an analysis job to reference the
+    # same conversation as both admissions contend for the shared quota row.
+    conversation = Conversation.objects.select_for_update(no_key=True).get(
+        pk=conversation.pk
+    )
     record = (
         ConversationSummary.objects.select_for_update()
         .filter(conversation_id=conversation.pk)
@@ -150,6 +156,7 @@ def enqueue_conversation_summary(conversation: Conversation, *, requested_by) ->
         record if record is not None else ConversationSummary(conversation=conversation)
     )
     record.request_id = uuid4()
+    admit_usage(record.request_id, "summary", now)
     record.requested_revision = source.revision
     record.requested_by = requested_by
     record.job_status = AnalysisJobStatus.QUEUED
@@ -253,11 +260,12 @@ def process_next_summary_job() -> bool:
         if _expired(record, timezone.now()):
             return True
         config = LLMConfig.from_environment()
-        result = generate_conversation_summary(
-            get_llm_client(config),
-            source.turns,
-            max_output_tokens=config.max_output_tokens,
-        )
+        with meter_job(record.request_id, "summary", record.queued_at):
+            result = generate_conversation_summary(
+                metered_client(get_llm_client(config), config),
+                source.turns,
+                max_output_tokens=config.max_output_tokens,
+            )
         _finalize_summary(record, source, result)
         return True
     except LLMConfigurationError:

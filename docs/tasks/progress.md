@@ -2,23 +2,38 @@
 
 ## Overview
 
-- Overall progress is 57 of 73 tasks completed.
-- Latest completed commercial task is TASK-060 in Phase 11. Phase 10 integration work remains open.
+- Overall progress is 58 of 73 tasks completed.
+- Latest completed commercial task is TASK-062 in Phase 11. Phase 10 integration work remains open.
 - Latest completed portfolio task is TASK-034 — Portfolio documentation.
 
 ## Task activity
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-034 through TASK-053, TASK-060, and TASK-066 through TASK-072 |
+| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-034 through TASK-053, TASK-060, TASK-062, and TASK-066 through TASK-072 |
 | In progress | None |
-| Not started | TASK-054 through TASK-059, TASK-062 through TASK-065, and TASK-073 |
+| Not started | TASK-054 through TASK-059, TASK-063 through TASK-065, and TASK-073 |
 | Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, and TASK-061 |
 | Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary) |
 
 The [commercial delivery plan](commercial-delivery-plan.md) covers customer communication, the embeddable chatbot, business integrations, and commercial launch.
 
 TASK-066 through TASK-071 add multilingual replies, summaries, customer profiles, knowledge-base management, PDF and DOCX ingestion, and semantic draft retrieval. TASK-072 covers customer satisfaction feedback and TASK-073 covers conditional carrier tracking. The commercial delivery plan documents the associated release gates.
+
+## TASK-062 — Company AI usage and cost (2026-12-29)
+
+[TASK-062](TASK-062.md) is Completed. Managers can read their workspace's daily token usage, pricing coverage and reservations across analysis, summaries and chatbot replies. Operators can set company budgets and schedule USD rates. The [operator guide](../architecture/billing.md#company-ai-usage) records the historical coverage limits and rollout procedure.
+
+Verification ran from `backend/` with Python 3.12.10, mocked provider transports and two isolated databases on disposable PostgreSQL 17.12.
+
+| Final check | Result |
+| --- | --- |
+| `python -m pytest -m "not postgres" -q` | 891 passed, 607 deselected |
+| `python -m pytest -m postgres --ds=config.postgres_test_settings -q` | 607 passed, 891 deselected |
+| `ruff check .`, `ruff format --check .` | Passed, 291 files formatted |
+| `python manage.py check`, `python manage.py makemigrations --check --dry-run`, `python -m pip check` | No system issues, migration drift or broken requirements |
+
+An independent reviewer identified missing direct chatbot metering, potential same-day repricing and a legacy-worker reporting gap. Each was corrected and re-reviewed. An intermediate PostgreSQL run had 605 passes and one failure: a chatbot worker invoked language detection without the required stage observer. Making the observer optional preserved analysis callbacks and allowed the chatbot to use the same workflow. The reviewer checked the fix and the summary transaction regression. Final suites passed, including concurrent admission, rollback, replay, host/session isolation and usage on malformed provider output. Checks were local and backend-only. No paid calls, hosted deployment or Stripe checkout were exercised. TASK-061 retains its sandbox verification gate.
 
 ## TASK-024 follow-up accessibility verification (2026-12-01)
 

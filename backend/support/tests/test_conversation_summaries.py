@@ -14,7 +14,7 @@ from rest_framework.test import APIClient
 
 from accounts.roles import SUPPORT_AGENT_GROUP
 from ai.errors import LLMConnectionError, LLMTimeoutError
-from ai.schemas import LLMResponse
+from ai.schemas import LLMResponse, LLMUsage
 from ai.testing import FakeLLMClient
 from support import conversation_summaries as service
 from support.models import (
@@ -54,7 +54,9 @@ def fake_provider(monkeypatch):
     monkeypatch.setenv("OPENAI_MODEL", "test-model")
     monkeypatch.setenv("LLM_MAX_RETRIES", "2")
     monkeypatch.setenv("LLM_MAX_OUTPUT_TOKENS", "200")
-    fake = FakeLLMClient(LLMResponse(json.dumps(SUMMARY), "fake", "test-model"))
+    fake = FakeLLMClient(
+        LLMResponse(json.dumps(SUMMARY), "fake", "test-model", LLMUsage(12, 4, 16))
+    )
     factory = Mock(return_value=fake)
     monkeypatch.setattr(service, "get_llm_client", factory)
     return fake, factory
@@ -91,6 +93,11 @@ def test_queue_review_and_refresh_summary(message, agent_user, fake_provider):
     factory.return_value = OutsideTransactionClient()
     call_command("run_analysis_worker", once=True)
     assert len(fake.calls) == 1
+    from support.company_usage import usage_report
+
+    usage = usage_report(timezone.now().date())["operations"]["summary"]
+    assert usage["observations"] == usage["admissions"] == 1
+    assert usage["total_tokens"] == {"known": 16, "reported": 1}
     assert json.loads(fake.calls[0].messages[1].content) == [
         {"sender": "customer", "content": message.content},
         {"sender": "agent", "content": agent_turn.content},

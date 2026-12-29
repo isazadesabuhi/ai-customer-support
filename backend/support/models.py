@@ -545,6 +545,7 @@ class ChatRateBucket(models.Model):
 
 
 class ChatReplyJob(models.Model):
+    ai_budget_reserved = models.BooleanField(null=True)
     session = models.ForeignKey(ChatSession, on_delete=models.CASCADE)
     source = models.OneToOneField(ChannelMessage, on_delete=models.CASCADE)
     response = models.OneToOneField(
@@ -969,3 +970,49 @@ class AIStageExecution(models.Model):
                 fields=["job", "stage"], name="support_one_execution_per_job_stage"
             ),
         ]
+
+
+class AIUsagePolicy(models.Model):
+    """One configuration per workspace database."""
+
+    daily_output_limit = models.PositiveBigIntegerField(null=True)
+    metering_started_at = models.DateTimeField(default=timezone.now)
+
+
+class AIUsagePrice(models.Model):
+    provider = models.CharField(max_length=40)
+    model_name = models.CharField(max_length=200)
+    effective_date = models.DateField()
+    input_rate = models.DecimalField(max_digits=16, decimal_places=6)
+    output_rate = models.DecimalField(max_digits=16, decimal_places=6)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["provider", "model_name", "effective_date"],
+                name="usage_unique_rate_start",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(input_rate__gte=0, output_rate__gte=0),
+                name="usage_nonnegative_rates",
+            ),
+        ]
+
+
+class AIUsageAdmission(models.Model):
+    id = models.UUIDField(primary_key=True)
+    operation = models.CharField(max_length=12)
+    admitted_at = models.DateTimeField(db_index=True)
+
+
+class AIUsageAttempt(models.Model):
+    admission = models.ForeignKey(
+        AIUsageAdmission, related_name="attempts", on_delete=models.CASCADE
+    )
+    provider = models.CharField(max_length=40)
+    model_name = models.CharField(max_length=200, null=True)
+    observed_at = models.DateTimeField(default=timezone.now, db_index=True)
+    completed = models.BooleanField(default=False)
+    input_tokens = models.PositiveBigIntegerField(null=True)
+    output_tokens = models.PositiveBigIntegerField(null=True)
+    total_tokens = models.PositiveBigIntegerField(null=True)

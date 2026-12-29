@@ -8,6 +8,10 @@
 
 ## Task activity
 
+Deployment and the hosted demo (TASK-032–033), business integrations including the shared framework (TASK-054–059), and Stripe sandbox verification (TASK-061) are deferred by project decision. The production audit and customer pilot (TASK-064–065) await deployment. The connector and hosted checks for TASK-063 remain open. Shipment tracking (TASK-073) remains conditional on a customer requirement.
+
+The next local verification is accessibility (TASK-024). Human adjudication of the 38 AI evaluation cases (TASK-025) can proceed independently.
+
 | Category | Tasks |
 | --- | --- |
 | Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-034 through TASK-053, TASK-060, TASK-062, and TASK-066 through TASK-072 |
@@ -999,6 +1003,10 @@ The CI workflow already pins Node.js 24.22.3. PR #8 run [46520983554](https://gi
 
 ESLint 9.39.5 currently emits npm's deprecation warning. The installed Next.js React, import, and JSX accessibility plugins declare peer compatibility only through ESLint 9, while the ESLint 10 major is outside those ranges. The project therefore retains the supported current peer set rather than force an incompatible major; no vulnerable packages remain. Revisit ESLint 10 when the configured plugins publish compatible peer ranges.
 
-## Next planned task
+### TASK-024 keyboard verification, 2026-12-29
 
-TASK-054 is the next Not Started task in the displayed roadmap order.
+All eight production-build Playwright tests passed on Windows. The same keyboard workflow exercised sign-in, filters, pagination, analysis, draft edit/save/discard/approval, and sign-out at desktop width, 320 CSS pixels, and native Chromium 200% zoom. The inbox filter, draft editor, and approval state fit the viewport at each setting. Desktop and 320px screenshots showed the focused editor and review buttons. The zoomed editor and approval screenshots were blank despite passing DOM, focus, and reflow assertions. Visual behavior at 200% remains unverified.
+
+Seven axe scans returned zero violations and zero incomplete text-contrast nodes. Across 193 text samples the lowest ratio was 4.70:1. The demo control boundary minimum was 3.10:1 and the 3px focus outline measured 4.84:1. An independent review identified the blank captures and a retry test that used programmatic focus. The revised test reaches Retry by keyboard, activates it, and verifies that the conversation loads.
+
+Frontend unit tests (141), lint, formatting, TypeScript, and the production build passed locally with Node 25.2.1. The browser suite used synthetic responses. Interactive visual checks, remaining rendered-state contrast samples, and audible announcements still need verification. Windows Narrator was installed but the desktop control bridge was unavailable. Status remains **Partially Completed**.

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { AuthPanel } from '@/components/auth-panel';
+import { InboxWorkspace } from '@/components/inbox-workspace';
 
 export default async function ConversationPage({
   params,
@@ -22,7 +22,7 @@ export default async function ConversationPage({
 
   return (
     <main>
-      <AuthPanel conversationId={conversationId} />
+      <InboxWorkspace conversationId={conversationId} />
     </main>
   );
 }

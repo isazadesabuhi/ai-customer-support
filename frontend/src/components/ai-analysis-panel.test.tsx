@@ -168,10 +168,7 @@ test('submits the selected reply language and displays both languages after poll
   );
   expect(await screen.findByText('Analysis is processing…')).toBeInTheDocument();
   await waitFor(
-    () =>
-      expect(
-        screen.getByText('Analysis complete. A draft is available for human review.'),
-      ).toBeInTheDocument(),
+    () => expect(screen.getByText('Analysis complete. A draft was generated.')).toBeInTheDocument(),
     { timeout: 2500 },
   );
   expect(screen.getByText('Unknown')).toBeInTheDocument();

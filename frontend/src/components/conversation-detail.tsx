@@ -25,6 +25,7 @@ type ConversationDetailProps = {
   conversationId: string;
   onSessionExpired: () => void;
   permissions?: string[];
+  inboxHref?: string;
 };
 
 const STATUS_LABELS = {
@@ -50,6 +51,7 @@ export function ConversationDetail({
   conversationId,
   onSessionExpired,
   permissions = [],
+  inboxHref = '/',
 }: ConversationDetailProps) {
   const [conversation, setConversation] = useState<ConversationSummary | null>(null);
   const [messages, setMessages] = useState<MessagePage | null>(null);
@@ -140,7 +142,7 @@ export function ConversationDetail({
           <p className="mt-2 text-sm text-amber-900">
             This conversation is unavailable or the link is invalid.
           </p>
-          <Link className="mt-4 inline-block font-medium text-teal-900 underline" href="/">
+          <Link className="mt-4 inline-block font-medium text-teal-900 underline" href={inboxHref}>
             Return to conversations
           </Link>
         </div>
@@ -168,7 +170,7 @@ export function ConversationDetail({
           >
             Retry access check
           </button>
-          <Link className="mt-4 inline-block font-medium text-teal-900 underline" href="/">
+          <Link className="mt-4 inline-block font-medium text-teal-900 underline" href={inboxHref}>
             Return to conversations
           </Link>
         </div>
@@ -239,7 +241,7 @@ export function ConversationDetail({
             </div>
             <Link
               className="mt-4 inline-block rounded-sm font-medium text-teal-900 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-              href="/"
+              href={inboxHref}
             >
               Return to conversations
             </Link>

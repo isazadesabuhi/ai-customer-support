@@ -3,6 +3,7 @@ import { Avatar } from '@/components/identity';
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { inboxQuery, type InboxView } from '@/lib/inbox-view';
 import { AuthenticationError, getCurrentUser } from '@/lib/auth-api';
 import {
   CHANNEL_LABELS,
@@ -18,6 +19,8 @@ import {
 
 type ConversationsInboxProps = {
   onSessionExpired: () => void;
+  view: InboxView;
+  onViewChange: (view: InboxView) => void;
 };
 
 const STATUS_LABELS: Record<ConversationStatusFilter, string> = {
@@ -35,13 +38,14 @@ function formatCreatedAt(value: string): string {
   }).format(new Date(value));
 }
 
-export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps) {
+export function ConversationsInbox({
+  onSessionExpired,
+  view,
+  onViewChange,
+}: ConversationsInboxProps) {
   const pageStatusRef = useRef<HTMLParagraphElement>(null);
   const pageFocusPending = useRef(false);
-  const [status, setStatus] = useState<ConversationStatusFilter>('all');
-  const [channel, setChannel] = useState<ChannelFilter>('all');
-  const [queue, setQueue] = useState<TicketQueue>('all');
-  const [page, setPage] = useState(1);
+  const { status, channel, queue, page } = view;
   const [retry, setRetry] = useState(0);
   const [data, setData] = useState<ConversationPage | null>(null);
   const [loading, setLoading] = useState(true);
@@ -120,9 +124,8 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
     };
   }, [onSessionExpired, page, retry, status, channel, queue]);
 
-  function changeStatus(value: ConversationStatusFilter) {
-    setStatus(value);
-    setPage(1);
+  function changeView(changes: Partial<typeof view>) {
+    onViewChange({ ...view, ...changes });
   }
 
   const count = data?.count ?? 0;
@@ -150,7 +153,9 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
           Filter by status
           <select
             className="rounded-lg border border-slate-500 bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-            onChange={(event) => changeStatus(event.target.value as ConversationStatusFilter)}
+            onChange={(event) =>
+              changeView({ status: event.target.value as ConversationStatusFilter, page: 1 })
+            }
             value={status}
           >
             <option value="all">{STATUS_LABELS.all}</option>
@@ -167,8 +172,7 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
             className="rounded-lg border border-slate-500 bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
             value={channel}
             onChange={(event) => {
-              setChannel(event.target.value as ChannelFilter);
-              setPage(1);
+              changeView({ channel: event.target.value as ChannelFilter, page: 1 });
             }}
           >
             <option value="all">All channels</option>
@@ -185,8 +189,7 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
             className="rounded-lg border border-slate-500 bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
             value={queue}
             onChange={(event) => {
-              setQueue(event.target.value as TicketQueue);
-              setPage(1);
+              changeView({ queue: event.target.value as TicketQueue, page: 1 });
             }}
           >
             <option value="all">All tickets</option>
@@ -234,7 +237,7 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
           </p>
           <button
             className="mt-3 rounded-md border border-amber-800 px-3 py-2 text-sm font-medium text-amber-950 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-800"
-            onClick={() => setPage(1)}
+            onClick={() => changeView({ page: 1 })}
             type="button"
           >
             Return to first page
@@ -257,7 +260,7 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
                     <h3 className="break-words font-semibold text-slate-950">
                       <Link
                         className="rounded-sm underline decoration-slate-300 underline-offset-4 hover:text-teal-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-                        href={`/conversations/${encodeURIComponent(conversation.id)}/`}
+                        href={`/conversations/${encodeURIComponent(conversation.id)}/${inboxQuery(view)}`}
                       >
                         {conversation.subject}
                       </Link>
@@ -301,7 +304,7 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
                 disabled={loading || !data.previous}
                 onClick={() => {
                   pageFocusPending.current = true;
-                  setPage((value) => Math.max(1, value - 1));
+                  changeView({ page: page - 1 });
                 }}
                 type="button"
               >
@@ -316,7 +319,7 @@ export function ConversationsInbox({ onSessionExpired }: ConversationsInboxProps
                 disabled={loading || !data.next}
                 onClick={() => {
                   pageFocusPending.current = true;
-                  setPage((value) => value + 1);
+                  changeView({ page: page + 1 });
                 }}
                 type="button"
               >

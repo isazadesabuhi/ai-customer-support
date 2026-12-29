@@ -332,7 +332,7 @@ export function AiAnalysisPanel({
         {phase === 'polling' && 'Analysis is processing…'}
         {phase === 'complete' &&
           (job?.draft
-            ? 'Analysis complete. A draft is available for human review.'
+            ? 'Analysis complete. A draft was generated.'
             : 'Analysis complete. No draft is available.')}
         {phase === 'existing' && 'Previously saved analysis. No new draft is available.'}
       </p>

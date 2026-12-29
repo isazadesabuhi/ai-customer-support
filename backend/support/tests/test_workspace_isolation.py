@@ -100,6 +100,35 @@ def _job_url(conversation, message):
     return reverse("support:message-analysis", args=[conversation.pk, message.pk])
 
 
+def test_usage_report_is_bound_to_manager_session_and_database(companies):
+    from uuid import UUID
+
+    from support.models import AIUsageAdmission, AIUsageAttempt, AIUsagePolicy
+
+    for host, cap in ((ALPHA, 10), (BETA, 20)):
+        with workspace_scope(HOSTS[host]):
+            AIUsagePolicy.objects.update_or_create(
+                pk=1, defaults={"daily_output_limit": cap}
+            )
+            admission = AIUsageAdmission.objects.create(
+                id=UUID(int=42), operation="summary", admitted_at=timezone.now()
+            )
+            AIUsageAttempt.objects.create(
+                admission=admission, provider="fake", completed=True, output_tokens=cap
+            )
+    for host, cap in ((ALPHA, 10), (BETA, 20)):
+        client = companies[host][0]
+        result = client.get(reverse("accounts:ai-usage")).json()
+        assert result["total"]["output_tokens"] == {"known": cap, "reported": 1}
+        assert result["current_daily_output_limit"] == cap
+    assert (
+        companies[ALPHA][0]
+        .get(reverse("accounts:ai-usage"), HTTP_HOST=BETA)
+        .status_code
+        == 403
+    )
+
+
 def test_connector_events_are_scoped_to_workspace(companies):
     fields = {
         "channel": "email",
@@ -492,6 +521,12 @@ def test_worker_claims_jobs_and_preserves_quotas_in_the_company_database(
     assert DraftResponse.objects.using("workspace_beta").count() == 1
     assert DraftResponse.objects.using("default").count() == 0
     assert fake.generate.call_count == 5
+    assert (
+        companies[BETA][0]
+        .get(reverse("accounts:ai-usage"))
+        .json()["operations"]["analysis"]["observations"]
+        == 5
+    )
     for call in fake.generate.call_args_list[3:]:
         data = json.loads(call.args[0][-1].content)
         assert data["knowledge_passages"] == [f"refund policy for {BETA}"]

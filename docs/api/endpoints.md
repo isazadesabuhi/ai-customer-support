@@ -389,3 +389,15 @@ Chatbot analytics also reports chat and email feedback separately. The invitatio
 Under the existing workspace-scoped `/api/auth/` base, `GET invitations/` returns `{"company": "Example Company"}` to an active manager or superuser. The value is null before activation. `POST invitations/` accepts `email` and `role` (`support_agent` or `support_manager`) and returns 204 after delivery. A conflicting account or workspace state returns 409. A delivery failure returns 503 and the invitation may be reissued.
 
 `POST invitations/redeem/` accepts a 43-character invitation `code`, `username` and `password` (12–128 characters). Success returns 201 and the user signs in normally. Invalid or expired invitations return 400. Both POST endpoints require the existing CSRF bootstrap token and cookie. Secrets and codes belong only in the POST body. See [company registration](../architecture/workspaces.md#register-a-company-and-invite-staff).
+
+## Company AI usage
+
+`GET /api/auth/ai-usage/?date=YYYY-MM-DD` returns the authenticated manager's workspace report for one UTC calendar day. Omit the query to request today. Agents and anonymous visitors receive 403. Unknown parameters, repeated dates and invalid calendar dates receive 400. A report query failure returns 503. Sessions, permissions and workspace selection follow the existing account endpoints.
+
+- `operations` contains `analysis`, `summary` and `chat_reply`. Each has the same fields as the combined `total`.
+- `admissions` counts newly admitted operations on the selected date. `admissions_without_attempts` counts those for which no provider attempt has been observed as of the query. Queued work, deterministic replies and work that stopped before inference can all contribute.
+- `observations` counts provider attempts on the selected date, plus attributable legacy analysis stages for jobs without attempt records. `unfinished_attempts` counts attempts with an opening record and no recorded outcome. A completed transport error can still have unknown usage.
+- `input_tokens`, `output_tokens` and `total_tokens` each contain `known` (nullable integer subtotal) and `reported` (number of observations contributing to it). Provider totals are independent of input and output subtotals. A known zero contributes to coverage.
+- `estimated_usd` is a nullable decimal string. `priced_input_observations` and `priced_output_observations` indicate how many observations contributed each component. Compare these counts with `observations` to identify incomplete estimates.
+- `reserved_output_tokens` counts capacity reserved on the admission date. `current_daily_output_limit` is the workspace limit **now**, including on historical reports. Neither field measures tokens actually consumed.
+- `metering_started_at` records when this workspace applied the metering migration. `includes_pre_metering_period` flags dates that include time before that boundary. See [AI usage configuration and coverage](../architecture/billing.md#company-ai-usage).

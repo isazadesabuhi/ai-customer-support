@@ -23,3 +23,21 @@ A checkout attempt is committed before the provider call. Within 23 hours, retry
 - `GET /api/auth/billing/` returns the effective plan, seat limit and usage, subscription state, paid-through date, cancellation date, and available actions. An activated, opted-in workspace and a manager or superuser session are required.
 - `POST /api/auth/billing/` uses the ordinary Django CSRF cookie/header and an `action` of `checkout`, `refresh` or `cancel`. Checkout returns a Stripe test checkout URL for an open session. Other successful operations return the verified summary. Unavailable provider state returns 503; an incompatible workspace state returns 409. Agents cannot change plans or choose prices, customer IDs or return URLs.
 - The verification gate requires completing a hosted test checkout, observing a signed webhook, checking Team access, confirming end-of-period cancellation and exercising a test payment failure. Record sanitized status and dates. Keep credentials, complete session URLs, payment details and webhook payloads out of evidence.
+
+## Company AI usage
+
+The [daily manager report](../api/endpoints.md#company-ai-usage) works with the workspace session even when Stripe billing is disabled. Costs are internal USD estimates. Stripe invoices and provider charges have separate sources of record.
+
+Run the following commands from `backend/` with the target company's standalone settings. The limit accepts a nonnegative integer, including zero, or `default` to restore the deployment ceiling. Configure prices using the provider and model identifiers returned by the adapter. When the provider omits its model, the attempt uses the requested model. Replace the sample date with a future UTC date and the illustrative rates with the agreed rates.
+
+```text
+python manage.py configure_ai_usage limit 100000
+python manage.py configure_ai_usage limit default
+python manage.py configure_ai_usage price openai example-model 2027-01-01 2.000000 8.000000
+```
+
+Prices are USD per million input and output tokens, respectively. Each entry takes effect at midnight UTC and ends when the next entry for that provider/model takes effect. The command accepts future dates only and rejects duplicate starts, invalid rates and shared-process settings. Missing rates or counts leave the corresponding cost unknown. A priced subtotal may cover only some calls or only one direction. For example, 1,000 input tokens at USD 2 per million plus 500 output tokens at USD 8 per million yields USD 0.006.
+
+The admission transaction reserves worst-case output including configured retries. The effective limit is the smaller of the deployment ceiling and the workspace override. Existing analysis request and user limits and chatbot abuse limits still apply. Reservations reset by UTC date and persist after timeouts, worker interruptions and short responses. A queued chatbot message can still receive an order lookup or a fixed fallback when AI capacity is exhausted. An idempotent replay reuses the admission. Changing the limit affects subsequent admissions and preserves earlier reservations.
+
+Apply migrations to each workspace and restart its workers. Drain old workers before the migration for continuous attempt-level coverage. Older analysis jobs retain their recorded stage totals where available. Prior summary and chatbot calls lack attempt-level evidence, and earlier analysis stages cannot reveal every transport retry. An upgraded worker processing an older queued chat reply checks capacity before calling a model. An attempt opened before a crash remains visible with unknown counts. A later observed completion belongs to its UTC completion date. Do not recover missing counts by issuing another provider request.

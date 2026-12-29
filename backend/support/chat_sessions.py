@@ -10,8 +10,14 @@ from django.utils import timezone
 from accounts.roles import SUPPORT_GROUPS
 from config.workspace import workspace_atomic
 
+from .analysis_limits import (
+    AnalysisLimitConfigurationError,
+    AnalysisLimitExceeded,
+    reserve_chat_output,
+)
 from .channels import accept_inbound_message
 from .chat_limits import reserve_workspace_reply
+from .company_usage import admit_usage
 from .models import (
     ChannelDirection,
     ChannelMessage,
@@ -246,6 +252,15 @@ def validate_chat_text(text):
     return text.strip()
 
 
+def reserve_reply_ai(event, now):
+    try:
+        reserve_chat_output(now)
+    except (AnalysisLimitConfigurationError, AnalysisLimitExceeded):
+        return False
+    admit_usage(event.message_id, "chat_reply", now)
+    return True
+
+
 def _enqueue_chat_reply(session, event):
     if session.replies_enqueued >= MAX_SESSION_REPLIES:
         return
@@ -256,7 +271,8 @@ def _enqueue_chat_reply(session, event):
         or session.origin not in widget.allowed_origins
     ):
         return
-    today = timezone.now().date()
+    now = timezone.now()
+    today = now.date()
     if widget.reply_day != today:
         widget.reply_day = today
         widget.replies_enqueued = 0
@@ -264,7 +280,9 @@ def _enqueue_chat_reply(session, event):
         return
     if not reserve_workspace_reply():
         return
-    ChatReplyJob.objects.create(session=session, source=event)
+    ChatReplyJob.objects.create(
+        session=session, source=event, ai_budget_reserved=reserve_reply_ai(event, now)
+    )
     session.replies_enqueued += 1
     session.save(update_fields=["replies_enqueued"])
     widget.replies_enqueued += 1

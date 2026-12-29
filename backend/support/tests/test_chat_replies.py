@@ -59,6 +59,46 @@ def _transcript(client, widget, auth):
     return client.get(_url(widget, "messages"), **auth).json()["results"]
 
 
+def test_chat_reply_budget_replay_and_metered_fallback(
+    ready_widget, agent_user, monkeypatch
+):
+    from ai.schemas import LLMResponse, LLMUsage
+    from ai.testing import FakeLLMClient
+    from support.company_usage import usage_report
+
+    monkeypatch.setenv("OPENAI_API_KEY", "local-test-key")
+    monkeypatch.setenv("OPENAI_MODEL", "test-model")
+    fake = FakeLLMClient(
+        LLMResponse("invalid output", "fake", "test-model", LLMUsage(5, 2, 7))
+    )
+    monkeypatch.setattr("ai.workflow.service.get_llm_client", lambda config: fake)
+    _doc("Returns.md", "chatbot_approved", agent_user)
+    client = origin_client()
+    _, auth = create_visitor(client, ready_widget)
+    event = uuid4()
+    for status in (201, 200):
+        assert (
+            _submit(
+                client, ready_widget, auth, "What are the returns terms?", event
+            ).status_code
+            == status
+        )
+    assert process_next_chat_reply()
+    assert len(fake.calls) == 1
+    report = usage_report(timezone.now().date())
+    chat = report["operations"]["chat_reply"]
+    assert chat["observations"] == chat["admissions"] == 1
+    assert chat["total_tokens"]["known"] == 7
+    assert report["reserved_output_tokens"] > 0
+    call_command("configure_ai_usage", "limit", "0")
+    assert (
+        _submit(client, ready_widget, auth, "Please explain returns").status_code == 201
+    )
+    assert process_next_chat_reply()
+    assert len(fake.calls) == 1
+    assert ChatReplyJob.objects.order_by("-pk").first().outcome == "fallback"
+
+
 def test_approved_multilingual_evidence_and_replay(
     ready_widget, agent_user, model, monkeypatch
 ):

@@ -48,6 +48,7 @@ from ..errors import (
 )
 from ..language_detection import LanguageDetectionResult, detect_language
 from ..languages import DetectedLanguage
+from ..metering import metered_client
 from ..sentiment_urgency.errors import (
     InvalidSentimentUrgencyInput,
     InvalidSentimentUrgencyOutput,
@@ -122,7 +123,7 @@ class AIWorkflow:
         )
 
     def detect_reply_language(
-        self, message: str, *, on_stage: StageObserver
+        self, message: str, *, on_stage: StageObserver | None = None
     ) -> DetectedLanguage:
         if self._detect is None:
             raise AIWorkflowError(
@@ -247,7 +248,9 @@ def get_ai_workflow(config: LLMConfig | None = None) -> AIWorkflow:
             None, WorkflowStage.CONFIGURATION, LLMConfig.from_environment
         )
     client = _run_stage(None, WorkflowStage.CONFIGURATION, get_llm_client, config)
-    return AIWorkflow.from_client(client, max_output_tokens=config.max_output_tokens)
+    return AIWorkflow.from_client(
+        metered_client(client, config), max_output_tokens=config.max_output_tokens
+    )
 
 
 def _run_stage[**P, T](

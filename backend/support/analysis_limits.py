@@ -11,6 +11,7 @@ from ai.errors import LLMConfigurationError
 from ai.workflow.budget import max_analysis_output_reservation
 from config.workspace import workspace_atomic
 
+from .company_usage import effective_output_limit
 from .models import AIAnalysisQuota
 
 
@@ -42,17 +43,13 @@ def _locked_daily_quota(*, user, period_start) -> AIAnalysisQuota:
 
 
 @workspace_atomic
-def reserve_analysis_quota(
-    user, *, now: datetime | None = None, single_stage_cap: int | None = None
-) -> int:
-    """Reserve one new workflow's request and worst-case output budget.
+def reserve_chat_output(now):
+    quota = _locked_daily_quota(user=None, period_start=now.date())
+    _reserve_output(quota, now, None)
+    quota.save(update_fields=["output_tokens_reserved"])
 
-    The global row is always locked before the user row. Caller job creation is
-    in the same outer transaction, so failed inserts roll these counters back.
-    """
-    now = now or timezone.now()
-    period_start = now.date()
-    minute_window = now.replace(second=0, microsecond=0)
+
+def _reserve_output(quota, now, single_stage_cap):
     try:
         max_retries, configured_output_limit = output_budget_configuration()
     except LLMConfigurationError:
@@ -63,18 +60,29 @@ def reserve_analysis_quota(
         else min(configured_output_limit, single_stage_cap) * (max_retries + 1)
     )
 
-    # Lock acquisition order is stable across all requests and application workers.
+    if quota.output_tokens_reserved + output_reservation > effective_output_limit():
+        raise AnalysisLimitExceeded(
+            "analysis_budget_exhausted", _retry_until_next_day(now)
+        )
+    quota.output_tokens_reserved += output_reservation
+    return output_reservation
+
+
+@workspace_atomic
+def reserve_analysis_quota(
+    user, *, now: datetime | None = None, single_stage_cap: int | None = None
+) -> int:
+    """Lock the global row before the user row in the job admission transaction."""
+    now = now or timezone.now()
+    period_start = now.date()
+    minute_window = now.replace(second=0, microsecond=0)
     global_quota = _locked_daily_quota(user=None, period_start=period_start)
     user_quota = _locked_daily_quota(user=user, period_start=period_start)
     retry_after_day = _retry_until_next_day(now)
 
     if global_quota.request_count >= settings.AI_ANALYSIS_MAX_REQUESTS_PER_DAY:
         raise AnalysisLimitExceeded("analysis_budget_exhausted", retry_after_day)
-    if (
-        global_quota.output_tokens_reserved + output_reservation
-        > settings.AI_ANALYSIS_MAX_OUTPUT_TOKENS_PER_DAY
-    ):
-        raise AnalysisLimitExceeded("analysis_budget_exhausted", retry_after_day)
+    output_reservation = _reserve_output(global_quota, now, single_stage_cap)
     if user_quota.request_count >= settings.AI_ANALYSIS_MAX_REQUESTS_PER_USER_PER_DAY:
         raise AnalysisLimitExceeded("analysis_budget_exhausted", retry_after_day)
     if (
@@ -88,7 +96,6 @@ def reserve_analysis_quota(
         )
 
     global_quota.request_count += 1
-    global_quota.output_tokens_reserved += output_reservation
     global_quota.save(update_fields=["request_count", "output_tokens_reserved"])
 
     if user_quota.minute_window != minute_window:

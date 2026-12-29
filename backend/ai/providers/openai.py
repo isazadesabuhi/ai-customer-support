@@ -27,6 +27,7 @@ from ..errors import (
     LLMRateLimitError,
     LLMTimeoutError,
 )
+from ..metering import begin_attempt
 from ..schemas import LLMMessage, LLMResponse, LLMUsage, validate_request
 
 MAX_RETRY_DELAY_SECONDS = 10.0
@@ -84,6 +85,7 @@ class OpenAILLMClient:
             for message in messages
         ]
         for attempt in range(self._config.max_retries + 1):
+            finish = begin_attempt(OPENAI_PROVIDER, model or self._config.model)
             try:
                 response = self._sdk.responses.create(
                     model=model or self._config.model,
@@ -93,6 +95,8 @@ class OpenAILLMClient:
                     store=False,
                 )
             except Exception as exc:
+                if finish is not None:
+                    finish(None, None, None)
                 error = _translate_error(exc)
                 delay = (
                     _retry_delay(exc, attempt)
@@ -100,6 +104,12 @@ class OpenAILLMClient:
                     else None
                 )
             else:
+                if finish is not None:
+                    try:
+                        usage = _response_usage(response)
+                    except LLMInvalidResponseError:
+                        usage = None
+                    finish(OPENAI_PROVIDER, getattr(response, "model", None), usage)
                 try:
                     return _normalize(response)
                 except LLMError as error:
@@ -218,22 +228,25 @@ def _normalize(response: Response) -> LLMResponse:
     if not text.strip():
         raise LLMInvalidResponseError("OpenAI returned no usable text.")
 
-    usage = getattr(response, "usage", None)
-    if usage is not None and not isinstance(usage, ResponseUsage):
-        raise LLMInvalidResponseError("OpenAI returned invalid token usage.")
-
     return LLMResponse(
         text=text,
         provider=OPENAI_PROVIDER,
         model=_optional_string(getattr(response, "model", None)),
-        usage=None
-        if usage is None
-        else LLMUsage(
-            input_tokens=getattr(usage, "input_tokens", None),
-            output_tokens=getattr(usage, "output_tokens", None),
-            total_tokens=getattr(usage, "total_tokens", None),
-        ),
+        usage=_response_usage(response),
         provider_request_id=_optional_string(getattr(response, "_request_id", None)),
+    )
+
+
+def _response_usage(response):
+    usage = getattr(response, "usage", None)
+    if usage is None:
+        return None
+    if not isinstance(usage, ResponseUsage):
+        raise LLMInvalidResponseError("OpenAI returned invalid token usage.")
+    return LLMUsage(
+        input_tokens=getattr(usage, "input_tokens", None),
+        output_tokens=getattr(usage, "output_tokens", None),
+        total_tokens=getattr(usage, "total_tokens", None),
     )
 
 

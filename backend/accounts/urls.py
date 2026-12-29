@@ -2,11 +2,13 @@ from django.urls import path
 
 from .billing_views import BillingView, StripeWebhookView
 from .onboarding_views import InvitationsView, RedeemView
+from .usage_views import AIUsageView
 from .views import CSRFView, CurrentUserView, LoginView, LogoutView
 
 app_name = "accounts"
 
 urlpatterns = [
+    path("ai-usage/", AIUsageView.as_view(), name="ai-usage"),
     path("billing/", BillingView.as_view(), name="billing"),
     path("billing/webhook/", StripeWebhookView.as_view(), name="billing-webhook"),
     path("invitations/", InvitationsView.as_view(), name="invitations"),

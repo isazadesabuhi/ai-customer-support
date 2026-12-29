@@ -17,6 +17,7 @@ from ai.errors import (
     LLMRateLimitError,
     LLMTimeoutError,
 )
+from ai.metering import observe_attempts
 from ai.providers.openai import OpenAILLMClient
 from ai.schemas import LLMMessage, LLMResponse, LLMUsage
 from config.observability import JSONEventFormatter, reset_job_id, set_job_id
@@ -114,6 +115,22 @@ def test_responses_sdk_sends_roles_timeout_and_explicit_limits(sdk_client, monke
     assert result == LLMResponse(
         "  READY  ", "openai", "example-snapshot", LLMUsage(8, 2, 10), "req_test"
     )
+
+
+def test_meter_observes_retry_and_usage_even_for_unusable_output(sdk_client):
+    observed = []
+
+    def begin(provider, model):
+        assert (provider, model) == ("openai", "configured-model")
+        return lambda p, m, usage: observed.append((p, m, usage))
+
+    client, _, _ = sdk_client([failure(503), reply(status="incomplete")])
+    with observe_attempts(begin), pytest.raises(LLMInvalidResponseError):
+        client.generate(MESSAGES)
+    assert observed == [
+        (None, None, None),
+        ("openai", "example-snapshot", LLMUsage(8, 2, 10)),
+    ]
 
 
 @pytest.mark.parametrize(

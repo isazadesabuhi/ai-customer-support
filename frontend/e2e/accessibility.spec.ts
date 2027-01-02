@@ -305,6 +305,18 @@ test('axe scans sign-in, inbox, detail, draft review, and the simulated demo', a
   await expect(page.getByRole('textbox', { name: 'Draft text' })).toBeVisible();
   await axeScan(page, 'analysis and draft review');
 
+  await page.getByRole('textbox', { name: 'Draft text' }).fill('Updated synthetic draft.');
+  await expect(page.getByText(/Save or discard your unsaved edits/)).toBeVisible();
+  const save = page.getByRole('button', { name: 'Save draft' });
+  await save.hover();
+  await axeScan(page, 'unsaved draft with hovered save');
+  await save.click();
+  await expect(page.getByRole('status').filter({ hasText: 'Draft saved.' })).toBeVisible();
+  await axeScan(page, 'saved draft');
+  await page.getByRole('button', { name: 'Reject draft' }).click();
+  await expect(page.getByText('Draft rejected. No message was sent.')).toBeVisible();
+  await axeScan(page, 'rejected draft');
+
   await page.goto('/demo');
   await expect(page.getByRole('heading', { name: 'Support workflow demo' })).toBeVisible();
   await axeScan(page, 'simulated demo');

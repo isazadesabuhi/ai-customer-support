@@ -242,6 +242,7 @@ async function signInWithKeyboard(page: Page) {
   await expect(page.getByLabel('Username')).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(page.getByLabel('Username')).toBeFocused();
+  await checkControlContrast(page.getByLabel('Username'), 'input');
   await page.keyboard.type('synthetic-agent');
   await page.keyboard.press('Tab');
   await expect(page.getByLabel('Password')).toBeFocused();
@@ -351,6 +352,7 @@ async function keyboardWorkflow(page: Page) {
 
   await page.keyboard.press('Tab');
   await expect(page.getByLabel('Filter by status')).toBeFocused();
+  await checkControlContrast(page.getByLabel('Filter by status'), 'select');
   await checkLayout(page, 'inbox-filter');
   await page.keyboard.press('ArrowDown');
   await expect(page.getByLabel('Filter by status')).toHaveValue('open');
@@ -383,6 +385,7 @@ async function keyboardWorkflow(page: Page) {
 
   await page.keyboard.press('Tab');
   await expect(page.getByRole('textbox', { name: 'Draft text' })).toBeFocused();
+  await checkControlContrast(page.getByRole('textbox', { name: 'Draft text' }), 'textarea');
   await checkLayout(page, 'draft-editor');
   await page.keyboard.press('Control+A');
   await page.keyboard.type('Edited and saved draft.');
@@ -578,7 +581,14 @@ test('announces and exposes conversation loading failures with a keyboard retry'
 
 test('measures rendered control-border and focus-indicator contrast', async ({ page }) => {
   await page.goto('/demo');
-  const measurements = await page.evaluate(() => {
+  const editor = page.getByRole('textbox', { name: 'Edit the fictional draft' });
+  await tabTo(page, editor);
+  await checkControlContrast(editor, 'input, textarea, select, button');
+});
+
+async function checkControlContrast(focused: Locator, boundarySelector: string) {
+  await expect(focused).toBeFocused();
+  const measurements = await focused.evaluate((target, selector) => {
     const canvas = document.createElement('canvas');
     const canvasContext = canvas.getContext('2d', { willReadFrequently: true });
     if (!canvasContext) throw new Error('Canvas color conversion is unavailable');
@@ -614,7 +624,7 @@ test('measures rendered control-border and focus-indicator contrast', async ({ p
       return (values[0] + 0.05) / (values[1] + 0.05);
     }
 
-    const borders = [...document.querySelectorAll('input, textarea, select, button')]
+    const borders = [...document.querySelectorAll(selector)]
       .filter((element) => {
         const style = getComputedStyle(element);
         return (
@@ -632,32 +642,31 @@ test('measures rendered control-border and focus-indicator contrast', async ({ p
           foreground: style.borderTopColor,
           background: bg,
           ratio: ratio(style.borderTopColor, bg),
+          exteriorRatio: ratio(style.borderTopColor, background(element.parentElement!)),
         };
       });
 
-    const textarea = document.querySelector('textarea');
-    if (!textarea) throw new Error('Demo textarea was not rendered');
-    textarea.focus();
-    const focusStyle = getComputedStyle(textarea);
+    const focusStyle = getComputedStyle(target);
+    const adjacent = background(target.parentElement!);
     const focus = {
       foreground: focusStyle.outlineColor,
-      background: background(textarea),
-      ratio: ratio(focusStyle.outlineColor, background(textarea)),
+      background: adjacent,
+      ratio: ratio(focusStyle.outlineColor, adjacent),
       width: focusStyle.outlineWidth,
       style: focusStyle.outlineStyle,
     };
     return { borders, focus };
-  });
+  }, boundarySelector);
 
   expect(measurements.borders.length).toBeGreaterThan(0);
   console.info(
-    `Rendered boundary contrast minimum: ${Math.min(...measurements.borders.map((item) => item.ratio).filter(Number.isFinite)).toFixed(2)}:1; focused textarea outline: ${measurements.focus.ratio.toFixed(2)}:1 (${measurements.focus.width}).`,
+    `Boundary minima for ${boundarySelector}: inside ${Math.min(...measurements.borders.map((item) => item.ratio)).toFixed(2)}:1, outside ${Math.min(...measurements.borders.map((item) => item.exteriorRatio)).toFixed(2)}:1; focus outline: ${measurements.focus.ratio.toFixed(2)}:1 (${measurements.focus.width}).`,
   );
   expect(
-    measurements.borders.every((item) => item.ratio >= 3),
+    measurements.borders.every((item) => item.ratio >= 3 && item.exteriorRatio >= 3),
     JSON.stringify(measurements.borders),
   ).toBe(true);
   expect(measurements.focus.style).not.toBe('none');
   expect(parseFloat(measurements.focus.width)).toBeGreaterThanOrEqual(2);
   expect(measurements.focus.ratio, JSON.stringify(measurements.focus)).toBeGreaterThanOrEqual(3);
-});
+}

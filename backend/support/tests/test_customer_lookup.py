@@ -11,6 +11,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from accounts.roles import SUPPORT_AGENT_GROUP, SUPPORT_MANAGER_GROUP
+from support.connectors import OrderBinding, TransientReadError
 from support.customer_lookup import (
     OrderRecord,
     OrderSourceUnavailable,
@@ -257,6 +258,59 @@ def test_prior_staff_session_cannot_be_reused_after_role_removal(
     assert lookup_customer(request) is None
     assert lookup_order(request, order.reference, source=source) is None
     source.lookup.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        "valid",
+        "malformed",
+        "wrong_owner",
+        "wrong_reference",
+        "revoked",
+        "retry_revoked",
+        "unbound",
+    ],
+)
+def test_configured_connector_uses_verified_grant(
+    result, client, rf, account, order, settings, monkeypatch
+):
+    user, link = account
+    request = _request(rf, _session(client, rf, user))
+    transport = Mock()
+    settings.SUPPORT_ORDER_CONNECTORS = {"default": OrderBinding("default", transport)}
+    monkeypatch.setenv("SUPPORT_ORDER_TOKEN_DEFAULT", "synthetic-token")
+    record = OrderRecord(
+        order.customer_id, order.reference, order.status, order.status_as_of
+    )
+
+    def read(**kwargs):
+        if result == "malformed":
+            return {"status": "invalid"}
+        if result == "wrong_owner":
+            return replace(record, customer_id=order.pk)
+        if result == "wrong_reference":
+            return replace(record, reference="Another-order")
+        if result in ("revoked", "retry_revoked"):
+            CustomerAccountLink.objects.filter(pk=link.pk).update(is_active=False)
+            if result == "retry_revoked":
+                raise TransientReadError()
+        if result == "unbound":
+            settings.SUPPORT_ORDER_CONNECTORS.clear()
+        return record
+
+    transport.lookup.side_effect = read
+    facts = lookup_order(request, order.reference)
+    if result == "valid":
+        assert facts.reference == order.reference and facts.status == order.status
+    else:
+        assert facts is None
+    transport.lookup.assert_called_once_with(
+        customer_id=order.customer_id,
+        reference=order.reference,
+        token="synthetic-token",
+        timeout=3.0,
+    )
 
 
 def test_database_constraints_enforce_link_and_order_bounds(

@@ -26,15 +26,15 @@ The TASK-024 keyboard workflow now measures focus outlines against the surroundi
 
 The TASK-024 production-build Chromium suite now scans three additional draft review states using synthetic messages. The unsaved draft with the pointer over Save produced 55 text contrast samples, the saved confirmation produced 55, and the rejected confirmation produced 52. In each scan the minimum text ratio was 4.70:1, with zero incomplete contrast nodes and zero axe violations. All ten browser tests passed. These measurements cover the rendered text in those states. Interactive screen-reader verification and the remaining control/focus contrast checks are open.
 
-Deployment and the hosted demo (TASK-032–033), business integrations including the shared framework (TASK-054–059), and Stripe sandbox verification (TASK-061) are deferred by project decision. The production audit and customer pilot (TASK-064–065) await deployment. The connector and hosted checks for TASK-063 remain open. Shipment tracking (TASK-073) remains conditional on a customer requirement.
+Local integration work has resumed with TASK-054 using fake providers. Deployment and the hosted demo (TASK-032–033) and Stripe sandbox verification (TASK-061) remain deferred. The production audit and customer pilot (TASK-064–065) await deployment. The connector and hosted checks for TASK-063 remain open. Shipment tracking (TASK-073) remains conditional on a customer requirement.
 
 The next local verification is accessibility (TASK-024). Human adjudication of the 38 AI evaluation cases (TASK-025) can proceed independently.
 
 | Category | Tasks |
 | --- | --- |
 | Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-034 through TASK-053, TASK-060, TASK-062, and TASK-066 through TASK-072 |
-| In progress | None |
-| Not started | TASK-054 through TASK-059, TASK-064 through TASK-065, and TASK-073 |
+| In progress | TASK-054 |
+| Not started | TASK-055 through TASK-059, TASK-064 through TASK-065, and TASK-073 |
 | Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, TASK-061, and TASK-063 |
 | Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary) |
 

@@ -15,6 +15,7 @@ from django.utils import timezone
 
 from accounts.roles import support_role
 
+from .connectors import ConnectorUnavailable, WorkspaceOrderSource
 from .models import (
     ORDER_REFERENCE_MAX_LENGTH,
     ORDER_REFERENCE_PATTERN,
@@ -140,7 +141,18 @@ def lookup_order(
             return None
         customer_id = link[2]
         if source is None:
-            source = PostgresOrderSource()
+
+            def still_authorized():
+                return (
+                    _granted_links(request)
+                    .filter(pk=link[0], user_id=link[1], customer_id=customer_id)
+                    .exists()
+                )
+
+            source = (
+                WorkspaceOrderSource.configured(still_authorized)
+                or PostgresOrderSource()
+            )
         record = source.lookup(customer_id=customer_id, reference=reference)
         if (
             not isinstance(record, OrderRecord)
@@ -156,6 +168,6 @@ def lookup_order(
         )
         if current_link != link:
             return None
-    except (DatabaseError, OrderSourceUnavailable):
+    except (DatabaseError, OrderSourceUnavailable, ConnectorUnavailable):
         return None
     return OrderFacts(reference, OrderStatus(record.status), record.status_as_of)

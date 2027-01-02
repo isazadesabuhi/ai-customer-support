@@ -3,7 +3,7 @@
 | Item | Value |
 | --- | --- |
 | Phase | Phase 10 — Business Integrations |
-| Status | Not Started |
+| Status | In Progress |
 | Dependencies | [TASK-038](TASK-038.md), [TASK-041](TASK-041.md), [TASK-043](TASK-043.md), [TASK-044](TASK-044.md) |
 | Related documents | [Commercial delivery plan](commercial-delivery-plan.md), [workspace isolation](../architecture/workspaces.md), [API contracts](../api/endpoints.md) |
 

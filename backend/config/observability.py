@@ -36,6 +36,7 @@ SAFE_FIELDS = frozenset(
         "token_usage_reported",
         "quota_type",
         "outcome",
+        "workspace",
     }
 )
 SAFE_EVENT_PATTERN = re.compile(r"^[a-z0-9_.-]{1,80}$")

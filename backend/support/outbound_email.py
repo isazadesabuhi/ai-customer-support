@@ -1,11 +1,11 @@
 from datetime import timedelta
-from os import getenv
 from uuid import UUID, uuid4
 
 import httpx
 from django.utils import timezone
 
 from config.workspace import workspace_atomic
+from support.connectors import credential
 
 from .automation_rules import (
     approval_allows_send,
@@ -257,7 +257,7 @@ def _block_by_approval(delivery_id, policy):
 
 
 def process_next_email(*, client=None):
-    token = getenv("POSTMARK_SERVER_TOKEN", "").strip()
+    token = credential("POSTMARK_SERVER_TOKEN")
     if not token:
         return False
     delivery, recovered = _claim(timezone.now())

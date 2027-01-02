@@ -95,6 +95,7 @@ export function PublicDemo() {
   const canReview = !dirty && draft.text.trim().length > 0 && draft.review === 'pending';
 
   function chooseScenario(scenario: DemoScenario) {
+    if (scenario.id === selectedId) return;
     setSelectedId(scenario.id);
     setDraft(initialDraft(scenario));
     setNotice('');

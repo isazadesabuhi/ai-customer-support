@@ -2,8 +2,8 @@
 
 ## Overview
 
-- Overall progress is 58 of 73 tasks completed.
-- Latest completed commercial task is TASK-062 in Phase 11. Phase 10 integration work remains open.
+- Overall progress is 59 of 73 tasks completed.
+- Phase 10 has a verified integration framework. Provider-specific integrations remain open.
 - Latest completed portfolio task is TASK-034 — Portfolio documentation.
 
 ## Task activity
@@ -32,8 +32,8 @@ The next local verification is accessibility (TASK-024). Human adjudication of t
 
 | Category | Tasks |
 | --- | --- |
-| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-034 through TASK-053, TASK-060, TASK-062, and TASK-066 through TASK-072 |
-| In progress | TASK-054 |
+| Completed | TASK-001 through TASK-023, TASK-026 through TASK-031, TASK-034 through TASK-054, TASK-060, TASK-062, and TASK-066 through TASK-072 |
+| In progress | None |
 | Not started | TASK-055 through TASK-059, TASK-064 through TASK-065, and TASK-073 |
 | Partially completed | TASK-024, TASK-025, TASK-032, TASK-033, TASK-061, and TASK-063 |
 | Blocked | TASK-032 real deployment and TASK-033 public reachability (no authorized host, domain, credentials, or cost boundary) |
@@ -41,6 +41,10 @@ The next local verification is accessibility (TASK-024). Human adjudication of t
 The [commercial delivery plan](commercial-delivery-plan.md) covers customer communication, the embeddable chatbot, business integrations, and commercial launch.
 
 TASK-066 through TASK-071 add multilingual replies, summaries, customer profiles, knowledge-base management, PDF and DOCX ingestion, and semantic draft retrieval. TASK-072 covers customer satisfaction feedback and TASK-073 covers conditional carrier tracking. The commercial delivery plan documents the associated release gates.
+
+## TASK-054 — Workspace order connectors
+
+The verified Django-session order lookup can select a workspace-specific adapter. The local PostgreSQL source remains the default. Tests exercise overlapping lookup references, wrong owners, malformed results, binding removal, credential scope, health, bounded retries and audit field redaction. An independent reviewer identified a missing first-dispatch authorization check. The fix and zero-call regression were re-reviewed successfully. Eight connector unit tests passed. The full Windows database-free suite passed 906 tests and skipped one POSIX-only file test. Ruff lint and formatting passed. The [CI run](https://github.com/isazadesabuhi/ai-customer-support/actions/runs/53319360247) passed all jobs, including 623 PostgreSQL tests covering the normal lookup, email and workspace boundaries. No external connector service was contacted.
 
 ## TASK-063 — Workspace privacy controls
 

@@ -73,6 +73,8 @@ def operation_result(op):
             "provider_and_delivered_copies",
             "mixed_or_unattributed_content",
         ]
+        if op.action == "customer_erasure":
+            result["requires_review"].append("external_order_connector_records")
     return result
 
 
@@ -159,6 +161,7 @@ def export_customer(actor, customer_id, case_id):
             "credentials",
             "shared_documents",
             "external_copies",
+            "external_order_connector_records",
         ],
         "data": data,
     }

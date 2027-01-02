@@ -21,6 +21,17 @@ The database transaction covers scope verification, erasure, audit and recovery 
 
 Customer erasure removes owned conversations, messages, drafts, orders, feedback, links, sessions and related jobs. It retains de-linked usage counts and prevents an old inbound email from recreating the message on webhook replay. The replay guard stores a fingerprint of mailbox and upstream event ID, scoped to this database. Keep it while upstream retries remain possible. Deleting a document removes its stored source, passages and embeddings. Review previously generated text and already delivered copies separately. A `local_completed` outcome covers the database scope. The original account, expired session metadata, other people's shared material, existing deliveries, logs and external processor records may require further disposition.
 
+## External order connector inventory
+
+| Item | Location and disposition |
+| --- | --- |
+| Binding and credentials | The workspace alias and adapter live in server settings. The credential lives in the backend process environment. These are workspace configuration and survive individual customer erasure. |
+| Lookup requests | An authorized call sends the verified customer UUID and exact order reference to the configured provider. A transient failure permits one repeat. The framework has no persistent retry queue or request cache. |
+| Results and operational events | The connector returns order facts in memory. It creates no local order row. Connector events contain the workspace alias, operation, outcome and attempt. They contain no order reference, customer UUID, token or response body. Apply the operator's log retention policy to these events. |
+| Export and erasure | The export includes local order rows. The manifest lists `external_order_connector_records` among omissions. Customer erasure deletes the local customer link and prevents subsequent authorized reads through the old session. The same category appears in the customer erasure review list, including when a former binding has been removed. |
+
+For each applicable case, use the workspace's provider history to identify external order records, access logs and retention obligations. Record the processor's action or applicable exception in the restricted case system. A completed local erasure does not establish a provider's disposition. Review any adapter-specific storage when enabling a new provider.
+
 ## Operator policy and retention
 
 From `backend/`, run `python manage.py workspace_privacy configure --version 1 --owner CASE-OWNER` with the approved settings. Each subsequent change must use the next version. Supply the entire policy on every revision. Omitted durations disable the corresponding expiry rule. Use repeatable `--except-customer UUID` and `--except-document UUID` arguments for holds. Policy revisions record the owner, time, durations and exception counts. Keep the approved exception list in the restricted case system.

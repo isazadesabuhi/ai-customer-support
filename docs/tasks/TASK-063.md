@@ -33,7 +33,7 @@ The staff interface must support export, erasure preview, confirmed erasure, and
 
 ## Dependency and release boundaries
 
-The existing application can implement and test the workspace-local controls now. [TASK-054](TASK-054.md) is still Not Started. Once its framework exists, inspect its actual bindings, stored identifiers, retries and audit records, add them to the inventory and verify their disposition using a fake connector. Keep this dependency visible if local controls ship first. A local deletion cannot attest to deletion by an external service. A dashboard UI is optional.
+The [TASK-054](TASK-054.md) framework is complete. Its bindings, transient reads, retry behavior, audit events and external copies are covered in the [connector inventory](../architecture/workspace-privacy.md#external-order-connector-inventory). Review new provider-specific storage when an adapter is introduced. A dashboard UI is optional.
 
 Before any real-data pilot, obtain client-specific review of export fields, retention periods, exceptions, external processors, backup expiry and restore procedures. Record approval and outstanding actions outside source control where sensitive. Synthetic test values do not set a customer's policy. The production security review and pilot remain TASK-064 and TASK-065.
 
@@ -48,4 +48,4 @@ Before any real-data pilot, obtain client-specific review of export fields, rete
 
 The [operator guide](../architecture/workspace-privacy.md) describes the versioned policy, disabled-by-default retention, staff export and erasure APIs, audit records, exceptions, and signed restore receipts. The workspace implementation includes all five local control areas above. Restore rehearsal and independent review evidence are in the [tracker](progress.md#task-063--workspace-privacy-controls).
 
-The integration inventory and verification remain open until TASK-054 supplies actual connector bindings and records. Client-specific policy approval, processor disposition, hosted backup expiry and recovery procedures remain gates before real data. Local erasure returns explicit follow-up categories for these responsibilities.
+The fake-connector PostgreSQL regression exercises a retried read, export with the binding removed, local erasure and denial of the previous customer session after rebinding. Client-specific policy approval, processor disposition, hosted backup expiry and recovery procedures remain gates before real data. Local erasure returns explicit follow-up categories for these responsibilities.

@@ -316,7 +316,19 @@ async function checkLayout(page: Page, state: string) {
     width: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
   }));
   expect(layout.width, state).toBeLessThanOrEqual(layout.viewport);
-  await page.screenshot({ path: test.info().outputPath(state + '.png') });
+  const path = test.info().outputPath(state + '.png');
+  if (page.viewportSize() === null) {
+    // Capture the native Chromium viewport without clipping in CSS pixels at browser zoom.
+    const session = await page.context().newCDPSession(page);
+    try {
+      const { data } = await session.send('Page.captureScreenshot', { format: 'png' });
+      await writeFile(path, Buffer.from(data, 'base64'));
+    } finally {
+      await session.detach();
+    }
+  } else {
+    await page.screenshot({ path });
+  }
 }
 
 async function keyboardWorkflow(page: Page) {

@@ -177,6 +177,7 @@ class Command(BaseCommand):
             return f"Reconciled {len(bundle['records'])} erasures through {bundle['through']}."
 
     def retention(self, policy, options):
+        started_at = timezone.now()
         apply = options["action"] == "apply-retention"
         actor = options.get("actor", "").strip()
         if apply and not 1 <= len(actor) <= 80:
@@ -248,6 +249,7 @@ class Command(BaseCommand):
             op = m.PrivacyOperation.objects.create(
                 operator_ref=actor,
                 action="retention",
+                created_at=started_at,
                 status="completed",
                 policy_version=policy.version,
                 counts={

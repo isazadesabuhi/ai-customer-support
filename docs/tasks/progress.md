@@ -396,6 +396,8 @@ The first hosted run exposed the incorrect setup-python SHA; the next run expose
 
 ## TASK-032 — Deployment preparation
 
+2027-01-02. The API image previously enabled Gunicorn's default combined access format, which includes the raw request line, referrer and user agent separately from Django's structured log. The image now records only status and elapsed microseconds in this stream. A regression test parses the Docker image command and renders its format with just those two fields. All 11 observability tests and Ruff lint passed locally. The container and external proxy were not deployed for this change. Hosted log verification remains open.
+
 Verified 2026-11-30. TASK-032 is **Partially Completed**. Added non-root API/worker and Next.js production images using immutable base-image digests, an external-PostgreSQL Compose example, a release-only migration/role-provisioning/static-collection operation, and deployment documentation. The API image liveness check is a local TCP probe; the Compose API health check verifies PostgreSQL readiness. The frontend image health check returns a successful local page response. No hosting provider, domain, deployment credentials, deployment cost boundary, production database, or public URL is configured, so deployment, TLS, browser session/CSRF, data durability and restore, worker execution/recovery, quota behavior, and rollback remain unverified. No paid provider calls or external resources were used.
 
 | Check | Command or procedure | Result |

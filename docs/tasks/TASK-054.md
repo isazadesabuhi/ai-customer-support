@@ -3,7 +3,7 @@
 | Item | Value |
 | --- | --- |
 | Phase | Phase 10 — Business Integrations |
-| Status | Not Started |
+| Status | Completed |
 | Dependencies | [TASK-038](TASK-038.md), [TASK-041](TASK-041.md), [TASK-043](TASK-043.md), [TASK-044](TASK-044.md) |
 | Related documents | [Commercial delivery plan](commercial-delivery-plan.md), [workspace isolation](../architecture/workspaces.md), [API contracts](../api/endpoints.md) |
 
@@ -43,3 +43,5 @@ Run from `backend/` with the project environment and synthetic data.
 3. Run `python -m pytest -m postgres --ds=config.postgres_test_settings support/tests/test_customer_lookup.py support/tests/test_inbound_email.py support/tests/test_outbound_email.py support/tests/test_workspace_isolation.py`. Verify duplicate inbound events, ambiguous outbound results, concurrent claims and late authorization changes against existing expectations.
 4. Run `python -m ruff check .` and `python -m ruff format --check .`. Document how to implement a scoped adapter, supply a credential reference, interpret health and assign retry ownership.
 5. Record actual verification results and independent review findings in the [progress tracker](progress.md) before marking implementation complete.
+
+The [verification record](progress.md#task-054--workspace-order-connectors) covers the fake adapter, authorization and CI gates. The [adapter guide](../architecture/authentication.md#configure-a-workspace-order-adapter) describes workspace configuration, health and retry ownership.

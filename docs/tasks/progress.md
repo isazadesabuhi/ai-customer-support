@@ -8,6 +8,10 @@
 
 ## Task activity
 
+### TASK-001 frontend dependency audit, 2027-01-02
+
+The TASK-063 pull request exposed a failing frontend dependency audit. Updating the npm lockfile to compatible transitive versions resolved the reported advisories. A fresh registry check during `npm audit fix --package-lock-only --ignore-scripts` reported zero vulnerabilities. The local command used Node 25.2.1 and npm 11.6.4. The repository's frontend CI job performs the clean install, tests and build on Node 24.
+
 ### TASK-024 native zoom verification, 2027-01-02
 
 On Windows, the production-build keyboard workflow reproduced blank editor and approval screenshots at native 200% Chromium zoom. Capturing the native viewport through the Chromium DevTools Protocol produced readable images at the same zoom and scroll positions. The test verifies a device pixel ratio of 2 and a viewport width of at most 640 CSS pixels in a 1280-pixel-wide window. It checks for horizontal overflow at each capture.

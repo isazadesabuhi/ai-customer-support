@@ -190,7 +190,7 @@ Accept: application/json
 
 ## List messages
 
-`GET /api/conversations/{id}/messages/` returns 200 with paginated messages for the authorized parent conversation. It accepts `page` and `page_size`, with no request body. Messages are ordered by `created_at`, then `id`, both ascending. The stored sender values are `customer`, `agent`, and `system`. Each message contains only `id`, `sender`, `content`, and `created_at`. A malformed or unknown parent UUID receives 404.
+`GET /api/conversations/{id}/messages/` returns 200 with paginated messages for the authorized parent conversation. It accepts `page` and `page_size`, with no request body. Messages are ordered by `created_at`, then `id`, both ascending. The stored sender values are `customer`, `agent`, and `system`. Each message includes `id`, `sender`, `content`, and `created_at`. For callers with analysis-result permissions, a customer message with job history also includes `analysis_job_id` for its latest attempt. The UI reads that job to resume status or display its saved result. A malformed or unknown parent UUID receives 404.
 
 ```http
 GET /api/conversations/27a8754e-3156-46c9-b205-21e18fe8a42a/messages/?page_size=2 HTTP/1.1

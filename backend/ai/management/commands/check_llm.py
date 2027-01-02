@@ -16,7 +16,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--live",
             action="store_true",
-            help="Send one short OpenAI request without retries.",
+            help="Send one short provider request without retries.",
         )
 
     def handle(self, *args, live, **options):

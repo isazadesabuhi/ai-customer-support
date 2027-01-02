@@ -5,6 +5,11 @@ from .errors import LLMConfigurationError
 from .schemas import MAX_OUTPUT_TOKENS, MIN_OUTPUT_TOKENS, valid_model
 
 OPENAI_PROVIDER = "openai"
+DEEPSEEK_PROVIDER = "deepseek"
+PROVIDER_URLS = {
+    OPENAI_PROVIDER: "https://api.openai.com/v1",
+    DEEPSEEK_PROVIDER: "https://api.deepseek.com",
+}
 DEFAULT_TIMEOUT = 30.0
 DEFAULT_RETRIES = 2
 DEFAULT_OUTPUT_TOKENS = 500
@@ -20,18 +25,20 @@ class LLMConfig:
     max_output_tokens: int = DEFAULT_OUTPUT_TOKENS
 
     def __post_init__(self):
-        if self.provider != OPENAI_PROVIDER:
-            raise LLMConfigurationError("LLM_PROVIDER must be openai.")
+        if self.provider not in PROVIDER_URLS:
+            raise LLMConfigurationError("LLM_PROVIDER must be openai or deepseek.")
         if (
             not isinstance(self.api_key, str)
             or not self.api_key
             or any(not 33 <= ord(character) <= 126 for character in self.api_key)
         ):
             raise LLMConfigurationError(
-                "Set OPENAI_API_KEY to a nonempty API key without whitespace."
+                f"Set {self.provider.upper()}_API_KEY to a nonempty API key without whitespace."
             )
         if not valid_model(self.model) or self.model == self.api_key:
-            raise LLMConfigurationError("Set OPENAI_MODEL to a valid model identifier.")
+            raise LLMConfigurationError(
+                f"Set {self.provider.upper()}_MODEL to a valid model identifier."
+            )
         if (
             type(self.timeout_seconds) not in (float, int)
             or not 0 < self.timeout_seconds <= 120
@@ -52,12 +59,19 @@ class LLMConfig:
             )
 
     @classmethod
-    def from_environment(cls) -> "LLMConfig":
+    def from_environment(cls, *, provider: str | None = None) -> "LLMConfig":
         max_retries, max_output_tokens = output_budget_configuration()
+        provider = (
+            provider
+            if provider is not None
+            else os.getenv("LLM_PROVIDER", OPENAI_PROVIDER)
+        )
+        if provider not in PROVIDER_URLS:
+            raise LLMConfigurationError("LLM_PROVIDER must be openai or deepseek.")
         return cls(
-            provider=os.getenv("LLM_PROVIDER", OPENAI_PROVIDER),
-            model=os.getenv("OPENAI_MODEL", ""),
-            api_key=os.getenv("OPENAI_API_KEY", ""),
+            provider=provider,
+            model=os.getenv(f"{provider.upper()}_MODEL", ""),
+            api_key=os.getenv(f"{provider.upper()}_API_KEY", ""),
             timeout_seconds=_number("LLM_TIMEOUT_SECONDS", DEFAULT_TIMEOUT, float),
             max_retries=max_retries,
             max_output_tokens=max_output_tokens,

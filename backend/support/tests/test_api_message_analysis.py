@@ -960,3 +960,37 @@ def test_invalid_worker_language_fails_before_claim(message, agent_user, monkeyp
     with pytest.raises(CommandError, match="AI_DRAFT_DEFAULT_LANGUAGE"):
         call_command("run_analysis_worker", once=True)
     assert client.get(queued["Location"]).json()["status"] == "queued"
+
+
+def test_message_list_restores_latest_analysis_only_for_result_readers(
+    agent_client, message, django_user_model, support_groups
+):
+    now = timezone.now()
+    AnalysisJob.objects.create(
+        message=message,
+        conversation=message.conversation,
+        status=AnalysisJobStatus.FAILED,
+        started_at=now,
+        finished_at=now,
+        error_code="timeout",
+    )
+    latest = AnalysisJob.objects.create(
+        message=message, conversation=message.conversation
+    )
+    url = reverse("support:conversation-messages", args=[message.conversation_id])
+    assert agent_client.get(url).json()["results"][0]["analysis_job_id"] == str(
+        latest.pk
+    )
+    reader = django_user_model.objects.create_user(username="message-reader")
+    group = support_groups[SUPPORT_AGENT_GROUP]
+    reader.groups.add(group)
+    group.permissions.set(
+        Permission.objects.filter(
+            content_type__app_label="support",
+            codename__in=["view_conversation", "view_message"],
+        )
+    )
+    agent_client.force_authenticate(user=reader)
+    response = agent_client.get(url)
+    assert response.status_code == 200
+    assert "analysis_job_id" not in response.json()["results"][0]

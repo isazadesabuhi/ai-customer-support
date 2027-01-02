@@ -37,6 +37,7 @@ export type ConversationMessage = {
   sender: 'customer' | 'agent' | 'system';
   content: string;
   created_at: string;
+  analysis_job_id?: string;
   automatic_analysis?: AutomaticAnalysis;
 };
 
@@ -166,6 +167,11 @@ function validateMessage(value: unknown): ConversationMessage {
   ) {
     throw invalidResponse();
   }
+  if (
+    value.analysis_job_id !== undefined &&
+    (value.sender !== 'customer' || !isUuid(value.analysis_job_id))
+  )
+    throw invalidResponse();
   let automaticAnalysis: AutomaticAnalysis | undefined;
   if (value.automatic_analysis !== undefined) {
     const meta = value.automatic_analysis;
@@ -184,6 +190,7 @@ function validateMessage(value: unknown): ConversationMessage {
     sender: value.sender,
     content: value.content,
     created_at: value.created_at,
+    ...(value.analysis_job_id !== undefined && { analysis_job_id: value.analysis_job_id }),
     ...(automaticAnalysis && { automatic_analysis: automaticAnalysis }),
   };
 }

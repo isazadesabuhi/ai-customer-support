@@ -1,13 +1,13 @@
 # LLM integration
 
-The `ai` package provides a synchronous text client for backend AI services. The official OpenAI SDK sends JSON requests to `/v1/responses` and parses the provider's response. The adapter accepts project-owned types and returns project-owned types. Django discovers `check_llm` through the app registry. The application creates a client only when a caller explicitly requests one.
+The `ai` package provides a synchronous text client for backend AI services. The official OpenAI SDK calls the selected provider's Responses API at a fixed OpenAI or DeepSeek endpoint. Configuration, normalized results and attempt metering identify the selected provider. The adapter accepts project-owned types and returns project-owned types. Django discovers `check_llm` through the app registry. The application creates a client only when a caller explicitly requests one.
 
 ```mermaid
 flowchart LR
     Service["Customer message classifier"] --> Client["LLMClient protocol"]
     Analyzer["Sentiment and urgency analyzer"] --> Client
-    Client --> Adapter["OpenAI adapter"]
-    Adapter -->|"Responses API via official SDK"| API["OpenAI"]
+    Client --> Adapter["Responses API adapter"]
+    Adapter -->|"Responses API via official SDK"| API["OpenAI or DeepSeek"]
     API --> Adapter
     Adapter --> Result["LLMResponse, usage, or LLMError"]
     Result --> Service
@@ -32,7 +32,7 @@ response = client.generate(
 )
 ```
 
-`LLMClient.generate()` takes a nonempty sequence of immutable `LLMMessage` values. Each role is `system`, `developer`, `user`, or `assistant`. Each content value must be a nonblank string. The adapter preserves content and roles so a caller can keep untrusted text in a `user` message. The request supplies no tools and asks OpenAI to disable response storage with `store=False`. See the provider documentation for data handling and retention policies. [Responses API reference](https://developers.openai.com/api/reference/resources/responses/methods/create) · [OpenAI API data controls](https://developers.openai.com/api/docs/guides/your-data)
+`LLMClient.generate()` takes a nonempty sequence of immutable `LLMMessage` values. Each role is `system`, `developer`, `user`, or `assistant`. Each content value must be a nonblank string. The adapter preserves message content and keeps customer text in the user role. For DeepSeek it sends developer instructions in the system role and sets reasoning effort to none for the bounded text workflows. See the [DeepSeek Responses API compatibility guide](https://api-docs.deepseek.com/guides/responses_api/). The request supplies no tools and asks OpenAI to disable response storage with `store=False`. See the provider documentation for data handling and retention policies. [Responses API reference](https://developers.openai.com/api/reference/resources/responses/methods/create) · [OpenAI API data controls](https://developers.openai.com/api/docs/guides/your-data)
 
 An explicit model override replaces the configured model for one request. The configured output-token value is both the default and the ceiling for overrides. The project accepts limits from 16 through 4096. The OpenAI adapter requires `temperature=None` for every model and leaves sampling at the model's defaults. This compatibility policy keeps requests usable across model families. Model-specific settings can be introduced when a caller needs them and the selected model documents support.
 

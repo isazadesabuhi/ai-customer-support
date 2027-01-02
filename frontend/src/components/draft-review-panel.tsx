@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { AuthenticationError, getCurrentUser } from '@/lib/auth-api';
 import {
   DraftApiError,
@@ -20,7 +20,7 @@ type Props = {
   messageOrdinal?: number;
   permissions: string[];
   onSessionExpired: () => void;
-  refreshToken?: number;
+  availableDraftId?: string;
   hideWhenEmpty?: boolean;
   email?: boolean;
 };
@@ -37,7 +37,7 @@ export function DraftReviewPanel({
   messageOrdinal,
   permissions,
   onSessionExpired,
-  refreshToken = 0,
+  availableDraftId,
   hideWhenEmpty = false,
   email = false,
 }: Props) {
@@ -89,13 +89,17 @@ export function DraftReviewPanel({
     }
   }, [conversationId, messageId, onSessionExpired]);
 
+  const alreadyShowing = useEffectEvent(
+    (id: string) => draft?.id === id && draft.message_id === messageId,
+  );
   useEffect(() => {
+    if (availableDraftId && alreadyShowing(availableDraftId)) return;
     const timer = setTimeout(() => void load(), 0);
     return () => {
       clearTimeout(timer);
       loadVersion.current += 1;
     };
-  }, [load, refreshToken, reload]);
+  }, [load, availableDraftId, reload]);
 
   async function mutate(action: () => Promise<SupportDraft>, success: string) {
     if (busy) return;

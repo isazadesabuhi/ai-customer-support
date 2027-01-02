@@ -40,7 +40,7 @@ class OpenAIEmbeddingClient:
 
 @contextmanager
 def get_embedding_client():
-    config = LLMConfig.from_environment()
+    config = LLMConfig.from_environment(provider="openai")
     try:
         sdk = OpenAI(
             api_key=config.api_key,

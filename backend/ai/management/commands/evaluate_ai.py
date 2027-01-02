@@ -6,7 +6,7 @@ import os
 from django.core.management.base import BaseCommand, CommandError
 
 from ai.client import get_llm_client
-from ai.configuration import LLMConfig
+from ai.configuration import PROVIDER_URLS, LLMConfig
 from ai.errors import LLMConfigurationError
 from ai.evaluation.dataset import DATASET_VERSION, TASKS, load_evaluation_dataset
 from ai.evaluation.runner import run_evaluation
@@ -40,12 +40,14 @@ class Command(BaseCommand):
             raise CommandError("The local evaluation dataset is invalid.") from error
 
         provider = os.getenv("LLM_PROVIDER", "openai")
-        model = os.getenv("OPENAI_MODEL", "")
+        supported = provider in PROVIDER_URLS
+        model = os.getenv(f"{provider.upper()}_MODEL", "") if supported else ""
         local_configuration = {
             "provider": provider,
-            "provider_supported": provider == "openai",
+            "provider_supported": supported,
             "model_configured": bool(valid_model(model)),
-            "credentials_present": bool(os.getenv("OPENAI_API_KEY")),
+            "credentials_present": supported
+            and bool(os.getenv(f"{provider.upper()}_API_KEY")),
             "live_request_sent": False,
         }
 

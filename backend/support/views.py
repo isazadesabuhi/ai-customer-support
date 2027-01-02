@@ -3,7 +3,7 @@ from datetime import timedelta
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import DatabaseError
-from django.db.models import Q
+from django.db.models import OuterRef, Q, Subquery
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -678,7 +678,15 @@ class ConversationMessagesView(SupportListCreateView):
         return parent
 
     def get_queryset(self):
-        return self.conversation.messages.select_related("channel_event")
+        messages = self.conversation.messages.select_related("channel_event")
+        if self.request.user.has_perms(VIEW_ANALYSIS_RESULT_PERMISSIONS):
+            latest = AnalysisJob.objects.filter(
+                message_id=OuterRef("pk"), conversation_id=self.conversation.pk
+            ).order_by("-created_at", "-id")
+            messages = messages.annotate(
+                analysis_job_id=Subquery(latest.values("pk")[:1])
+            )
+        return messages
 
     def get_serializer_context(self):
         return {**super().get_serializer_context(), "conversation": self.conversation}

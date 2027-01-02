@@ -17,7 +17,8 @@ type Props = {
   messageId: string;
   messageOrdinal?: number;
   onSessionExpired: () => void;
-  onAnalysisReady?: () => void;
+  savedJobId?: string;
+  onAnalysisReady?: (messageId: string, draftId: string) => void;
   automatic?: AutomaticAnalysis;
 };
 type Phase =
@@ -88,12 +89,14 @@ export function AiAnalysisPanel({
   messageOrdinal,
   onSessionExpired,
   onAnalysisReady,
+  savedJobId,
   automatic,
 }: Props) {
   const automaticJobId = automatic && 'job_id' in automatic ? automatic.job_id : undefined;
   const skipReason = automatic && 'reason' in automatic ? automatic.reason : undefined;
-  const [phase, setPhase] = useState<Phase>(automaticJobId ? 'polling' : 'idle');
-  const [followingAutomatic, setFollowingAutomatic] = useState(Boolean(automaticJobId));
+  const initialJobId = savedJobId ?? automaticJobId;
+  const [phase, setPhase] = useState<Phase>(initialJobId ? 'polling' : 'idle');
+  const [followingInitial, setFollowingInitial] = useState(Boolean(initialJobId));
   const [job, setJob] = useState<AnalysisJob | null>(null);
   const [existing, setExisting] = useState<AnalysisLabels | null>(null);
   const [error, setError] = useState('');
@@ -102,13 +105,18 @@ export function AiAnalysisPanel({
   const requestLock = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const submissionController = useRef<AbortController | null>(null);
-  const pollingJobId = job?.id ?? (followingAutomatic ? automaticJobId : undefined);
+  const pollingJobId = job?.id ?? (followingInitial ? initialJobId : undefined);
   const canRetryJob =
     phase === 'failed' &&
-    (followingAutomatic ||
-      ['provider_unavailable', 'timeout', 'worker_timeout', 'internal'].includes(
-        job?.error_code ?? '',
-      ));
+    ((followingInitial && initialJobId === automaticJobId && Boolean(automaticJobId)) ||
+      [
+        'provider_unavailable',
+        'timeout',
+        'worker_timeout',
+        'internal',
+        'configuration',
+        'invalid_output',
+      ].includes(job?.error_code ?? ''));
 
   useEffect(() => {
     return () => {
@@ -123,11 +131,16 @@ export function AiAnalysisPanel({
     const controller = new AbortController();
     let active = true;
     let attempts = 0;
+    let lastStatus: AnalysisJob['status'] | undefined;
     let timer: ReturnType<typeof setTimeout>;
     const poll = async () => {
       if (!active) return;
       if (attempts >= MAX_POLLS) {
-        setError('Analysis is still processing. Retry checking its status.');
+        setError(
+          lastStatus === 'queued'
+            ? 'Analysis is still queued. A worker must pick it up. You can check its status again.'
+            : 'Analysis is still processing. Retry checking its status.',
+        );
         setPhase('error');
         return;
       }
@@ -140,10 +153,11 @@ export function AiAnalysisPanel({
           controller.signal,
         );
         if (!active) return;
+        lastStatus = next.status;
         setJob(next);
         if (next.status === 'succeeded') {
           setPhase('complete');
-          onAnalysisReady?.();
+          if (next.draft) onAnalysisReady?.(messageId, next.draft.id);
         } else if (next.status === 'failed') setPhase('failed');
         else timer = setTimeout(poll, POLL_INTERVAL_MS);
       } catch (cause) {
@@ -175,7 +189,8 @@ export function AiAnalysisPanel({
         setPhase('error');
       }
     };
-    timer = setTimeout(poll, POLL_INTERVAL_MS);
+    if (followingInitial) void poll();
+    else timer = setTimeout(poll, POLL_INTERVAL_MS);
     return () => {
       active = false;
       controller.abort();
@@ -189,6 +204,7 @@ export function AiAnalysisPanel({
     phase,
     pollAttempt,
     pollingJobId,
+    followingInitial,
   ]);
 
   async function startAnalysis() {
@@ -197,7 +213,7 @@ export function AiAnalysisPanel({
     heading.current?.focus();
     const controller = new AbortController();
     submissionController.current = controller;
-    setFollowingAutomatic(false);
+    setFollowingInitial(false);
     setPhase('submitting');
     setError('');
     setJob(null);
@@ -222,7 +238,8 @@ export function AiAnalysisPanel({
               ? 'complete'
               : 'polling',
         );
-        if (result.job.status === 'succeeded') onAnalysisReady?.();
+        if (result.job.status === 'succeeded' && result.job.draft)
+          onAnalysisReady?.(messageId, result.job.draft.id);
       }
     } catch (cause) {
       if (
@@ -329,12 +346,17 @@ export function AiAnalysisPanel({
       )}
       <p role="status" className="text-sm not-empty:mt-2">
         {phase === 'submitting' && 'Submitting analysis…'}
-        {phase === 'polling' && 'Analysis is processing…'}
+        {phase === 'polling' &&
+          (job?.status === 'queued'
+            ? 'Analysis queued. Waiting for a worker.'
+            : job?.status === 'running'
+              ? 'Analysis is processing…'
+              : 'Checking saved analysis…')}
         {phase === 'complete' &&
           (job?.draft
             ? 'Analysis complete. A draft was generated.'
             : 'Analysis complete. No draft is available.')}
-        {phase === 'existing' && 'Previously saved analysis. No new draft is available.'}
+        {phase === 'existing' && 'Previously saved analysis.'}
       </p>
       {phase === 'complete' && job?.analysis && (
         <Labels

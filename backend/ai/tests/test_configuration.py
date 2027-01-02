@@ -77,3 +77,19 @@ def test_import_and_django_startup_do_not_construct_sdk():
     }
     script = "import sys, django; django.setup(); import ai.client; assert 'openai' not in sys.modules"
     subprocess.run([sys.executable, "-c", script], env=env, check=True, timeout=10)
+
+
+def test_deepseek_uses_separate_credentials(llm_env):
+    llm_env.setenv("LLM_PROVIDER", "deepseek")
+    llm_env.setenv("DEEPSEEK_MODEL", "deepseek-flash")
+    llm_env.delenv("DEEPSEEK_API_KEY", raising=False)
+    with pytest.raises(LLMConfigurationError, match="DEEPSEEK_API_KEY"):
+        get_llm_client()
+    llm_env.setenv("DEEPSEEK_API_KEY", "deepseek-test-only")
+    config = LLMConfig.from_environment()
+    assert (config.provider, config.api_key, config.model) == (
+        "deepseek",
+        "deepseek-test-only",
+        "deepseek-flash",
+    )
+    assert LLMConfig.from_environment(provider="openai").api_key == "test-only-secret"

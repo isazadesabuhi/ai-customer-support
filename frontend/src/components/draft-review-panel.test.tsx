@@ -188,9 +188,9 @@ test('ignores an older draft read after a refresh starts', async () => {
           resolveNewer = resolve;
         }),
     );
-  const { rerender } = render(<DraftReviewPanel {...props} permissions={[]} refreshToken={0} />);
+  const { rerender } = render(<DraftReviewPanel {...props} permissions={[]} />);
   await waitFor(() => expect(get).toHaveBeenCalledOnce());
-  rerender(<DraftReviewPanel {...props} permissions={[]} refreshToken={1} />);
+  rerender(<DraftReviewPanel {...props} permissions={[]} availableDraftId={draft.id} />);
   await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
 
   const newerDraft = { ...draft, text: 'Draft from the latest read.' };
@@ -236,4 +236,15 @@ test('keeps a review action disabled when an uncertain write cannot be reconcile
   fireEvent.click(await screen.findByRole('button', { name: 'Approve draft' }));
   expect(await screen.findByRole('button', { name: 'Retry draft load' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Approve draft' })).not.toBeInTheDocument();
+});
+
+test('keeps unsaved text when a restored job references the draft already on screen', async () => {
+  const read = vi.spyOn(draftsApi, 'getMessageDrafts').mockResolvedValue([draft]);
+  const permissions = ['support.change_draftresponse'];
+  const { rerender } = render(<DraftReviewPanel {...props} permissions={permissions} />);
+  const field = await screen.findByRole('textbox', { name: 'Draft text' });
+  fireEvent.change(field, { target: { value: 'My unsaved edit' } });
+  rerender(<DraftReviewPanel {...props} permissions={permissions} availableDraftId={draft.id} />);
+  expect(field).toHaveValue('My unsaved edit');
+  expect(read).toHaveBeenCalledOnce();
 });

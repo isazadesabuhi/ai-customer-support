@@ -7,8 +7,9 @@ import start_dev
 
 
 @pytest.mark.parametrize("compose_exit", [0, 1])
+@pytest.mark.parametrize("worker", [False, True])
 def test_stopped_database_starts_compose_before_django(
-    monkeypatch, tmp_path, compose_exit
+    monkeypatch, tmp_path, compose_exit, worker
 ):
     (tmp_path / ".env").touch()
     monkeypatch.setattr(start_dev, "ROOT", tmp_path)
@@ -54,10 +55,11 @@ def test_stopped_database_starts_compose_before_django(
 
     monkeypatch.setattr(start_dev.subprocess, "run", run)
 
-    assert start_dev.main() == compose_exit
+    assert start_dev.main(worker=worker) == compose_exit
     assert calls[:2] == [
         ["config", "--format", "json"],
         ["up", "-d", "--wait", "--wait-timeout", "60", "db"],
     ]
-    django_commands = [["check_database"], ["runserver", "127.0.0.1:8000"]]
+    target = ["run_analysis_worker"] if worker else ["runserver", "127.0.0.1:8000"]
+    django_commands = [["check_database"], target]
     assert calls[2:] == (django_commands if compose_exit == 0 else [])

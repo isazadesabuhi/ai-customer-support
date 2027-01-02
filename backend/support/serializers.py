@@ -237,6 +237,10 @@ class TicketEventSerializer(serializers.ModelSerializer):
 class MessageSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         data = super().to_representation(instance)
+        if instance.sender == MessageSender.CUSTOMER and getattr(
+            instance, "analysis_job_id", None
+        ):
+            data["analysis_job_id"] = str(instance.analysis_job_id)
         request = self.context.get("request")
         if (
             instance.sender == MessageSender.CUSTOMER

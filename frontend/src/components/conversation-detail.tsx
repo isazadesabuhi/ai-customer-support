@@ -62,11 +62,11 @@ export function ConversationDetail({
   const [notFound, setNotFound] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
   const [stalePage, setStalePage] = useState(false);
-  const [draftRefreshTokens, setDraftRefreshTokens] = useState<Record<string, number>>({});
-  const refreshDraft = useCallback((messageId: string) => {
-    setDraftRefreshTokens((previous) => ({
+  const [availableDraftIds, setAvailableDraftIds] = useState<Record<string, string>>({});
+  const refreshDraft = useCallback((messageId: string, draftId: string) => {
+    setAvailableDraftIds((previous) => ({
       ...previous,
-      [messageId]: (previous[messageId] ?? 0) + 1,
+      [messageId]: draftId,
     }));
   }, []);
 
@@ -336,9 +336,10 @@ export function ConversationDetail({
                             conversationId={conversationId}
                             messageId={message.id}
                             messageOrdinal={messageIndex + 1}
+                            savedJobId={message.analysis_job_id}
                             automatic={message.automatic_analysis}
                             onSessionExpired={onSessionExpired}
-                            onAnalysisReady={() => refreshDraft(message.id)}
+                            onAnalysisReady={refreshDraft}
                           />
                           {permissions.includes('support.view_draftresponse') && (
                             <DraftReviewPanel
@@ -348,7 +349,7 @@ export function ConversationDetail({
                               messageOrdinal={messageIndex + 1}
                               onSessionExpired={onSessionExpired}
                               permissions={permissions}
-                              refreshToken={draftRefreshTokens[message.id] ?? 0}
+                              availableDraftId={availableDraftIds[message.id]}
                               hideWhenEmpty
                             />
                           )}

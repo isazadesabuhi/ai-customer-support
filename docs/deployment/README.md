@@ -10,6 +10,8 @@ behavior still require verification in an authorized environment.
 
 ## Process topology
 
+The API image writes the response status and duration in microseconds to Gunicorn's access log. Django's structured request event supplies the route name and request ID. Configure the external proxy's logging separately before exposing a deployment.
+
 Run the applications as separate processes against a private PostgreSQL service:
 
 ```mermaid

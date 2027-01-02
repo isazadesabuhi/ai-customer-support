@@ -1,5 +1,6 @@
 import json
 import logging
+from pathlib import Path
 
 import pytest
 from django.core.exceptions import ImproperlyConfigured
@@ -14,6 +15,21 @@ from config.observability import (
     current_request_id,
     emit_event,
 )
+
+
+def test_container_access_log_uses_only_status_and_duration():
+    dockerfile = Path(__file__).resolve().parents[1] / "Dockerfile"
+    command = next(
+        line for line in dockerfile.read_text().splitlines() if line.startswith("CMD ")
+    )
+    arguments = json.loads(command.removeprefix("CMD "))
+    assert "--access-logfile=-" in arguments
+    log_format = next(
+        arg.split("=", 1)[1]
+        for arg in arguments
+        if arg.startswith("--access-logformat=")
+    )
+    assert log_format % {"s": "200", "D": 123} == "status=200 duration_us=123"
 
 
 def test_json_formatter_emits_only_whitelisted_fields_and_discards_message_text():

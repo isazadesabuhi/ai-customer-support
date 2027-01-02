@@ -22,6 +22,7 @@ def save_receipt_file(destination, token):
     """Expose the complete file under a fresh name only after the write succeeds."""
     try:
         fd, temporary = tempfile.mkstemp(dir=destination.parent, prefix=".receipt-")
+        published = False
         try:
             with os.fdopen(fd, "w", encoding="ascii") as output:
                 output.write(token)
@@ -32,8 +33,16 @@ def save_receipt_file(destination, token):
                 os.rename(temporary, destination)
             else:
                 os.link(temporary, destination)
+            published = True
         finally:
-            Path(temporary).unlink(missing_ok=True)
+            try:
+                Path(temporary).unlink(missing_ok=True)
+            except OSError as error:
+                if published:
+                    raise CommandError(
+                        "Recovery file saved. Remove the restricted staging copy."
+                    ) from error
+                raise
     except FileExistsError as error:
         raise CommandError(
             "Recovery file already exists. Use a new filename."

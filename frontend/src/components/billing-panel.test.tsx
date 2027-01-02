@@ -64,3 +64,19 @@ test('does not expose checkout after access is denied', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('workspace manager');
   expect(screen.queryByRole('button')).toBeNull();
 });
+
+test.each([401, 403])('clears previously loaded billing after HTTP %i', async (status) => {
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(Response.json(state))
+      .mockResolvedValueOnce(Response.json({ csrfToken: 'test' }))
+      .mockResolvedValueOnce(Response.json({}, { status })),
+  );
+  render(<BillingPanel />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Refresh billing status' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('workspace manager');
+  expect(screen.queryByText('Team')).toBeNull();
+  expect(screen.queryByRole('button')).toBeNull();
+});

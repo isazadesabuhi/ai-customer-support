@@ -98,6 +98,8 @@ Historical task entries reflect their recorded verification dates. The current T
 
 ## TASK-061 — Subscription plans and billing
 
+2027-01-02. When a billing action returns HTTP 401 or 403, the panel now clears the previously displayed plan, usage and actions and shows the manager sign-in message. A temporary provider failure continues to display the last verified plan with an error. Two mocked refresh regressions failed before the change and passed afterward. Frontend lint, formatting, typecheck, production build and all 145 unit tests passed locally. Stripe sandbox checkout and signed notification verification remain open.
+
 On 2026-12-29 the opt-in Stripe test checkout, entitlement updates on verified billing events, period-end cancellation, and Starter/Team seat limits passed local verification. See [billing setup and recovery](../architecture/billing.md).
 
 - Backend: 857 database-free tests passed. The PostgreSQL account and workspace-isolation regression run passed 68 tests, followed by a final focused run of all seven billing database tests. The suites covered competing seat redemptions, idempotent and concurrent checkout, ambiguous response recovery, failed/recovered payments, cancellation, stale notifications and cross-host signature isolation.

@@ -1,7 +1,7 @@
 import json
 from datetime import timedelta
 from io import StringIO
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
 import pytest
@@ -16,9 +16,12 @@ from rest_framework.test import APIClient
 from support import models as m
 from support.analysis_jobs import enqueue_analysis
 from support.company_usage import usage_report
+from support.connectors import OrderBinding, TransientReadError
+from support.customer_lookup import OrderRecord, lookup_order
 from support.document_ingestion import ingest_document
 
 from . import postgres_model_tests
+from .test_customer_lookup import _request, _session
 from .test_customer_profiles import signed_session
 from .test_inbound_email import MAILBOX, URL, _basic, _payload
 from .test_inbound_email import mailbox as mailbox
@@ -116,6 +119,51 @@ def test_export_requires_policy_authority_and_verified_case(
         ).status_code
         == 403
     )
+
+
+def test_connector_customer_privacy_disposition(
+    operator, customer, client, rf, django_user_model, settings, monkeypatch
+):
+    configure()
+    user = django_user_model.objects.create_user(
+        username="connector-customer", password="test-password"
+    )
+    m.CustomerAccountLink.objects.create(user=user, customer=customer, is_active=True)
+    session_key = _session(client, rf, user)
+    transport = Mock()
+    binding = OrderBinding("default", transport)
+    settings.SUPPORT_ORDER_CONNECTORS = {"default": binding}
+    monkeypatch.setenv("SUPPORT_ORDER_TOKEN_DEFAULT", "synthetic-provider-secret")
+    external = OrderRecord(
+        customer.pk, "External-42", m.OrderStatus.SHIPPED, timezone.now()
+    )
+    transport.lookup.side_effect = [TransientReadError(), external]
+    assert (
+        lookup_order(_request(rf, session_key), external.reference).reference
+        == external.reference
+    )
+    assert transport.lookup.call_count == 2
+    assert not customer.orders.exists()
+
+    # A provider may retain copies even after the operator removes its binding.
+    settings.SUPPORT_ORDER_CONNECTORS.clear()
+    exported = new_case(operator, "export", customer.pk)
+    assert exported.status_code == 200
+    assert exported.json()["data"]["orders"] == []
+    assert "external_order_connector_records" in exported.json()["omissions"]
+    assert external.reference.encode() not in exported.content
+    assert b"synthetic-provider-secret" not in exported.content
+    preview = new_case(operator, "customer-erasure", customer.pk)
+    assert preview.status_code == 201
+    assert "external_order_connector_records" in preview.json()["requires_review"]
+    erased = confirm(operator, preview.json())
+    assert erased.status_code == 200
+    assert erased.json()["status"] == "local_completed"
+    assert "external_order_connector_records" in erased.json()["requires_review"]
+
+    settings.SUPPORT_ORDER_CONNECTORS["default"] = binding
+    assert lookup_order(_request(rf, session_key), external.reference) is None
+    assert len(transport.mock_calls) == 2
 
 
 def test_customer_preview_rollback_replay_and_accounting(

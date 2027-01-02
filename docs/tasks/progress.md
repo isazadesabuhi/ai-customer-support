@@ -8,6 +8,16 @@
 
 ## Task activity
 
+### TASK-024 native zoom verification, 2027-01-02
+
+On Windows, the production-build keyboard workflow reproduced blank editor and approval screenshots at native 200% Chromium zoom. Capturing the native viewport through the Chromium DevTools Protocol produced readable images at the same zoom and scroll positions. The test verifies a device pixel ratio of 2 and a viewport width of at most 640 CSS pixels in a 1280-pixel-wide window. It checks for horizontal overflow at each capture.
+
+The [inbox](evidence/task-024-zoom/inbox-filter.png) shows all three filters, the focused status filter, and a long subject wrapping within its row. The [editor](evidence/task-024-zoom/draft-editor.png) shows the focused textarea, its label and the full synthetic draft. The [approval result](evidence/task-024-zoom/draft-approved.png) shows focus on the review heading and readable confirmation that no message was sent. An independent reviewer inspected the specification, test change and all three images.
+
+With Node 25.2.1 and Playwright's Chromium 159.0.8154.6, frontend lint, formatting, typecheck, production build, all 143 unit tests and all nine browser tests passed. Seven axe scans reported zero violations. The sampled demo control border minimum was 3.10:1 and the focused textarea outline was 4.84:1. The browser suite used synthetic API responses. TASK-024 remains Partially Completed pending the interactive assistive-technology review and remaining contrast checks.
+
+### Current priorities
+
 Deployment and the hosted demo (TASK-032–033), business integrations including the shared framework (TASK-054–059), and Stripe sandbox verification (TASK-061) are deferred by project decision. The production audit and customer pilot (TASK-064–065) await deployment. The connector and hosted checks for TASK-063 remain open. Shipment tracking (TASK-073) remains conditional on a customer requirement.
 
 The next local verification is accessibility (TASK-024). Human adjudication of the 38 AI evaluation cases (TASK-025) can proceed independently.

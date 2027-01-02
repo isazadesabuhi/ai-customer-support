@@ -22,6 +22,8 @@ With Node 25.2.1 and Playwright's Chromium 159.0.8154.6, frontend lint, formatti
 
 ### Current priorities
 
+The TASK-024 production-build Chromium suite now scans three additional draft review states using synthetic messages. The unsaved draft with the pointer over Save produced 55 text contrast samples, the saved confirmation produced 55, and the rejected confirmation produced 52. In each scan the minimum text ratio was 4.70:1, with zero incomplete contrast nodes and zero axe violations. All ten browser tests passed. These measurements cover the rendered text in those states. Interactive screen-reader verification and the remaining control/focus contrast checks are open.
+
 Deployment and the hosted demo (TASK-032–033), business integrations including the shared framework (TASK-054–059), and Stripe sandbox verification (TASK-061) are deferred by project decision. The production audit and customer pilot (TASK-064–065) await deployment. The connector and hosted checks for TASK-063 remain open. Shipment tracking (TASK-073) remains conditional on a customer requirement.
 
 The next local verification is accessibility (TASK-024). Human adjudication of the 38 AI evaluation cases (TASK-025) can proceed independently.

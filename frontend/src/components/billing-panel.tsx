@@ -17,6 +17,7 @@ type Status = {
   can_cancel: boolean;
 };
 type Action = 'checkout' | 'cancel' | 'refresh';
+class BillingAccessDenied extends Error {}
 function parse(value: Partial<Status> | null): Status {
   if (
     !value ||
@@ -52,15 +53,11 @@ async function request(action?: Action, signal?: AbortSignal) {
         }
       : {}),
   });
+  if (response.status === 401 || response.status === 403)
+    throw new BillingAccessDenied('Sign in as a workspace manager to manage billing.');
   const data = await response.json().catch(() => null);
   if (!response.ok)
-    throw new Error(
-      response.status === 403
-        ? 'Sign in as a workspace manager to manage billing.'
-        : typeof data?.detail === 'string'
-          ? data.detail
-          : 'Could not load billing.',
-    );
+    throw new Error(typeof data?.detail === 'string' ? data.detail : 'Could not load billing.');
   return data;
 }
 const button = 'rounded border border-slate-500 px-3 py-2 disabled:opacity-50';
@@ -97,6 +94,7 @@ export function BillingPanel() {
         window.location.assign(data.url);
       } else setState(parse(data));
     } catch (cause) {
+      if (cause instanceof BillingAccessDenied) setState(null);
       setError(cause instanceof Error ? cause.message : 'Billing is unavailable.');
     } finally {
       lock.current = false;

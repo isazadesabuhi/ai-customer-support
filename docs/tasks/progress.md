@@ -44,6 +44,8 @@ TASK-066 through TASK-071 add multilingual replies, summaries, customer profiles
 
 ## TASK-063 — Workspace privacy controls
 
+The recovery command now stages receipts before publishing their final filename. Tests inject a file-sync failure, retry the same destination, and attempt a second publish to an occupied name. The failed write leaves the requested destination absent, the retry succeeds and the collision preserves the prior contents. On Windows, all 898 database-free tests and Ruff lint passed. The PostgreSQL command and replay tests run in CI. Client and hosted recovery verification remain open.
+
 2027-01-02. New customer exports and applied retention runs record the start before processing and completion after processing. Previously, Django assigned the audit row's creation time after the caller supplied the finish time. API and command regression tests compare the persisted timestamps, including an empty repeat retention batch. Independent review found no blocking issue. Locally, 896 database-free tests passed, with 616 database tests deselected, and Ruff lint and formatting passed. The PostgreSQL regressions run in the pull request workflow. The connector inventory, client approval and hosted operator checks remain open.
 
 2026-12-29. [TASK-063](TASK-063.md) is **Partially Completed**. The [operator guide](../architecture/workspace-privacy.md) covers workspace-only policy and holds, explicit grants, customer export, preview and confirmed erasure, scheduled retention, and recovery. No real-data policy was enabled. TASK-054 connector inventory, client privacy approval and hosted operator evidence remain outstanding.

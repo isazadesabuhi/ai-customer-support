@@ -1,5 +1,6 @@
 import json
 import os
+import tempfile
 from datetime import timedelta
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -15,6 +16,30 @@ from support import models as m
 from support import privacy
 
 SALT = "support.privacy.restore.v1"
+
+
+def save_receipt_file(destination, token):
+    """Expose the complete file under a fresh name only after the write succeeds."""
+    try:
+        fd, temporary = tempfile.mkstemp(dir=destination.parent, prefix=".receipt-")
+        try:
+            with os.fdopen(fd, "w", encoding="ascii") as output:
+                output.write(token)
+                output.flush()
+                os.fsync(output.fileno())
+            if os.name == "nt":
+                # Windows rename refuses to replace an existing destination.
+                os.rename(temporary, destination)
+            else:
+                os.link(temporary, destination)
+        finally:
+            Path(temporary).unlink(missing_ok=True)
+    except FileExistsError as error:
+        raise CommandError(
+            "Recovery file already exists. Use a new filename."
+        ) from error
+    except OSError as error:
+        raise CommandError("Could not save the recovery file.") from error
 
 
 class Command(BaseCommand):
@@ -139,14 +164,7 @@ class Command(BaseCommand):
                     },
                     salt=SALT,
                 )
-                # Exclusive creation preserves the last verified recovery copy.
-                fd = os.open(
-                    options["file"], os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600
-                )
-                with os.fdopen(fd, "w", encoding="ascii") as output:
-                    output.write(token)
-                    output.flush()
-                    os.fsync(output.fileno())
+                save_receipt_file(options["file"], token)
                 return f"Saved {len(records)} restricted recovery records."
             try:
                 bundle = signing.loads(

@@ -78,9 +78,7 @@ test('submits once and renders validated result labels without draft text', asyn
   );
   fireEvent.click(screen.getByRole('button', { name: 'Analyze message' }));
   expect(screen.getByRole('heading', { name: 'AI analysis' })).toHaveFocus();
-  expect(
-    await screen.findByText('Previously saved analysis. No new draft is available.'),
-  ).toBeInTheDocument();
+  expect(await screen.findByText('Previously saved analysis.')).toBeInTheDocument();
   expect(screen.getByText('shipping')).toBeInTheDocument();
   expect(screen.getByText('Not recorded')).toBeInTheDocument();
   expect(submit).toHaveBeenCalledOnce();
@@ -212,7 +210,7 @@ test('ignores a submission that resolves after its message route changes', async
   resolveSubmission({ kind: 'existing', analysis, draft: null });
   expect(await screen.findByRole('button', { name: 'Analyze message' })).toBeInTheDocument();
   expect(onAnalysisReady).not.toHaveBeenCalled();
-  expect(screen.queryByText('Previously saved analysis. No new draft is available.')).toBeNull();
+  expect(screen.queryByText('Previously saved analysis.')).toBeNull();
 });
 
 test('does not report session expiration after unmount during permission reconciliation', async () => {
@@ -239,4 +237,26 @@ test('does not report session expiration after unmount during permission reconci
   view.unmount();
   rejectCurrentUser(new authApi.AuthenticationError('expired', 'unauthenticated'));
   await waitFor(() => expect(onSessionExpired).not.toHaveBeenCalled());
+});
+
+test('opens the latest manual analysis without submitting again', async () => {
+  const submit = vi.spyOn(analysisApi, 'submitMessageAnalysis');
+  const get = vi.spyOn(analysisApi, 'getAnalysisJob').mockResolvedValue({
+    ...running,
+    status: 'succeeded',
+    analysis,
+    finished_at: running.created_at,
+  });
+  render(
+    <AiAnalysisPanel
+      conversationId="27a8754e-3156-46c9-b205-21e18fe8a42a"
+      messageId={messageId}
+      savedJobId={running.id}
+      onSessionExpired={vi.fn()}
+    />,
+  );
+  expect(await screen.findByText('shipping')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Analyze message' })).toBeNull();
+  expect(get).toHaveBeenCalledOnce();
+  expect(submit).not.toHaveBeenCalled();
 });

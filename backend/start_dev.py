@@ -1,5 +1,6 @@
-"""Start the local Django server from the Windows launcher."""
+"""Start the local Django server or analysis worker with development settings."""
 
+import argparse
 import json
 import os
 import shutil
@@ -12,7 +13,7 @@ BACKEND = Path(__file__).resolve().parent
 ROOT = BACKEND.parent
 
 
-def main():
+def main(*, worker=False):
     docker = shutil.which("docker")
     if not docker or not (ROOT / ".env").is_file():
         print(
@@ -68,6 +69,12 @@ def main():
     if checked.returncode:
         return checked.returncode
 
+    if worker:
+        print("Starting the local analysis worker. Press Ctrl+C to stop.", flush=True)
+        return subprocess.run(
+            [*manage, "run_analysis_worker"], cwd=BACKEND, env=env
+        ).returncode
+
     print("Backend API check: http://localhost:8000/api/auth/csrf/", flush=True)
     return subprocess.run(
         [*manage, "runserver", "127.0.0.1:8000"], cwd=BACKEND, env=env
@@ -75,7 +82,11 @@ def main():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--worker", action="store_true", help="Process the local job queue."
+    )
     try:
-        sys.exit(main())
+        sys.exit(main(worker=parser.parse_args().worker))
     except KeyboardInterrupt:
         sys.exit(0)

@@ -203,6 +203,8 @@ Login rotates the CSRF cookie, so fetch a fresh token before logout or other wri
 
 Run `python manage.py migrate` and then `python manage.py provision_support_roles` on existing installations to add the job and execution tables and synchronize analysis, editing, and review grants. The [focused endpoint tests](testing.md#message-analysis-api-tests) verify authentication, safety decisions, and real persistence with a mocked workflow and an isolated database.
 
+On Windows, a fresh PowerShell window in `backend/` can start the continuous worker with `.\.venv\Scripts\python.exe start_dev.py --worker`. This launcher loads the same local development and database settings as the backend launcher. Keep the window open while testing.
+
 Apply Django migrations before starting the web process and the worker. Run the worker from `backend/` in a separate terminal with the same database settings. Put the [LLM settings](#configure-the-optional-llm-client) in the worker's environment for an intentional live check. A fresh processed job can incur provider charges.
 
 ```powershell
@@ -267,12 +269,26 @@ Update backend dependencies from `backend/` using `python -m pip install -r requ
 
 | Variable | Value |
 | --- | --- |
-| `LLM_PROVIDER` | Defaults to `openai`, the implemented provider. |
+| `LLM_PROVIDER` | Select `deepseek` or `openai` (default). |
+| `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL` | Backend credential and model for DeepSeek text generation. |
 | `OPENAI_API_KEY` | Required when validating or constructing a live client. Keep it in the backend process environment. |
 | `OPENAI_MODEL` | Required explicit text model with Responses API support. Choose a model your API project can access. |
 | `LLM_TIMEOUT_SECONDS` | Defaults to `30`. Greater than zero through 120, applied to each HTTP attempt's timeout phases. |
 | `LLM_MAX_RETRIES` | Defaults to `2`. Accepts 0 through 3 additional attempts on eligible failures. |
 | `LLM_MAX_OUTPUT_TOKENS` | Defaults to `500`. Sets the default and ceiling for requests. Accepts 16 through 4096. |
+
+### Local DeepSeek setup
+
+In development, the API and worker started through `manage.py` read the following settings from the Git-ignored `backend/.env.local`. Existing process variables take precedence. Enter the key as an unquoted value and restart both processes. The Windows backend launcher sets development mode automatically. For a terminal worker use the usual database setup and `DJANGO_ENV=development`.
+
+```dotenv
+LLM_PROVIDER=deepseek
+DEEPSEEK_MODEL=deepseek-flash
+DEEPSEEK_API_KEY=
+LLM_MAX_RETRIES=0
+```
+
+From the configured backend shell run `python manage.py check_llm` for offline validation. The separate `--live` flag sends a potentially billable request. Text generation uses the [DeepSeek Responses API](https://api-docs.deepseek.com/guides/responses_api/). Optional semantic embeddings still require separate OpenAI configuration.
 
 ### Analysis rate limits and output budget
 

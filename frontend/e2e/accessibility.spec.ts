@@ -348,7 +348,7 @@ async function keyboardWorkflow(page: Page) {
   await tabTo(page, page.getByRole('link', { name: 'Return to conversations' }));
   await tabTo(page, page.getByRole('button', { name: 'Analyze message for customer message 1' }));
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Analysis is processing…')).toBeVisible();
+  await expect(page.getByText('Analysis queued. Waiting for a worker.')).toBeVisible();
   const analysisHeading = page.getByRole('heading', { name: 'AI analysis', exact: true });
   await expect(analysisHeading).toBeFocused();
   const completion = page.getByText('Analysis complete. A draft was generated.');

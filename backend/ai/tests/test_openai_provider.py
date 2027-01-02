@@ -350,3 +350,28 @@ def test_sdk_initializer_errors_are_sanitized(monkeypatch):
         OpenAILLMClient(LLMConfig(model="test", api_key="test-only-key"))
     assert "SECRET" not in str(exc.value)
     assert exc.value.__context__ is None
+
+
+def test_deepseek_responses_request_and_provenance(sdk_client, monkeypatch):
+    monkeypatch.setenv("OPENAI_PROJECT_ID", "unrelated-project")
+    monkeypatch.setenv("OPENAI_ORG_ID", "unrelated-org")
+    client, requests, delays = sdk_client([reply()], provider="deepseek")
+    result = client.generate([LLMMessage("developer", "Return JSON."), *MESSAGES])
+    (request,) = requests
+    assert str(request.url) == "https://api.deepseek.com/responses"
+    assert request.headers["authorization"] == "Bearer unit-test-key"
+    assert not request.headers.get("openai-project")
+    assert not request.headers.get("openai-organization")
+    body = json.loads(request.content)
+    assert [message["role"] for message in body["input"]] == ["system", "user"]
+    assert body["reasoning"] == {"effort": "none"}
+    assert result.provider == "deepseek"
+    assert result.text == "  READY  "
+    assert result.usage == LLMUsage(8, 2, 10)
+    assert delays == []
+
+
+def test_deepseek_does_not_inherit_openai_custom_headers(sdk_client, monkeypatch):
+    monkeypatch.setenv("OPENAI_CUSTOM_HEADERS", "X-Private: fixture")
+    with pytest.raises(LLMConfigurationError, match="OPENAI_CUSTOM_HEADERS"):
+        sdk_client([], provider="deepseek")

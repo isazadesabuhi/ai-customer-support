@@ -1,4 +1,5 @@
 import logging
+import os
 from collections.abc import Callable, Sequence
 from email.utils import parsedate_to_datetime
 from time import sleep, time
@@ -15,7 +16,7 @@ from openai.types.responses import EasyInputMessageParam, Response, ResponseUsag
 
 from config.observability import emit_event
 
-from ..configuration import OPENAI_PROVIDER, LLMConfig
+from ..configuration import DEEPSEEK_PROVIDER, PROVIDER_URLS, LLMConfig
 from ..errors import (
     LLMAuthenticationError,
     LLMConfigurationError,
@@ -44,10 +45,17 @@ class OpenAILLMClient:
     ):
         self._config = config
         self._sleep = sleeper
+        self._deepseek = config.provider == DEEPSEEK_PROVIDER
+        if self._deepseek and os.getenv("OPENAI_CUSTOM_HEADERS"):
+            raise LLMConfigurationError(
+                "Unset OPENAI_CUSTOM_HEADERS for DeepSeek requests."
+            )
         try:
             self._sdk = OpenAI(
                 api_key=config.api_key,
-                base_url="https://api.openai.com/v1",
+                base_url=PROVIDER_URLS[config.provider],
+                organization="" if self._deepseek else None,
+                project="" if self._deepseek else None,
                 timeout=config.timeout_seconds,
                 max_retries=0,
                 http_client=http_client,
@@ -77,15 +85,20 @@ class OpenAILLMClient:
         )
         if temperature is not None:
             raise LLMInvalidRequestError(
-                "This OpenAI adapter uses the model's temperature defaults. Omit temperature."
+                "This Responses API adapter uses the model's temperature defaults. Omit temperature."
             )
 
         inputs = [
-            EasyInputMessageParam(role=message.role, content=message.content)
+            EasyInputMessageParam(
+                role="system"
+                if self._deepseek and message.role == "developer"
+                else message.role,
+                content=message.content,
+            )
             for message in messages
         ]
         for attempt in range(self._config.max_retries + 1):
-            finish = begin_attempt(OPENAI_PROVIDER, model or self._config.model)
+            finish = begin_attempt(self._config.provider, model or self._config.model)
             try:
                 response = self._sdk.responses.create(
                     model=model or self._config.model,
@@ -93,6 +106,7 @@ class OpenAILLMClient:
                     max_output_tokens=max_output_tokens
                     or self._config.max_output_tokens,
                     store=False,
+                    **({"reasoning": {"effort": "none"}} if self._deepseek else {}),
                 )
             except Exception as exc:
                 if finish is not None:
@@ -109,23 +123,33 @@ class OpenAILLMClient:
                         usage = _response_usage(response)
                     except LLMInvalidResponseError:
                         usage = None
-                    finish(OPENAI_PROVIDER, getattr(response, "model", None), usage)
+                    finish(
+                        self._config.provider, getattr(response, "model", None), usage
+                    )
                 try:
-                    return _normalize(response)
+                    return _normalize(response, self._config.provider)
                 except LLMError as error:
                     _log_provider_failure(
-                        error, model or self._config.model, attempt + 1
+                        error,
+                        self._config.provider,
+                        model or self._config.model,
+                        attempt + 1,
                     )
                     raise
 
             if delay is None:
-                _log_provider_failure(error, model or self._config.model, attempt + 1)
+                _log_provider_failure(
+                    error,
+                    self._config.provider,
+                    model or self._config.model,
+                    attempt + 1,
+                )
                 raise error
             emit_event(
                 logger,
                 "llm.provider.retry",
                 level=logging.WARNING,
-                provider=OPENAI_PROVIDER,
+                provider=self._config.provider,
                 model=model or self._config.model,
                 attempt=attempt + 1,
                 retry_after_seconds=delay,
@@ -138,42 +162,46 @@ class OpenAILLMClient:
 
 def _translate_error(exc: Exception) -> LLMError:
     if isinstance(exc, APITimeoutError):
-        return LLMTimeoutError("The OpenAI request timed out.", retryable=True)
+        return LLMTimeoutError("The provider request timed out.", retryable=True)
     if isinstance(exc, APIConnectionError):
-        return LLMConnectionError("Could not connect to OpenAI.", retryable=True)
+        return LLMConnectionError("Could not connect to the provider.", retryable=True)
     if isinstance(exc, APIResponseValidationError):
-        return LLMInvalidResponseError("OpenAI returned an invalid response.")
+        return LLMInvalidResponseError("The provider returned an invalid response.")
     if isinstance(exc, APIStatusError):
         match exc.status_code:
             case 401 | 403:
                 return LLMAuthenticationError(
-                    "OpenAI denied credentials or access. Check the key and project permissions."
+                    "The provider denied credentials or access. Check the key and project permissions."
                 )
             case 400 | 404 | 422:
                 return LLMInvalidRequestError(
-                    "OpenAI rejected the request. Check model access and request limits."
+                    "The provider rejected the request. Check model access and request limits."
                 )
             case 408:
-                return LLMTimeoutError("The OpenAI request timed out.", retryable=True)
+                return LLMTimeoutError(
+                    "The provider request timed out.", retryable=True
+                )
             case 429:
                 if exc.code in {"insufficient_quota", "billing_hard_limit_reached"}:
                     return LLMRateLimitError(
-                        "OpenAI quota is unavailable. Check project billing and limits."
+                        "Provider quota is unavailable. Check project billing and limits."
                     )
-                return LLMRateLimitError("OpenAI rate limit reached.", retryable=True)
+                return LLMRateLimitError("Provider rate limit reached.", retryable=True)
             case 500 | 502 | 503 | 504:
                 return LLMProviderError(
-                    "OpenAI reported a temporary server error.", retryable=True
+                    "The provider reported a temporary server error.", retryable=True
                 )
-    return LLMProviderError("The OpenAI request failed unexpectedly.")
+    return LLMProviderError("The provider request failed unexpectedly.")
 
 
-def _log_provider_failure(error: LLMError, model_name: str, attempt: int) -> None:
+def _log_provider_failure(
+    error: LLMError, provider: str, model_name: str, attempt: int
+) -> None:
     emit_event(
         logger,
         "llm.provider.failed",
         level=logging.ERROR,
-        provider=OPENAI_PROVIDER,
+        provider=provider,
         model=model_name,
         attempt=attempt,
         error_code=type(error).__name__,
@@ -211,12 +239,12 @@ def _retry_after(milliseconds: str | None, seconds_or_date: str | None) -> float
     return None
 
 
-def _normalize(response: Response) -> LLMResponse:
+def _normalize(response: Response, provider: str) -> LLMResponse:
     if not isinstance(response, Response):
-        raise LLMInvalidResponseError("OpenAI returned an invalid response.")
+        raise LLMInvalidResponseError("The provider returned an invalid response.")
 
     if getattr(response, "status", None) not in (None, "completed"):
-        raise LLMInvalidResponseError("OpenAI did not complete the response.")
+        raise LLMInvalidResponseError("The provider did not complete the response.")
 
     text = None
     try:
@@ -224,13 +252,13 @@ def _normalize(response: Response) -> LLMResponse:
     except (AttributeError, TypeError, ValueError):
         pass
     if not isinstance(text, str):
-        raise LLMInvalidResponseError("OpenAI returned invalid text output.")
+        raise LLMInvalidResponseError("The provider returned invalid text output.")
     if not text.strip():
-        raise LLMInvalidResponseError("OpenAI returned no usable text.")
+        raise LLMInvalidResponseError("The provider returned no usable text.")
 
     return LLMResponse(
         text=text,
-        provider=OPENAI_PROVIDER,
+        provider=provider,
         model=_optional_string(getattr(response, "model", None)),
         usage=_response_usage(response),
         provider_request_id=_optional_string(getattr(response, "_request_id", None)),
@@ -242,7 +270,7 @@ def _response_usage(response):
     if usage is None:
         return None
     if not isinstance(usage, ResponseUsage):
-        raise LLMInvalidResponseError("OpenAI returned invalid token usage.")
+        raise LLMInvalidResponseError("The provider returned invalid token usage.")
     return LLMUsage(
         input_tokens=getattr(usage, "input_tokens", None),
         output_tokens=getattr(usage, "output_tokens", None),

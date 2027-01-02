@@ -103,6 +103,8 @@ def test_export_requires_policy_authority_and_verified_case(
         result.content
     )
     assert result.json()["counts"]["messages"] == 1
+    op = m.PrivacyOperation.objects.get(pk=result.json()["operation_id"])
+    assert op.created_at <= op.finished_at
     assert not m.PrivacyOperation.objects.filter(
         counts__icontains="customer-visible"
     ).exists()
@@ -231,6 +233,8 @@ def test_retention_fixed_cutoff_version_and_replay():
             command("apply-retention", *args, "--actor", "test-operator")
         )
         assert result["categories"]["expired_proofs"]["batch"] == expected
+        op = m.PrivacyOperation.objects.get(pk=result["operation_id"])
+        assert op.created_at <= op.finished_at
     assert m.ChatSession.objects.filter(proof_digest="private-proof").count() == 1
     configure(2)
     with pytest.raises(CommandError):

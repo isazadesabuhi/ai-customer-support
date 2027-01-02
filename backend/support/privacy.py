@@ -90,6 +90,7 @@ def _customer(pk):
 
 
 def export_customer(actor, customer_id, case_id):
+    started_at = timezone.now()
     policy = current_policy()
     customer = _customer(customer_id)
     # An audience-bound reply may live in a visitor's separate conversation.
@@ -139,14 +140,14 @@ def export_customer(actor, customer_id, case_id):
                     "Export exceeds the synchronous limit. Route this case to an operator."
                 )
             data[category].append(row)
-    now = timezone.now()
     op = m.PrivacyOperation.objects.create(
         actor_id=actor.pk,
         case_id=case_id,
         policy_version=policy.version,
         action="customer_export",
         status="completed",
-        finished_at=now,
+        created_at=started_at,
+        finished_at=timezone.now(),
         counts={key: len(rows) for key, rows in data.items()},
     )
     return {
